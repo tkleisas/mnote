@@ -5,12 +5,13 @@
 [versions]
 agp = "8.12.3"
 kotlin = "2.3.20"
-composeBom = "2025.05.01"
+composeBom = "2025.11.00"
 coreKtx = "1.15.0"
 activityCompose = "1.9.3"
 lifecycle = "2.8.7"
 dataStore = "1.1.7"
 ink = "1.0.0"
+latex = "1.6.3-kt2.1.0"
 sqldelight = "2.4.1"
 coroutines = "1.11.0"
 serialization = "1.13.0"
@@ -49,6 +50,9 @@ androidx-ink-rendering = { group = "androidx.ink", name = "ink-rendering", versi
 androidx-ink-strokes = { group = "androidx.ink", name = "ink-strokes", version.ref = "ink" }
 androidx-ink-storage = { group = "androidx.ink", name = "ink-storage", version.ref = "ink" }
 androidx-ink-nativeloader = { group = "androidx.ink", name = "ink-nativeloader", version.ref = "ink" }
+
+huarangmeng-latex-renderer = { group = "io.github.huarangmeng", name = "latex-renderer", version.ref = "latex" }
+huarangmeng-latex-fonts-katex = { group = "io.github.huarangmeng", name = "latex-fonts-katex", version.ref = "latex" }
 
 appcash-sqldelight-runtime = { group = "app.cash.sqldelight", name = "runtime", version.ref = "sqldelight" }
 appcash-sqldelight-android-driver = { group = "app.cash.sqldelight", name = "android-driver", version.ref = "sqldelight" }
