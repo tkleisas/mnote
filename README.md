@@ -6,17 +6,20 @@ authoring, and is designed to present notes to a Windows or Linux PC through a
 browser on the local network — no cloud account and no companion app required.
 
 **Status:** early editor milestone. Notebooks, pages, pen/highlighter/eraser,
-page add/reorder, notebook deletion, and vector PDF export are in place. The
-next step is the M0 math/presentation spike on the Lenovo tablet.
+page add/reorder, notebook deletion, and vector PDF export are in place. The M0
+math bake-off selected `huarangmeng/latex` 1.7.6; the browser presentation PoC is
+the remaining M0 spike.
 
 ## Stack
 
 - Kotlin, Jetpack Compose, Material 3
 - Jetpack Ink (`androidx.ink`) for low-latency wet ink and vector dry strokes
 - SQLite through SQLDelight as the source of truth
+- `huarangmeng/latex` (MIT) for typed math and path-based vector export
 - Ktor embedded server and a bundled TypeScript browser viewer for presentations
 - English (default) and Greek localisation
-- `minSdk 26`, targeting Android 16 / API 36
+- Kotlin 2.4.21, AGP 9.3.1, Compose 1.12.1; `minSdk 26`, `compileSdk 37`,
+  targeting Android 16 / API 36
 
 ## Build and test
 

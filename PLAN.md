@@ -43,9 +43,10 @@ Out of scope for v1:
 
 - Ink on the Lenovo Tab Plus 12.1 with the Lenovo Tab Pen Plus: pressure, tilt,
   palm rejection, wet/dry handoff, latency measurements at 120 Hz.
-- Math renderer bake-off: KaTeX-based KMP (`ratex`), `huarangmeng/latex`, and
-  JLaTeXMath. Criteria: coverage, quality, 100-formula page performance, vector
-  PDF output, font/Greek coverage, licence.
+- Math renderer bake-off: completed. `huarangmeng/latex` 1.7.6 (MIT,
+  Compose-native, vector SVG path export) selected over RaTeX and JLaTeXMath.
+  Criteria were coverage, quality, 100-formula page performance, vector PDF
+  output, font/Greek coverage, and licence. See ADR 0004.
 - Browser presentation PoC: Ktor server on the tablet, high-resolution page
   snapshot plus live ink and laser, two clients, reconnect, Windows/Linux.
 - Vector PDF PoC: ink + math + Greek text, opened in Chrome, Acrobat, Evince.

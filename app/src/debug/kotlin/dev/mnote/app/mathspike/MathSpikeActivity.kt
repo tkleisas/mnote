@@ -77,7 +77,10 @@ private val sampleFormulas = listOf(
     "Vectors" to "\\vec{F} = m\\vec{a}, \\quad \\hat{x}, \\quad \\overline{AB}",
     "Limit" to "\\lim_{x \\to 0} \\frac{\\sin x}{x} = 1",
     "Cases as array" to "\\left\\{ \\begin{array}{ll} x^2 & x \\ge 0 \\\\ -x & x < 0 \\end{array} \\right.",
+    "Aligned simple" to "\\begin{aligned} a^2 + b^2 &= c^2 \\\\ x + y &= 1 \\end{aligned}",
     "Aligned" to "\\begin{aligned} a^2 + b^2 &= c^2 \\\\ \\sin^2 x + \\cos^2 x &= 1 \\end{aligned}",
+    "Sin squared" to "\\sin^2 x + \\cos^2 x = 1",
+    "Sin squared parens" to "\\sin^2(x) + \\cos^2(x) = 1",
     "Nested fraction" to "\\frac{1}{1 + \\frac{1}{1 + \\frac{1}{x}}}",
     "Roots" to "\\sqrt[3]{x^3 + y^3} + \\sqrt{x + \\sqrt{y}}",
     "Arrows" to "A \\xrightarrow{f} B \\xRightarrow{g} C",
@@ -131,7 +134,7 @@ private fun MathSpikeScreen(onBack: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             Text(
-                text = "huarangmeng/latex 1.6.3 on the Lenovo Tab Plus. " +
+                text = "huarangmeng/latex 1.7.6 on the Lenovo Tab Plus. " +
                     "Checks Greek coverage, layout quality, 100-formula measurement, and vector SVG export.",
                 style = MaterialTheme.typography.bodyMedium
             )

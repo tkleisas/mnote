@@ -1,17 +1,17 @@
-# Versions are pinned to the AGP 8.12.3 / compileSdk 36 toolchain that is
-# installed and verified locally. Upgrade the toolchain deliberately and record
-# the reason in an ADR; do not let a dependency's AAR metadata silently raise the
+# Versions pin the AGP 9.3.1 / compileSdk 37 toolchain required by Compose 1.12
+# and huarangmeng/latex 1.7.6. Upgrade the toolchain deliberately and record the
+# reason in an ADR; do not let a dependency's AAR metadata silently raise the
 # required compileSdk.
 [versions]
-agp = "8.12.3"
-kotlin = "2.3.20"
-composeBom = "2025.11.00"
+agp = "9.3.1"
+kotlin = "2.4.21"
+composeBom = "2026.09.00"
 coreKtx = "1.15.0"
 activityCompose = "1.9.3"
 lifecycle = "2.8.7"
 dataStore = "1.1.7"
 ink = "1.0.0"
-latex = "1.6.3-kt2.1.0"
+latex = "1.7.6"
 sqldelight = "2.4.1"
 coroutines = "1.11.0"
 serialization = "1.13.0"
@@ -75,7 +75,6 @@ konsist = { group = "com.lemonappdev", name = "konsist", version.ref = "konsist"
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
 android-library = { id = "com.android.library", version.ref = "agp" }
-kotlin-android = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }
 kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
 kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
 kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }

@@ -126,10 +126,13 @@ See [ADR 0005](adr/0005-presentation.md).
 
 ## Math and geometry
 
-Typed LaTeX blocks are the v1 authoring path. Math rendering candidates are
-KaTeX-based KMP, `huarangmeng/latex`, and JLaTeXMath; the M0 bake-off decides.
-Criteria include Greek glyph coverage, vector PDF output, performance, and
-licence. See [ADR 0004](adr/0004-math-rendering.md).
+Typed LaTeX blocks are the v1 authoring path. `huarangmeng/latex` 1.7.6 (MIT,
+Compose-native KMP) won the M0 bake-off on coverage, Greek support, tablet
+performance, and path-based SVG export. Math items store LaTeX source, never a
+renderer-specific layout. The screen renderer shares a parser and layout with
+the SVG exporter; PDF export will translate that vector output into the page
+canvas rather than rasterise it. See [ADR 0004](adr/0004-math-rendering.md) and
+[ADR 0007](adr/0007-toolchain-agp9.md).
 
 Handwriting-to-typeset math is behind a `MathRecognitionService` interface and is
 not required for v1. No proprietary recogniser enters the core build.

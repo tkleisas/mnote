@@ -30,3 +30,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - Export all notebook pages to a vector PDF through the Android document picker.
 - Automated quality gates: Detekt, ktlint/Spotless, Android lint, Kover,
   Konsist architecture tests, and GitHub Actions CI.
+- Debug-only math renderer lab with a representative formula set, 100-formula
+  measurement, and path-based SVG export.
+- M0 math renderer decision: `huarangmeng/latex` 1.7.6 (MIT), with Greek,
+  aligned/cases, chemistry, and vector SVG coverage verified on the tablet.
+
+### Changed
+
+- Toolchain upgraded to Kotlin 2.4.21, AGP 9.3.1, Gradle 9.7.0, Compose 1.12.1,
+  and compileSdk 37, using AGP built-in Kotlin. See ADR 0007.

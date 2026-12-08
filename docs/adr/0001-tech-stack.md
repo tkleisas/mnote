@@ -1,7 +1,7 @@
 # ADR 0001 — Technology stack
 
-- Status: Accepted
-- Date: 2026-12-08
+- Status: Accepted; toolchain versions amended by ADR 0007
+- Date: 2026-12-08 (amended 2026-12-09)
 
 ## Context
 
@@ -11,7 +11,9 @@ comfortable with Kotlin and Jetpack Compose.
 
 ## Decision
 
-- Kotlin 2.3.20, AGP 8.12.3, Gradle 8.13, JDK 17+ (JBR 21 locally)
+- Kotlin 2.3.20, AGP 8.12.3, Gradle 8.13, JDK 17+ (JBR 21 locally).
+  Current versions after ADR 0007: Kotlin 2.4.21, AGP 9.3.1, Gradle 9.7.0,
+  Compose BOM 2026.09.00, compileSdk 37.
 - Jetpack Compose with Material 3
 - Jetpack Ink 1.0.0 for wet/dry ink, brushes, eraser geometry, and stroke storage
 - SQLite through SQLDelight 2.4.1 for persistence and indexes
