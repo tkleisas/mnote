@@ -42,7 +42,7 @@ Out of scope for v1:
 ### M0 — de-risking spikes (1–2 weeks)
 
 - Ink on the Lenovo Tab Plus 12.1 with the Lenovo Tab Pen Plus: pressure, tilt,
-  palm rejection, wet/dry handoff, latency measurements at 120 Hz.
+  palm rejection, wet/dry handoff, latency measurements at 90 Hz.
 - Math renderer bake-off: completed. `huarangmeng/latex` 1.7.6 (MIT,
   Compose-native, vector SVG path export) selected over RaTeX and JLaTeXMath.
   Criteria were coverage, quality, 100-formula page performance, vector PDF
@@ -83,7 +83,7 @@ approximately double. A usable MVP exists after M3 with basic math and shapes.
   and USB fallbacks must be tested, not assumed.
 - The Lenovo pen's latency and palm rejection must be measured; if it disappoints,
   the app is portable to an S Pen tablet without architectural change.
-- 2.5K/120 Hz plus many strokes needs page caching; the Dimensity 7400 is a
+- 2.5K/90 Hz plus many strokes needs page caching; the Dimensity 7400 is a
   mid-range SoC.
 - Math renderer quality and font/licence coverage, especially Greek, must be
   settled before deep math UI work.
