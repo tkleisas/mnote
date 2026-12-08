@@ -7,7 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
-_Nothing yet._
+### Fixed
+
+- Tool and colour changes now apply to the next stroke immediately. The Ink
+  authoring surface kept the brush captured by its pointer handler, so later
+  selections were silently ignored until the page was recreated.
+- Choosing a colour or size while the eraser is active returns to the last
+  drawing tool instead of leaving the eraser selected.
+- Colour swatches have 48 dp touch targets and expose their selected state to
+  accessibility services.
 
 ## [0.1.0] - 2026-12-09
 

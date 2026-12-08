@@ -120,17 +120,45 @@ class EditorViewModelTest {
     }
 
     @Test
-    fun `tool selection is reflected in state`() = runTest {
+    fun `tool, colour, and size selection are reflected in state`() = runTest {
         val repository = FakeNotebookRepository()
         val created = repository.createNotebook("Tools", PageSpec.A4_PORTRAIT, PageTemplate.DOTTED)
         val viewModel = EditorViewModel(created.notebook.id, repository)
 
-        viewModel.selectTool(DrawingTool.ERASER)
+        viewModel.selectTool(DrawingTool.PEN)
         viewModel.selectColor(0xFFFF0000.toInt())
         viewModel.selectSize(4f)
 
-        assertEquals(DrawingTool.ERASER, viewModel.state.value.tool)
+        assertEquals(DrawingTool.PEN, viewModel.state.value.tool)
         assertEquals(0xFFFF0000.toInt(), viewModel.state.value.inkColorArgb)
+        assertEquals(4f, viewModel.state.value.inkSizePt)
+    }
+
+    @Test
+    fun `choosing a colour while erasing returns to the last drawing tool`() = runTest {
+        val repository = FakeNotebookRepository()
+        val created = repository.createNotebook("Colours", PageSpec.A4_PORTRAIT, PageTemplate.DOTTED)
+        val viewModel = EditorViewModel(created.notebook.id, repository)
+
+        viewModel.selectTool(DrawingTool.HIGHLIGHTER)
+        viewModel.selectTool(DrawingTool.ERASER)
+        viewModel.selectColor(0xFF0000FF.toInt())
+
+        assertEquals(DrawingTool.HIGHLIGHTER, viewModel.state.value.tool)
+        assertEquals(0xFF0000FF.toInt(), viewModel.state.value.inkColorArgb)
+    }
+
+    @Test
+    fun `choosing a size while erasing returns to the last drawing tool`() = runTest {
+        val repository = FakeNotebookRepository()
+        val created = repository.createNotebook("Sizes", PageSpec.A4_PORTRAIT, PageTemplate.DOTTED)
+        val viewModel = EditorViewModel(created.notebook.id, repository)
+
+        viewModel.selectTool(DrawingTool.PEN)
+        viewModel.selectTool(DrawingTool.ERASER)
+        viewModel.selectSize(4f)
+
+        assertEquals(DrawingTool.PEN, viewModel.state.value.tool)
         assertEquals(4f, viewModel.state.value.inkSizePt)
     }
 

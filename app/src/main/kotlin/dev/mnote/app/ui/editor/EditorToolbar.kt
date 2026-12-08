@@ -4,7 +4,6 @@ package dev.mnote.app.ui.editor
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -28,7 +28,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import dev.mnote.app.R
@@ -66,7 +68,10 @@ fun EditorToolbar(
             horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             DrawingTool.entries.forEach { entry ->
-                TextButton(onClick = { onToolSelected(entry) }) {
+                TextButton(
+                    onClick = { onToolSelected(entry) },
+                    modifier = Modifier.semantics { selected = entry == toolConfig.tool }
+                ) {
                     Text(
                         text = stringResource(entry.labelRes()),
                         color = if (entry == toolConfig.tool) {
@@ -90,7 +95,10 @@ fun EditorToolbar(
             }
 
             InkSizes.forEach { size ->
-                TextButton(onClick = { onSizeSelected(size) }) {
+                TextButton(
+                    onClick = { onSizeSelected(size) },
+                    modifier = Modifier.semantics { selected = size == toolConfig.sizePt }
+                ) {
                     Text(
                         text = stringResource(sizeLabelRes(size)),
                         color = if (size == toolConfig.sizePt) {
@@ -107,23 +115,35 @@ fun EditorToolbar(
 
 @Composable
 private fun ColorSwatch(colorArgb: Int, selected: Boolean, label: String, onClick: () -> Unit) {
+    // The visual swatch stays compact, but the touch target is a full 48 dp.
     Box(
         modifier = Modifier
-            .size(32.dp)
+            .size(48.dp)
             .clip(CircleShape)
-            .background(Color(colorArgb))
-            .border(
-                width = if (selected) 3.dp else 1.dp,
-                color = if (selected) {
-                    MaterialTheme.colorScheme.primary
-                } else {
-                    MaterialTheme.colorScheme.outline
-                },
-                shape = CircleShape
+            .selectable(
+                selected = selected,
+                onClick = onClick,
+                role = Role.RadioButton
             )
-            .clickable(onClick = onClick)
-            .semantics { contentDescription = label }
-    )
+            .semantics { contentDescription = label },
+        contentAlignment = Alignment.Center
+    ) {
+        Box(
+            modifier = Modifier
+                .size(32.dp)
+                .clip(CircleShape)
+                .background(Color(colorArgb))
+                .border(
+                    width = if (selected) 3.dp else 1.dp,
+                    color = if (selected) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.outline
+                    },
+                    shape = CircleShape
+                )
+        )
+    }
 }
 
 private fun DrawingTool.labelRes(): Int = when (this) {

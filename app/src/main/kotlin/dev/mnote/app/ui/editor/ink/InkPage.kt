@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Matrix
@@ -51,12 +52,6 @@ internal fun InkPage(
             setScale(pageScale, pageScale)
         }
     }
-    val pointerToPage = remember(pageScale) {
-        Matrix().apply {
-            scale(1f / pageScale, 1f / pageScale)
-        }
-    }
-    val identity = remember { Matrix() }
 
     Box(modifier = Modifier.fillMaxSize()) {
         Canvas(modifier = Modifier.fillMaxSize()) {
@@ -81,22 +76,48 @@ internal fun InkPage(
                 onErase = onErase
             )
         } else {
-            InProgressStrokes(
-                defaultBrush = brush,
-                pointerEventToWorldTransform = pointerToPage,
-                strokeToWorldTransform = identity,
-                onStrokesFinished = { strokes ->
-                    val newStrokes = strokes.mapNotNull { stroke ->
-                        finishedStrokes.add(stroke)
-                        runCatching { stroke.toNewInkStroke() }.getOrNull()
-                    }
-                    if (newStrokes.isNotEmpty()) {
-                        onStrokesFinished(newStrokes)
-                    }
-                }
+            InkAuthoringLayer(
+                pageScale = pageScale,
+                brush = brush,
+                finishedStrokes = finishedStrokes,
+                onStrokesFinished = onStrokesFinished
             )
         }
     }
+}
+
+@Composable
+private fun InkAuthoringLayer(
+    pageScale: Float,
+    brush: Brush,
+    finishedStrokes: MutableList<Stroke>,
+    onStrokesFinished: (List<NewInkStroke>) -> Unit
+) {
+    val pointerToPage = remember(pageScale) {
+        Matrix().apply {
+            scale(1f / pageScale, 1f / pageScale)
+        }
+    }
+    val identity = remember { Matrix() }
+    // Ink keeps the pointer handler that was created with the surface, so a
+    // changed brush must be read through a live state instead of captured once.
+    val liveBrush = rememberUpdatedState(brush)
+
+    InProgressStrokes(
+        defaultBrush = brush,
+        nextBrush = { liveBrush.value },
+        pointerEventToWorldTransform = pointerToPage,
+        strokeToWorldTransform = identity,
+        onStrokesFinished = { strokes ->
+            val newStrokes = strokes.mapNotNull { stroke ->
+                finishedStrokes.add(stroke)
+                runCatching { stroke.toNewInkStroke() }.getOrNull()
+            }
+            if (newStrokes.isNotEmpty()) {
+                onStrokesFinished(newStrokes)
+            }
+        }
+    )
 }
 
 private fun createBrush(tool: DrawingTool, colorArgb: Int, sizePt: Float): Brush {

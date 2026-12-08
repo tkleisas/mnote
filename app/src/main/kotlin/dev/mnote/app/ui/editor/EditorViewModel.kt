@@ -58,6 +58,7 @@ class EditorViewModel(
 ) : ViewModel() {
     private val _state = MutableStateFlow(EditorUiState())
     val state: StateFlow<EditorUiState> = _state.asStateFlow()
+    private var lastDrawingTool: DrawingTool = DrawingTool.PEN
 
     init {
         load()
@@ -210,15 +211,30 @@ class EditorViewModel(
     }
 
     fun selectTool(tool: DrawingTool) {
+        if (tool != DrawingTool.ERASER) {
+            lastDrawingTool = tool
+        }
         _state.update { it.copy(tool = tool) }
     }
 
     fun selectColor(colorArgb: Int) {
-        _state.update { it.copy(inkColorArgb = colorArgb) }
+        _state.update { current ->
+            current.copy(
+                inkColorArgb = colorArgb,
+                // A colour has no effect on the eraser. Selecting one is an
+                // intent to draw again, so restore the last drawing tool.
+                tool = if (current.tool == DrawingTool.ERASER) lastDrawingTool else current.tool
+            )
+        }
     }
 
     fun selectSize(sizePt: Float) {
-        _state.update { it.copy(inkSizePt = sizePt) }
+        _state.update { current ->
+            current.copy(
+                inkSizePt = sizePt,
+                tool = if (current.tool == DrawingTool.ERASER) lastDrawingTool else current.tool
+            )
+        }
     }
 
     fun exportPdf(destination: Uri) {
