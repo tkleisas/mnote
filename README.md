@@ -5,10 +5,9 @@ mathematical and geometric notes. It is stylus-first, supports typed LaTeX math
 authoring, and is designed to present notes to a Windows or Linux PC through a
 browser on the local network — no cloud account and no companion app required.
 
-**Status:** early scaffold. The first vertical slice is complete and verified on
-an Android emulator: create notebook → page → ink stroke → SQLite → reload, with
-English and Greek resources. The next step is the M0 hardware/math/presentation
-spike on the Lenovo tablet.
+**Status:** early editor milestone. Notebooks, pages, pen/highlighter/eraser,
+page add/reorder, notebook deletion, and vector PDF export are in place. The
+next step is the M0 math/presentation spike on the Lenovo tablet.
 
 ## Stack
 

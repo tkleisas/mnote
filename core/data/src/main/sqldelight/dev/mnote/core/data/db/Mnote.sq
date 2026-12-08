@@ -82,6 +82,12 @@ SELECT * FROM page WHERE notebookId = ? ORDER BY position ASC;
 nextPagePosition:
 SELECT COALESCE(MAX(position) + 1, 0) FROM page WHERE notebookId = ?;
 
+offsetPagePositions:
+UPDATE page SET position = position + 100000 WHERE notebookId = ?;
+
+updatePagePosition:
+UPDATE page SET position = ? WHERE id = ?;
+
 touchPage:
 UPDATE page SET updatedAt = ? WHERE id = ?;
 
@@ -96,3 +102,6 @@ SELECT * FROM pageItem WHERE pageId = ? ORDER BY z ASC;
 
 nextPageItemZ:
 SELECT COALESCE(MAX(z) + 1, 0) FROM pageItem WHERE pageId = ?;
+
+deletePageItem:
+DELETE FROM pageItem WHERE pageId = ? AND id = ?;

@@ -7,27 +7,45 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Matrix
 import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
 import androidx.core.graphics.withMatrix
 import androidx.ink.authoring.compose.InProgressStrokes
 import androidx.ink.brush.Brush
 import androidx.ink.brush.StockBrushes
 import androidx.ink.rendering.android.canvas.CanvasStrokeRenderer
 import androidx.ink.strokes.Stroke
-import dev.mnote.core.model.BrushSpec
+import dev.mnote.app.ui.editor.BRUSH_EPSILON_PT
+import dev.mnote.app.ui.editor.DrawingTool
+import dev.mnote.app.ui.editor.HIGHLIGHTER_ALPHA
+import dev.mnote.app.ui.editor.HIGHLIGHTER_SIZE_MULTIPLIER
+import dev.mnote.app.ui.editor.InkToolConfig
 import dev.mnote.core.model.NewInkStroke
 import dev.mnote.core.model.Page
 
 @Composable
-internal fun InkPage(page: Page, pageScale: Float, onStrokesFinished: (List<NewInkStroke>) -> Unit) {
+internal fun InkPage(
+    page: Page,
+    pageScale: Float,
+    toolConfig: InkToolConfig,
+    onStrokesFinished: (List<NewInkStroke>) -> Unit,
+    onErase: (List<ByteArray>) -> Unit
+) {
     val finishedStrokes = remember(page.id) {
         mutableStateListOf<Stroke>().apply {
             addAll(page.inkStrokes.mapNotNull { it.toInkStroke() })
         }
     }
     val renderer = remember { CanvasStrokeRenderer.create() }
-    val defaultBrush = remember { defaultPenBrush() }
+    val brush = remember(toolConfig) {
+        createBrush(
+            tool = toolConfig.tool,
+            colorArgb = toolConfig.colorArgb,
+            sizePt = toolConfig.sizePt
+        )
+    }
     val dryInkMatrix = remember(pageScale) {
         android.graphics.Matrix().apply {
             setScale(pageScale, pageScale)
@@ -56,26 +74,48 @@ internal fun InkPage(page: Page, pageScale: Float, onStrokesFinished: (List<NewI
             }
         }
 
-        InProgressStrokes(
-            defaultBrush = defaultBrush,
-            pointerEventToWorldTransform = pointerToPage,
-            strokeToWorldTransform = identity,
-            onStrokesFinished = { strokes ->
-                val newStrokes = strokes.mapNotNull { stroke ->
-                    finishedStrokes.add(stroke)
-                    runCatching { stroke.toNewInkStroke() }.getOrNull()
+        if (toolConfig.tool == DrawingTool.ERASER) {
+            EraserOverlay(
+                pageScale = pageScale,
+                strokes = finishedStrokes,
+                onErase = onErase
+            )
+        } else {
+            InProgressStrokes(
+                defaultBrush = brush,
+                pointerEventToWorldTransform = pointerToPage,
+                strokeToWorldTransform = identity,
+                onStrokesFinished = { strokes ->
+                    val newStrokes = strokes.mapNotNull { stroke ->
+                        finishedStrokes.add(stroke)
+                        runCatching { stroke.toNewInkStroke() }.getOrNull()
+                    }
+                    if (newStrokes.isNotEmpty()) {
+                        onStrokesFinished(newStrokes)
+                    }
                 }
-                if (newStrokes.isNotEmpty()) {
-                    onStrokesFinished(newStrokes)
-                }
-            }
-        )
+            )
+        }
     }
 }
 
-private fun defaultPenBrush(): Brush = Brush.createWithColorIntArgb(
-    family = StockBrushes.pressurePen(),
-    colorIntArgb = BrushSpec.DEFAULT_INK_COLOR,
-    size = BrushSpec.DEFAULT_PEN_SIZE_PT,
-    epsilon = BrushSpec.DEFAULT_EPSILON_PT
-)
+private fun createBrush(tool: DrawingTool, colorArgb: Int, sizePt: Float): Brush {
+    val highlighter = tool == DrawingTool.HIGHLIGHTER
+    val family = if (highlighter) {
+        StockBrushes.highlighter()
+    } else {
+        StockBrushes.pressurePen()
+    }
+    val color = if (highlighter) {
+        Color(colorArgb).copy(alpha = HIGHLIGHTER_ALPHA).toArgb()
+    } else {
+        colorArgb
+    }
+    val size = if (highlighter) sizePt * HIGHLIGHTER_SIZE_MULTIPLIER else sizePt
+    return Brush.createWithColorIntArgb(
+        family = family,
+        colorIntArgb = color,
+        size = size,
+        epsilon = BRUSH_EPSILON_PT
+    )
+}

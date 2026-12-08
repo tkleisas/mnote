@@ -26,19 +26,29 @@ internal fun InkStroke.toInkStroke(): Stroke? = runCatching {
 }.getOrNull()
 
 internal fun Stroke.toNewInkStroke(): NewInkStroke {
-    val output = ByteArrayOutputStream()
-    inputs.encode(output)
+    val family = if (brush.family == StockBrushes.highlighter()) {
+        BrushFamilyId.HIGHLIGHTER
+    } else {
+        BrushFamilyId.PRESSURE_PEN
+    }
     return NewInkStroke(
-        input = output.toByteArray(),
+        input = encodedInput(),
         brush = BrushSpec(
             colorArgb = brush.colorIntArgb,
             sizePt = brush.size,
             epsilon = brush.epsilon,
-            family = BrushFamilyId.PRESSURE_PEN
+            family = family
         )
     )
 }
 
+internal fun Stroke.encodedInput(): ByteArray {
+    val output = ByteArrayOutputStream()
+    inputs.encode(output)
+    return output.toByteArray()
+}
+
 private fun BrushFamilyId.toInkFamily(): BrushFamily = when (this) {
     BrushFamilyId.PRESSURE_PEN -> StockBrushes.pressurePen()
+    BrushFamilyId.HIGHLIGHTER -> StockBrushes.highlighter()
 }

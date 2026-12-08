@@ -37,6 +37,7 @@ fun MnoteApp() {
         else -> EditorScreen(
             notebookId = NotebookId(notebookId),
             repository = repository,
+            pdfExporter = application.container.pdfExporter,
             onBack = { openNotebookId = null }
         )
     }

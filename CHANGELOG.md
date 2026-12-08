@@ -24,5 +24,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - Keep the editor chrome height constant during saves. A save progress bar
   resized the Ink authoring surface and caused subsequent strokes to be lost;
   the regression is covered by the device ink checklist.
+- Delete notebooks and all their pages, with confirmation.
+- Add and reorder pages from the editor page manager.
+- Pen, highlighter, and stroke eraser tools with colour and size selection.
+- Export all notebook pages to a vector PDF through the Android document picker.
 - Automated quality gates: Detekt, ktlint/Spotless, Android lint, Kover,
   Konsist architecture tests, and GitHub Actions CI.

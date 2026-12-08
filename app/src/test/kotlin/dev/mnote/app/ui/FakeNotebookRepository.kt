@@ -11,6 +11,7 @@ import dev.mnote.core.model.NotebookWithFirstPage
 import dev.mnote.core.model.Page
 import dev.mnote.core.model.PageId
 import dev.mnote.core.model.PageSpec
+import dev.mnote.core.model.PageSummary
 import dev.mnote.core.model.PageTemplate
 import java.time.Instant
 
@@ -23,6 +24,7 @@ class FakeNotebookRepository : NotebookRepository {
     var failNextLoad = false
     var failNextCreate = false
     var failNextAppend = false
+    var failNextDelete = false
     var lastCreated: NotebookWithFirstPage? = null
 
     override suspend fun createNotebook(title: String, spec: PageSpec, template: PageTemplate): NotebookWithFirstPage {
@@ -68,9 +70,43 @@ class FakeNotebookRepository : NotebookRepository {
 
     override suspend fun getPage(id: PageId): Page? = pages[id]?.withStrokes()
 
-    override suspend fun getFirstPage(notebookId: NotebookId): Page? = pages.values
-        .firstOrNull { it.notebookId == notebookId }
-        ?.withStrokes()
+    override suspend fun getFirstPage(notebookId: NotebookId): Page? = pagesFor(notebookId).firstOrNull()
+
+    override suspend fun listPageSummaries(notebookId: NotebookId): List<PageSummary> =
+        pagesFor(notebookId).map { PageSummary(id = it.id, position = it.position) }
+
+    override suspend fun listPages(notebookId: NotebookId): List<Page> = pagesFor(notebookId)
+
+    override suspend fun addPage(notebookId: NotebookId): Page {
+        val notebook = notebooks.firstOrNull { it.id == notebookId }
+            ?: error("Notebook $notebookId does not exist")
+        val nextPosition = pages.values
+            .filter { it.notebookId == notebookId }
+            .maxOfOrNull { it.position }
+            ?.plus(1) ?: 0
+        val page = Page(
+            id = PageId(id("page")),
+            notebookId = notebookId,
+            position = nextPosition,
+            spec = notebook.pageSpec,
+            background = notebook.defaultTemplate,
+            notes = "",
+            inkStrokes = emptyList()
+        )
+        pages[page.id] = page
+        return page
+    }
+
+    override suspend fun movePage(pageId: PageId, newPosition: Int) {
+        val page = pages[pageId] ?: error("Page $pageId does not exist")
+        val reordered = pagesFor(page.notebookId).toMutableList()
+        val current = reordered.indexOfFirst { it.id == pageId }
+        val target = newPosition.coerceIn(0, reordered.lastIndex)
+        reordered.add(target, reordered.removeAt(current))
+        reordered.forEachIndexed { index, item ->
+            pages[item.id] = item.copy(position = index)
+        }
+    }
 
     override suspend fun appendInkStrokes(pageId: PageId, strokes: List<NewInkStroke>): List<InkStroke> {
         if (failNextAppend) {
@@ -89,7 +125,16 @@ class FakeNotebookRepository : NotebookRepository {
         }
     }
 
+    override suspend fun deleteInkStrokes(pageId: PageId, strokeIds: Set<ItemId>) {
+        val pageStrokes = strokes[pageId] ?: return
+        pageStrokes.removeAll { it.id in strokeIds }
+    }
+
     override suspend fun deleteNotebook(id: NotebookId) {
+        if (failNextDelete) {
+            failNextDelete = false
+            error("delete failed")
+        }
         notebooks.removeAll { it.id == id }
         pages.values
             .filter { it.notebookId == id }
@@ -98,6 +143,11 @@ class FakeNotebookRepository : NotebookRepository {
                 strokes.remove(it.id)
             }
     }
+
+    private fun pagesFor(notebookId: NotebookId): List<Page> = pages.values
+        .filter { it.notebookId == notebookId }
+        .sortedBy { it.position }
+        .map { it.withStrokes() }
 
     private fun Page.withStrokes(): Page = copy(inkStrokes = strokes[id].orEmpty())
 

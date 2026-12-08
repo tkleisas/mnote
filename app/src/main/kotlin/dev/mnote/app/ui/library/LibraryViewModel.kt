@@ -24,7 +24,8 @@ data class LibraryUiState(
 
 enum class LibraryError {
     LOAD_FAILED,
-    CREATE_FAILED
+    CREATE_FAILED,
+    DELETE_FAILED
 }
 
 class LibraryViewModel(private val repository: NotebookRepository, private val settingsRepository: SettingsRepository) :
@@ -77,6 +78,23 @@ class LibraryViewModel(private val repository: NotebookRepository, private val s
             }.onFailure {
                 _state.update { it.copy(error = LibraryError.CREATE_FAILED) }
             }
+        }
+    }
+
+    fun deleteNotebook(id: NotebookId) {
+        viewModelScope.launch {
+            runCatching { repository.deleteNotebook(id) }
+                .onSuccess {
+                    _state.update { current ->
+                        current.copy(
+                            notebooks = current.notebooks.filterNot { it.id == id },
+                            error = null
+                        )
+                    }
+                }
+                .onFailure {
+                    _state.update { it.copy(error = LibraryError.DELETE_FAILED) }
+                }
         }
     }
 

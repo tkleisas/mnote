@@ -70,6 +70,32 @@ class LibraryViewModelTest {
     }
 
     @Test
+    fun `deleting a notebook removes it from the library`() = runTest {
+        val repository = FakeNotebookRepository()
+        val created = repository.createNotebook("Delete me", PageSpec.A4_PORTRAIT, PageTemplate.BLANK)
+        val viewModel = LibraryViewModel(repository, FakeSettingsRepository())
+        viewModel.load()
+
+        viewModel.deleteNotebook(created.notebook.id)
+
+        assertEquals(0, viewModel.state.value.notebooks.size)
+        assertNull(viewModel.state.value.error)
+    }
+
+    @Test
+    fun `delete failure is surfaced`() = runTest {
+        val repository = FakeNotebookRepository().apply { failNextDelete = true }
+        repository.createNotebook("Delete me", PageSpec.A4_PORTRAIT, PageTemplate.BLANK)
+        val viewModel = LibraryViewModel(repository, FakeSettingsRepository())
+        viewModel.load()
+
+        viewModel.deleteNotebook(viewModel.state.value.notebooks.single().id)
+
+        assertEquals(LibraryError.DELETE_FAILED, viewModel.state.value.error)
+        assertEquals(1, viewModel.state.value.notebooks.size)
+    }
+
+    @Test
     fun `new notebooks use the configured page setup`() {
         val repository = FakeNotebookRepository()
         val setup = PageSetup(

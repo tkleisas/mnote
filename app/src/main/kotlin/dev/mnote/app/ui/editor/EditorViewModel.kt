@@ -1,15 +1,19 @@
 package dev.mnote.app.ui.editor
 
+import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import dev.mnote.app.export.NotebookPdfExporter
 import dev.mnote.app.logging.AndroidAppLogger
 import dev.mnote.app.logging.AppLogger
 import dev.mnote.core.model.NewInkStroke
 import dev.mnote.core.model.NotebookId
 import dev.mnote.core.model.NotebookRepository
 import dev.mnote.core.model.Page
+import dev.mnote.core.model.PageId
+import dev.mnote.core.model.PageSummary
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -19,19 +23,37 @@ import kotlinx.coroutines.launch
 data class EditorUiState(
     val isLoading: Boolean = true,
     val notebookTitle: String = "",
+    val pages: List<PageSummary> = emptyList(),
     val page: Page? = null,
     val isSaving: Boolean = false,
-    val error: EditorError? = null
-)
+    val tool: DrawingTool = DrawingTool.PEN,
+    val inkColorArgb: Int = DEFAULT_INK_COLOR,
+    val inkSizePt: Float = DEFAULT_INK_SIZE_PT,
+    val error: EditorError? = null,
+    val exportStatus: ExportStatus = ExportStatus.IDLE
+) {
+    val toolConfig: InkToolConfig
+        get() = InkToolConfig(tool, inkColorArgb, inkSizePt)
+}
+
+enum class ExportStatus {
+    IDLE,
+    EXPORTING,
+    SUCCESS,
+    FAILED
+}
 
 enum class EditorError {
     LOAD_FAILED,
-    SAVE_FAILED
+    PAGE_FAILED,
+    SAVE_FAILED,
+    ERASE_FAILED
 }
 
 class EditorViewModel(
     private val notebookId: NotebookId,
     private val repository: NotebookRepository,
+    private val pdfExporter: NotebookPdfExporter? = null,
     private val logger: AppLogger = AppLogger.None
 ) : ViewModel() {
     private val _state = MutableStateFlow(EditorUiState())
@@ -46,15 +68,19 @@ class EditorViewModel(
             _state.update { it.copy(isLoading = true, error = null) }
             runCatching {
                 val notebook = repository.getNotebook(notebookId)
-                val page = repository.getFirstPage(notebookId)
                 checkNotNull(notebook) { "Notebook ${notebookId.value} does not exist" }
+                val summaries = repository.listPageSummaries(notebookId).ifEmpty {
+                    listOf(PageSummary(repository.addPage(notebookId).id, 0))
+                }
+                val page = repository.getPage(summaries.first().id)
                 checkNotNull(page) { "Notebook ${notebookId.value} has no page" }
-                notebook to page
-            }.onSuccess { (notebook, page) ->
+                Triple(notebook, summaries, page)
+            }.onSuccess { (notebook, summaries, page) ->
                 _state.update {
                     it.copy(
                         isLoading = false,
                         notebookTitle = notebook.title,
+                        pages = summaries,
                         page = page
                     )
                 }
@@ -62,6 +88,63 @@ class EditorViewModel(
                 _state.update {
                     it.copy(isLoading = false, error = EditorError.LOAD_FAILED)
                 }
+            }
+        }
+    }
+
+    fun selectPage(pageId: PageId) {
+        if (_state.value.page?.id == pageId) return
+
+        viewModelScope.launch {
+            runCatching { repository.getPage(pageId) }
+                .onSuccess { page ->
+                    if (page != null) {
+                        _state.update { it.copy(page = page, error = null) }
+                    }
+                }
+                .onFailure {
+                    _state.update { it.copy(error = EditorError.PAGE_FAILED) }
+                }
+        }
+    }
+
+    fun addPage() {
+        viewModelScope.launch {
+            runCatching {
+                val page = repository.addPage(notebookId)
+                page to repository.listPageSummaries(notebookId)
+            }.onSuccess { (page, summaries) ->
+                _state.update { it.copy(page = page, pages = summaries, error = null) }
+            }.onFailure {
+                _state.update { it.copy(error = EditorError.PAGE_FAILED) }
+            }
+        }
+    }
+
+    fun movePage(pageId: PageId, newPosition: Int) {
+        val pages = _state.value.pages
+        if (newPosition !in pages.indices) return
+
+        viewModelScope.launch {
+            runCatching {
+                repository.movePage(pageId, newPosition)
+                repository.listPageSummaries(notebookId)
+            }.onSuccess { summaries ->
+                _state.update { current ->
+                    val page = current.page
+                    val position = summaries.firstOrNull { it.id == page?.id }?.position
+                    current.copy(
+                        pages = summaries,
+                        page = if (page != null && position != null) {
+                            page.copy(position = position)
+                        } else {
+                            page
+                        },
+                        error = null
+                    )
+                }
+            }.onFailure {
+                _state.update { it.copy(error = EditorError.PAGE_FAILED) }
             }
         }
     }
@@ -92,10 +175,83 @@ class EditorViewModel(
         }
     }
 
-    companion object {
-        fun factory(notebookId: NotebookId, repository: NotebookRepository, logger: AppLogger = AndroidAppLogger) =
-            viewModelFactory {
-                initializer { EditorViewModel(notebookId, repository, logger) }
+    fun eraseStrokes(encodedInputs: List<ByteArray>) {
+        val page = _state.value.page
+        val ids = when {
+            page == null || encodedInputs.isEmpty() -> emptySet()
+
+            else ->
+                page.inkStrokes
+                    .filter { stroke -> encodedInputs.any { it.contentEquals(stroke.input) } }
+                    .map { it.id }
+                    .toSet()
+        }
+        if (page == null || ids.isEmpty()) return
+
+        viewModelScope.launch {
+            runCatching {
+                repository.deleteInkStrokes(page.id, ids)
+            }.onSuccess {
+                _state.update { current ->
+                    current.copy(
+                        page = current.page?.let { currentPage ->
+                            currentPage.copy(
+                                inkStrokes = currentPage.inkStrokes.filterNot { it.id in ids }
+                            )
+                        },
+                        error = null
+                    )
+                }
+            }.onFailure { error ->
+                logger.error("Failed to erase ink strokes", error)
+                _state.update { it.copy(error = EditorError.ERASE_FAILED) }
             }
+        }
+    }
+
+    fun selectTool(tool: DrawingTool) {
+        _state.update { it.copy(tool = tool) }
+    }
+
+    fun selectColor(colorArgb: Int) {
+        _state.update { it.copy(inkColorArgb = colorArgb) }
+    }
+
+    fun selectSize(sizePt: Float) {
+        _state.update { it.copy(inkSizePt = sizePt) }
+    }
+
+    fun exportPdf(destination: Uri) {
+        val exporter = pdfExporter ?: return
+        viewModelScope.launch {
+            _state.update { it.copy(exportStatus = ExportStatus.EXPORTING) }
+            runCatching {
+                exporter.export(
+                    notebookId = notebookId,
+                    title = _state.value.notebookTitle,
+                    destination = destination
+                )
+            }.onSuccess {
+                _state.update { it.copy(exportStatus = ExportStatus.SUCCESS) }
+            }.onFailure { error ->
+                logger.error("Failed to export PDF", error)
+                _state.update { it.copy(exportStatus = ExportStatus.FAILED) }
+            }
+        }
+    }
+
+    fun consumeExportStatus() {
+        _state.update { it.copy(exportStatus = ExportStatus.IDLE) }
+    }
+
+    companion object {
+        fun factory(
+            notebookId: NotebookId,
+            repository: NotebookRepository,
+            pdfExporter: NotebookPdfExporter?,
+            logger: AppLogger = AndroidAppLogger
+        ) = viewModelFactory {
+            initializer { EditorViewModel(notebookId, repository, pdfExporter, logger) }
+        }
     }
 }

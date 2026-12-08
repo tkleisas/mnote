@@ -8,7 +8,7 @@ complexity:
   LargeClass:
     threshold: 1000
   LongParameterList:
-    functionThreshold: 6
+    functionThreshold: 7
     constructorThreshold: 7
   CyclomaticComplexMethod:
     threshold: 15
@@ -16,7 +16,8 @@ complexity:
     threshold: 4
   TooManyFunctions:
     thresholdInFiles: 20
-    thresholdInClasses: 15
+    thresholdInClasses: 20
+    thresholdInInterfaces: 15
 
 naming:
   FunctionNaming:

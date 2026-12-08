@@ -26,7 +26,8 @@ data class BrushSpec(
 }
 
 enum class BrushFamilyId {
-    PRESSURE_PEN
+    PRESSURE_PEN,
+    HIGHLIGHTER
 }
 
 /**

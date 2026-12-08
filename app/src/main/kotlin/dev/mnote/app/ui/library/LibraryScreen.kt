@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -15,6 +16,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.MaterialTheme
@@ -27,11 +30,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -69,6 +75,8 @@ fun LibraryScreen(
         }
     }
 
+    var notebookPendingDelete by remember { mutableStateOf<NotebookSummary?>(null) }
+
     Scaffold(
         topBar = { LibraryTopBar(onOpenSettings = onOpenSettings) },
         floatingActionButton = {
@@ -78,6 +86,7 @@ fun LibraryScreen(
         LibraryBody(
             state = state,
             onOpenNotebook = onOpenNotebook,
+            onDeleteNotebook = { notebookPendingDelete = it },
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
@@ -93,6 +102,43 @@ fun LibraryScreen(
             }
         )
     }
+
+    notebookPendingDelete?.let { notebook ->
+        DeleteNotebookDialog(
+            notebook = notebook,
+            onConfirm = {
+                viewModel.deleteNotebook(notebook.id)
+                notebookPendingDelete = null
+            },
+            onDismiss = { notebookPendingDelete = null }
+        )
+    }
+}
+
+@Composable
+private fun DeleteNotebookDialog(notebook: NotebookSummary, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.delete_notebook_title)) },
+        text = {
+            Text(
+                stringResource(
+                    R.string.delete_notebook_message,
+                    notebook.title
+                )
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = onConfirm) {
+                Text(stringResource(R.string.delete))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.cancel))
+            }
+        }
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -123,7 +169,12 @@ private fun NewNotebookButton(onClick: () -> Unit) {
 }
 
 @Composable
-private fun LibraryBody(state: LibraryUiState, onOpenNotebook: (NotebookId) -> Unit, modifier: Modifier = Modifier) {
+private fun LibraryBody(
+    state: LibraryUiState,
+    onOpenNotebook: (NotebookId) -> Unit,
+    onDeleteNotebook: (NotebookSummary) -> Unit,
+    modifier: Modifier = Modifier
+) {
     Box(modifier = modifier) {
         when {
             state.isLoading -> CircularProgressIndicator(
@@ -136,7 +187,8 @@ private fun LibraryBody(state: LibraryUiState, onOpenNotebook: (NotebookId) -> U
 
             else -> NotebookList(
                 notebooks = state.notebooks,
-                onOpenNotebook = onOpenNotebook
+                onOpenNotebook = onOpenNotebook,
+                onDeleteNotebook = onDeleteNotebook
             )
         }
 
@@ -153,7 +205,11 @@ private fun LibraryBody(state: LibraryUiState, onOpenNotebook: (NotebookId) -> U
 }
 
 @Composable
-private fun NotebookList(notebooks: List<NotebookSummary>, onOpenNotebook: (NotebookId) -> Unit) {
+private fun NotebookList(
+    notebooks: List<NotebookSummary>,
+    onOpenNotebook: (NotebookId) -> Unit,
+    onDeleteNotebook: (NotebookSummary) -> Unit
+) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(
@@ -170,33 +226,65 @@ private fun NotebookList(notebooks: List<NotebookSummary>, onOpenNotebook: (Note
         ) { notebook ->
             NotebookCard(
                 notebook = notebook,
-                onClick = { onOpenNotebook(notebook.id) }
+                onClick = { onOpenNotebook(notebook.id) },
+                onDelete = { onDeleteNotebook(notebook) }
             )
         }
     }
 }
 
 @Composable
-private fun NotebookCard(notebook: NotebookSummary, onClick: () -> Unit) {
+private fun NotebookCard(notebook: NotebookSummary, onClick: () -> Unit, onDelete: () -> Unit) {
+    var menuExpanded by remember { mutableStateOf(false) }
+    val menuLabel = stringResource(R.string.notebook_menu)
+
     Card(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Text(
-                text = notebook.title,
-                style = MaterialTheme.typography.titleMedium
-            )
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(
-                text = stringResource(
-                    R.string.updated_on,
-                    formatUpdatedAt(notebook.updatedAt)
-                ),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+        Row(
+            modifier = Modifier.padding(start = 16.dp, top = 8.dp, end = 8.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = notebook.title,
+                    style = MaterialTheme.typography.titleMedium
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = stringResource(
+                        R.string.updated_on,
+                        formatUpdatedAt(notebook.updatedAt)
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
+            Box {
+                TextButton(
+                    onClick = { menuExpanded = true },
+                    modifier = Modifier.semantics {
+                        contentDescription = menuLabel
+                    }
+                ) {
+                    Text("⋮")
+                }
+                DropdownMenu(
+                    expanded = menuExpanded,
+                    onDismissRequest = { menuExpanded = false }
+                ) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.delete)) },
+                        onClick = {
+                            menuExpanded = false
+                            onDelete()
+                        }
+                    )
+                }
+            }
         }
     }
 }
@@ -256,4 +344,5 @@ private fun CreateNotebookDialog(onDismiss: () -> Unit, onCreate: (String) -> Un
 private fun LibraryError.messageRes(): Int = when (this) {
     LibraryError.LOAD_FAILED -> R.string.error_load
     LibraryError.CREATE_FAILED -> R.string.error_create
+    LibraryError.DELETE_FAILED -> R.string.error_delete
 }

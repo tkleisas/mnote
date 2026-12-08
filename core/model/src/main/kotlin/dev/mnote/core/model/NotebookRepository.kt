@@ -11,7 +11,17 @@ interface NotebookRepository {
 
     suspend fun getFirstPage(notebookId: NotebookId): Page?
 
+    suspend fun listPageSummaries(notebookId: NotebookId): List<PageSummary>
+
+    suspend fun listPages(notebookId: NotebookId): List<Page>
+
+    suspend fun addPage(notebookId: NotebookId): Page
+
+    suspend fun movePage(pageId: PageId, newPosition: Int)
+
     suspend fun appendInkStrokes(pageId: PageId, strokes: List<NewInkStroke>): List<InkStroke>
+
+    suspend fun deleteInkStrokes(pageId: PageId, strokeIds: Set<ItemId>)
 
     suspend fun deleteNotebook(id: NotebookId)
 }

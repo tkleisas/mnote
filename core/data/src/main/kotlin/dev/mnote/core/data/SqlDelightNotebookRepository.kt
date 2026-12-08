@@ -16,6 +16,7 @@ import dev.mnote.core.model.NotebookWithFirstPage
 import dev.mnote.core.model.Page
 import dev.mnote.core.model.PageId
 import dev.mnote.core.model.PageSpec
+import dev.mnote.core.model.PageSummary
 import dev.mnote.core.model.PageTemplate
 import java.time.Clock
 import java.time.Instant
@@ -108,6 +109,95 @@ class SqlDelightNotebookRepository(
             .executeAsList()
             .firstOrNull()
             ?.toDomain()
+    }
+
+    override suspend fun listPageSummaries(notebookId: NotebookId): List<PageSummary> = withContext(dispatcher) {
+        queries.selectPagesForNotebook(notebookId.value)
+            .executeAsList()
+            .map { PageSummary(id = PageId(it.id), position = it.position.toInt()) }
+    }
+
+    override suspend fun listPages(notebookId: NotebookId): List<Page> = withContext(dispatcher) {
+        queries.selectPagesForNotebook(notebookId.value)
+            .executeAsList()
+            .map { it.toDomain() }
+    }
+
+    override suspend fun addPage(notebookId: NotebookId): Page = write {
+        val notebook = queries.selectNotebookById(notebookId.value).executeAsOneOrNull()
+            ?: error("Notebook ${notebookId.value} does not exist")
+        val now = clock.instant()
+        val nowMillis = now.toEpochMilli()
+        val pageId = PageId(idGenerator.newId())
+        val position = queries.nextPagePosition(notebookId.value).executeAsOne().toInt()
+
+        database.transaction {
+            queries.insertPage(
+                pageId.value,
+                notebookId.value,
+                position.toLong(),
+                notebook.defaultPageWidth,
+                notebook.defaultPageHeight,
+                notebook.defaultTemplate,
+                "",
+                nowMillis,
+                nowMillis
+            )
+            queries.touchNotebook(nowMillis, notebookId.value)
+        }
+
+        Page(
+            id = pageId,
+            notebookId = notebookId,
+            position = position,
+            spec = PageSpec(
+                widthPt = notebook.defaultPageWidth.toFloat(),
+                heightPt = notebook.defaultPageHeight.toFloat()
+            ),
+            background = PageTemplate.valueOf(notebook.defaultTemplate),
+            notes = "",
+            inkStrokes = emptyList()
+        )
+    }
+
+    override suspend fun movePage(pageId: PageId, newPosition: Int) {
+        write {
+            val page = queries.selectPageById(pageId.value).executeAsOneOrNull()
+                ?: error("Page ${pageId.value} does not exist")
+            val pages = queries.selectPagesForNotebook(page.notebookId).executeAsList()
+            val currentPosition = pages.indexOfFirst { it.id == pageId.value }
+            check(currentPosition >= 0) { "Page ${pageId.value} is not in its notebook" }
+            val targetPosition = newPosition.coerceIn(0, pages.lastIndex)
+            if (currentPosition == targetPosition) return@write
+
+            val reordered = pages.toMutableList()
+            reordered.add(targetPosition, reordered.removeAt(currentPosition))
+            val now = clock.instant().toEpochMilli()
+
+            database.transaction {
+                queries.offsetPagePositions(page.notebookId)
+                reordered.forEachIndexed { index, row ->
+                    queries.updatePagePosition(index.toLong(), row.id)
+                }
+                queries.touchNotebook(now, page.notebookId)
+            }
+        }
+    }
+
+    override suspend fun deleteInkStrokes(pageId: PageId, strokeIds: Set<ItemId>) {
+        if (strokeIds.isEmpty()) return
+
+        write {
+            val page = queries.selectPageById(pageId.value).executeAsOneOrNull() ?: return@write
+            val now = clock.instant().toEpochMilli()
+            database.transaction {
+                strokeIds.forEach { strokeId ->
+                    queries.deletePageItem(pageId.value, strokeId.value)
+                }
+                queries.touchPage(now, pageId.value)
+                queries.touchNotebook(now, page.notebookId)
+            }
+        }
     }
 
     override suspend fun appendInkStrokes(pageId: PageId, strokes: List<NewInkStroke>): List<InkStroke> {

@@ -9,11 +9,17 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -21,18 +27,32 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.mnote.app.R
+import dev.mnote.app.export.NotebookPdfExporter
 import dev.mnote.app.ui.editor.ink.PageInkSurface
 import dev.mnote.core.model.NewInkStroke
 import dev.mnote.core.model.NotebookId
 import dev.mnote.core.model.NotebookRepository
 
 @Composable
-fun EditorScreen(notebookId: NotebookId, repository: NotebookRepository, onBack: () -> Unit) {
+fun EditorScreen(
+    notebookId: NotebookId,
+    repository: NotebookRepository,
+    pdfExporter: NotebookPdfExporter,
+    onBack: () -> Unit
+) {
     val viewModel: EditorViewModel = viewModel(
         key = "editor-${notebookId.value}",
-        factory = EditorViewModel.factory(notebookId, repository)
+        factory = EditorViewModel.factory(notebookId, repository, pdfExporter)
     )
     val state by viewModel.state.collectAsStateWithLifecycle()
+    var showPages by rememberSaveable { mutableStateOf(false) }
+    val snackbarHostState = remember { SnackbarHostState() }
+    val exportLauncher = rememberPdfExportLauncher(viewModel::exportPdf)
+    PdfExportSnackbarEffect(
+        status = state.exportStatus,
+        snackbarHostState = snackbarHostState,
+        onConsumed = viewModel::consumeExportStatus
+    )
 
     BackHandler(onBack = onBack)
 
@@ -43,7 +63,18 @@ fun EditorScreen(notebookId: NotebookId, repository: NotebookRepository, onBack:
         topBar = {
             EditorTopBar(
                 title = state.notebookTitle,
-                onBack = onBack
+                onBack = onBack,
+                onPages = { showPages = true },
+                onExport = { exportLauncher.launch(suggestedPdfName(state.notebookTitle)) }
+            )
+        },
+        snackbarHost = { SnackbarHost(snackbarHostState) },
+        bottomBar = {
+            EditorToolbar(
+                toolConfig = state.toolConfig,
+                onToolSelected = viewModel::selectTool,
+                onColorSelected = viewModel::selectColor,
+                onSizeSelected = viewModel::selectSize
             )
         }
     ) { padding ->
@@ -51,16 +82,31 @@ fun EditorScreen(notebookId: NotebookId, repository: NotebookRepository, onBack:
             state = state,
             onRetry = viewModel::load,
             onStrokesFinished = viewModel::saveStrokes,
+            onErase = viewModel::eraseStrokes,
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
+        )
+    }
+
+    if (showPages) {
+        PageManagerDialog(
+            pages = state.pages,
+            currentPageId = state.page?.id,
+            onSelect = { pageId ->
+                viewModel.selectPage(pageId)
+                showPages = false
+            },
+            onMove = viewModel::movePage,
+            onAdd = viewModel::addPage,
+            onDismiss = { showPages = false }
         )
     }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun EditorTopBar(title: String, onBack: () -> Unit) {
+private fun EditorTopBar(title: String, onBack: () -> Unit, onPages: () -> Unit, onExport: () -> Unit) {
     TopAppBar(
         title = {
             Text(
@@ -71,6 +117,14 @@ private fun EditorTopBar(title: String, onBack: () -> Unit) {
             TextButton(onClick = onBack) {
                 Text(stringResource(R.string.back))
             }
+        },
+        actions = {
+            TextButton(onClick = onPages) {
+                Text(stringResource(R.string.pages_title))
+            }
+            TextButton(onClick = onExport) {
+                Text(stringResource(R.string.export_pdf))
+            }
         }
     )
 }
@@ -80,6 +134,7 @@ private fun EditorBody(
     state: EditorUiState,
     onRetry: () -> Unit,
     onStrokesFinished: (List<NewInkStroke>) -> Unit,
+    onErase: (List<ByteArray>) -> Unit,
     modifier: Modifier = Modifier
 ) {
     Box(modifier = modifier) {
@@ -96,14 +151,22 @@ private fun EditorBody(
 
             else -> PageInkSurface(
                 page = page,
+                toolConfig = state.toolConfig,
                 onStrokesFinished = onStrokesFinished,
+                onErase = onErase,
                 modifier = Modifier.fillMaxSize()
             )
         }
 
-        if (page != null && state.error == EditorError.SAVE_FAILED) {
+        val errorRes = when (state.error) {
+            EditorError.SAVE_FAILED -> R.string.error_save
+            EditorError.PAGE_FAILED -> R.string.error_page
+            EditorError.ERASE_FAILED -> R.string.error_erase
+            else -> null
+        }
+        if (page != null && errorRes != null) {
             Text(
-                text = stringResource(R.string.error_save),
+                text = stringResource(errorRes),
                 color = MaterialTheme.colorScheme.error,
                 modifier = Modifier
                     .align(Alignment.TopCenter)

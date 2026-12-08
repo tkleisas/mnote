@@ -8,6 +8,7 @@ import dev.mnote.core.model.NotebookId
 import dev.mnote.core.model.PageSpec
 import dev.mnote.core.model.PageTemplate
 import kotlin.test.assertEquals
+import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlinx.coroutines.test.runTest
@@ -56,6 +57,81 @@ class EditorViewModelTest {
         assertNotNull(page)
         assertEquals(1, page.inkStrokes.size)
         assertEquals(0, page.inkStrokes.single().z)
+    }
+
+    @Test
+    fun `pages can be added and selected`() = runTest {
+        val repository = FakeNotebookRepository()
+        val created = repository.createNotebook(
+            "Pages",
+            PageSpec.A4_PORTRAIT,
+            PageTemplate.DOTTED
+        )
+        val viewModel = EditorViewModel(created.notebook.id, repository)
+
+        viewModel.addPage()
+
+        val state = viewModel.state.value
+        assertEquals(2, state.pages.size)
+        assertEquals(1, state.page?.position)
+        val addedPage = state.page
+        assertNotNull(addedPage)
+        assertNotEquals(created.firstPage.id, addedPage.id)
+
+        viewModel.selectPage(created.firstPage.id)
+
+        assertEquals(created.firstPage.id, viewModel.state.value.page?.id)
+    }
+
+    @Test
+    fun `pages can be reordered`() = runTest {
+        val repository = FakeNotebookRepository()
+        val created = repository.createNotebook(
+            "Reorder",
+            PageSpec.A4_PORTRAIT,
+            PageTemplate.DOTTED
+        )
+        val viewModel = EditorViewModel(created.notebook.id, repository)
+        viewModel.addPage()
+        val secondPage = viewModel.state.value.pages.last()
+
+        viewModel.movePage(secondPage.id, 0)
+
+        assertEquals(secondPage.id, viewModel.state.value.pages.first().id)
+        assertEquals(0, viewModel.state.value.page?.position)
+    }
+
+    @Test
+    fun `erasing removes the matching page strokes`() = runTest {
+        val repository = FakeNotebookRepository()
+        val created = repository.createNotebook(
+            "Erase",
+            PageSpec.A4_PORTRAIT,
+            PageTemplate.DOTTED
+        )
+        val viewModel = EditorViewModel(created.notebook.id, repository)
+        val stroke = NewInkStroke(byteArrayOf(1, 2, 3), BrushSpec())
+        viewModel.saveStrokes(listOf(stroke))
+        assertEquals(1, viewModel.state.value.page?.inkStrokes?.size)
+
+        viewModel.eraseStrokes(listOf(byteArrayOf(1, 2, 3)))
+
+        assertEquals(0, viewModel.state.value.page?.inkStrokes?.size)
+    }
+
+    @Test
+    fun `tool selection is reflected in state`() = runTest {
+        val repository = FakeNotebookRepository()
+        val created = repository.createNotebook("Tools", PageSpec.A4_PORTRAIT, PageTemplate.DOTTED)
+        val viewModel = EditorViewModel(created.notebook.id, repository)
+
+        viewModel.selectTool(DrawingTool.ERASER)
+        viewModel.selectColor(0xFFFF0000.toInt())
+        viewModel.selectSize(4f)
+
+        assertEquals(DrawingTool.ERASER, viewModel.state.value.tool)
+        assertEquals(0xFFFF0000.toInt(), viewModel.state.value.inkColorArgb)
+        assertEquals(4f, viewModel.state.value.inkSizePt)
     }
 
     @Test

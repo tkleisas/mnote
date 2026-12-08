@@ -60,6 +60,94 @@ class SqlDelightNotebookRepositoryTest {
     }
 
     @Test
+    fun `adds a page with the notebook setup and appends its position`() = runTest {
+        inMemoryDatabase().use { testDb ->
+            val repository = repository(
+                database = testDb.database,
+                ids = SequenceIdGenerator("notebook-1", "page-1", "page-2")
+            )
+            val created = repository.createNotebook(
+                title = "Pages",
+                spec = PageSpec.SLIDE_16_10,
+                template = PageTemplate.DOTTED
+            )
+
+            val secondPage = repository.addPage(created.notebook.id)
+
+            assertEquals(1, secondPage.position)
+            assertEquals(created.notebook.pageSpec, secondPage.spec)
+            assertEquals(PageTemplate.DOTTED, secondPage.background)
+            assertTrue(secondPage.inkStrokes.isEmpty())
+            assertEquals(listOf(0, 1), repository.listPageSummaries(created.notebook.id).map { it.position })
+            assertEquals(2, repository.listPages(created.notebook.id).size)
+        }
+    }
+
+    @Test
+    fun `pages can be reordered without breaking positions`() = runTest {
+        inMemoryDatabase().use { testDb ->
+            val repository = repository(
+                database = testDb.database,
+                ids = SequenceIdGenerator("notebook-1", "page-1", "page-2", "page-3")
+            )
+            val created = repository.createNotebook(
+                title = "Reorder",
+                spec = PageSpec.A4_PORTRAIT,
+                template = PageTemplate.BLANK
+            )
+            val page2 = repository.addPage(created.notebook.id)
+            val page3 = repository.addPage(created.notebook.id)
+
+            repository.movePage(page3.id, 0)
+
+            assertEquals(
+                listOf(page3.id, created.firstPage.id, page2.id),
+                repository.listPageSummaries(created.notebook.id).map { it.id }
+            )
+            assertEquals(
+                listOf(0, 1, 2),
+                repository.listPageSummaries(created.notebook.id).map { it.position }
+            )
+
+            repository.movePage(page3.id, 10)
+
+            assertEquals(
+                listOf(created.firstPage.id, page2.id, page3.id),
+                repository.listPageSummaries(created.notebook.id).map { it.id }
+            )
+        }
+    }
+
+    @Test
+    fun `deleting strokes removes only the requested rows`() = runTest {
+        inMemoryDatabase().use { testDb ->
+            val repository = repository(
+                database = testDb.database,
+                ids = SequenceIdGenerator("notebook-1", "page-1", "stroke-1", "stroke-2")
+            )
+            val created = repository.createNotebook(
+                title = "Erase",
+                spec = PageSpec.A4_PORTRAIT,
+                template = PageTemplate.DOTTED
+            )
+            val saved = repository.appendInkStrokes(
+                created.firstPage.id,
+                listOf(
+                    NewInkStroke(byteArrayOf(1), BrushSpec()),
+                    NewInkStroke(byteArrayOf(2), BrushSpec())
+                )
+            )
+
+            repository.deleteInkStrokes(created.firstPage.id, setOf(saved.first().id))
+
+            val page = repository.getPage(created.firstPage.id)
+            assertNotNull(page)
+            assertEquals(1, page.inkStrokes.size)
+            assertContentEquals(byteArrayOf(2), page.inkStrokes.single().input)
+        }
+    }
+
+    @Test
     fun `blank titles are rejected`() = runTest {
         inMemoryDatabase().use { testDb ->
             val repository = repository(testDb.database, SequenceIdGenerator("notebook-1", "page-1"))

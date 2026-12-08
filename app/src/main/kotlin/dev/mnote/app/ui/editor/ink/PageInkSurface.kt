@@ -15,12 +15,19 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
+import dev.mnote.app.ui.editor.InkToolConfig
 import dev.mnote.core.model.NewInkStroke
 import dev.mnote.core.model.Page
 import dev.mnote.core.model.PageViewport
 
 @Composable
-fun PageInkSurface(page: Page, onStrokesFinished: (List<NewInkStroke>) -> Unit, modifier: Modifier = Modifier) {
+fun PageInkSurface(
+    page: Page,
+    toolConfig: InkToolConfig,
+    onStrokesFinished: (List<NewInkStroke>) -> Unit,
+    onErase: (List<ByteArray>) -> Unit,
+    modifier: Modifier = Modifier
+) {
     BoxWithConstraints(
         modifier = modifier.padding(16.dp),
         contentAlignment = Alignment.Center
@@ -50,7 +57,9 @@ fun PageInkSurface(page: Page, onStrokesFinished: (List<NewInkStroke>) -> Unit, 
             InkPage(
                 page = page,
                 pageScale = viewport.scale,
-                onStrokesFinished = onStrokesFinished
+                toolConfig = toolConfig,
+                onStrokesFinished = onStrokesFinished,
+                onErase = onErase
             )
         }
     }
