@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">mnote</string>
+    <string name="library_title">Notebooks</string>
+    <string name="new_notebook">New notebook</string>
+    <string name="notebook_title_label">Title</string>
+    <string name="notebook_title_hint">e.g. Linear algebra</string>
+    <string name="create">Create</string>
+    <string name="cancel">Cancel</string>
+    <string name="empty_library_title">No notebooks yet</string>
+    <string name="empty_library_body">Create your first notebook to start writing.</string>
+    <string name="updated_on">Updated %1$s</string>
+    <string name="error_load">Could not load your notebooks.</string>
+    <string name="error_create">Could not create the notebook.</string>
+    <string name="error_editor_load">Could not load this page.</string>
+    <string name="error_save">The stroke was not saved. Please try again.</string>
+    <string name="retry">Retry</string>
+    <string name="back">Back</string>
+</resources>

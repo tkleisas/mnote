@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">mnote</string>
+    <string name="library_title">Σημειωματάρια</string>
+    <string name="new_notebook">Νέο σημειωματάριο</string>
+    <string name="notebook_title_label">Τίτλος</string>
+    <string name="notebook_title_hint">π.χ. Γραμμική άλγεβρα</string>
+    <string name="create">Δημιουργία</string>
+    <string name="cancel">Άκυρο</string>
+    <string name="empty_library_title">Κανένα σημειωματάριο ακόμη</string>
+    <string name="empty_library_body">Δημιουργήστε το πρώτο σας σημειωματάριο για να ξεκινήσετε.</string>
+    <string name="updated_on">Ενημερώθηκε %1$s</string>
+    <string name="error_load">Δεν ήταν δυνατή η φόρτωση των σημειωματαρίων.</string>
+    <string name="error_create">Δεν ήταν δυνατή η δημιουργία του σημειωματάριου.</string>
+    <string name="error_editor_load">Δεν ήταν δυνατή η φόρτωση της σελίδας.</string>
+    <string name="error_save">Η πινελιά δεν αποθηκεύτηκε. Δοκιμάστε ξανά.</string>
+    <string name="retry">Επανάληψη</string>
+    <string name="back">Πίσω</string>
+</resources>

@@ -1,0 +1,182 @@
+package dev.mnote.core.data
+
+import dev.mnote.core.data.db.MnoteDatabase
+import dev.mnote.core.model.BrushSpec
+import dev.mnote.core.model.IdGenerator
+import dev.mnote.core.model.NewInkStroke
+import dev.mnote.core.model.NotebookRepository
+import dev.mnote.core.model.PageSpec
+import dev.mnote.core.model.PageTemplate
+import io.kotest.assertions.throwables.shouldThrow
+import java.nio.file.Path
+import java.time.Clock
+import java.time.Instant
+import java.time.ZoneOffset
+import kotlin.test.assertContentEquals
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.test.runTest
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
+
+class SqlDelightNotebookRepositoryTest {
+    private val clock = Clock.fixed(Instant.parse("2026-12-08T10:15:30Z"), ZoneOffset.UTC)
+
+    @Test
+    fun `creates a notebook and its first page in one operation`() = runTest {
+        inMemoryDatabase().use { testDb ->
+            val repository = repository(
+                database = testDb.database,
+                ids = SequenceIdGenerator("notebook-1", "page-1")
+            )
+
+            val created = repository.createNotebook(
+                title = "  Calculus  ",
+                spec = PageSpec.A4_PORTRAIT,
+                template = PageTemplate.DOTTED
+            )
+
+            assertEquals("Calculus", created.notebook.title)
+            assertEquals("notebook-1", created.notebook.id.value)
+            assertEquals("page-1", created.firstPage.id.value)
+            assertEquals(0, created.firstPage.position)
+            assertEquals(PageSpec.A4_PORTRAIT, created.firstPage.spec)
+            assertEquals(PageTemplate.DOTTED, created.firstPage.background)
+            assertTrue(created.firstPage.inkStrokes.isEmpty())
+
+            val summary = repository.listNotebooks().single()
+            assertEquals("Calculus", summary.title)
+
+            val loaded = repository.getFirstPage(created.notebook.id)
+            assertNotNull(loaded)
+            assertEquals(created.firstPage.id, loaded.id)
+        }
+    }
+
+    @Test
+    fun `blank titles are rejected`() = runTest {
+        inMemoryDatabase().use { testDb ->
+            val repository = repository(testDb.database, SequenceIdGenerator("notebook-1", "page-1"))
+
+            shouldThrow<IllegalArgumentException> {
+                repository.createNotebook(
+                    title = "   ",
+                    spec = PageSpec.A4_PORTRAIT,
+                    template = PageTemplate.BLANK
+                )
+            }
+        }
+    }
+
+    @Test
+    fun `strokes are appended with increasing z-order and loaded in order`() = runTest {
+        inMemoryDatabase().use { testDb ->
+            val repository = repository(
+                database = testDb.database,
+                ids = SequenceIdGenerator("notebook-1", "page-1", "stroke-1", "stroke-2")
+            )
+            val created = repository.createNotebook(
+                title = "Geometry",
+                spec = PageSpec.A4_PORTRAIT,
+                template = PageTemplate.GRID
+            )
+
+            val first = repository.appendInkStroke(
+                created.firstPage.id,
+                NewInkStroke(byteArrayOf(1, 2, 3), BrushSpec())
+            )
+            val second = repository.appendInkStroke(
+                created.firstPage.id,
+                NewInkStroke(byteArrayOf(4, 5, 6), BrushSpec(sizePt = 5f))
+            )
+
+            assertEquals(0, first.z)
+            assertEquals(1, second.z)
+
+            val page = repository.getPage(created.firstPage.id)
+            assertNotNull(page)
+            assertEquals(listOf(0, 1), page.inkStrokes.map { it.z })
+            assertContentEquals(byteArrayOf(1, 2, 3), page.inkStrokes[0].input)
+            assertContentEquals(byteArrayOf(4, 5, 6), page.inkStrokes[1].input)
+            assertEquals(5f, page.inkStrokes[1].brush.sizePt)
+        }
+    }
+
+    @Test
+    fun `deleting a notebook cascades to pages and strokes`() = runTest {
+        inMemoryDatabase().use { testDb ->
+            val repository = repository(
+                database = testDb.database,
+                ids = SequenceIdGenerator("notebook-1", "page-1", "stroke-1")
+            )
+            val created = repository.createNotebook(
+                title = "Delete me",
+                spec = PageSpec.A4_PORTRAIT,
+                template = PageTemplate.BLANK
+            )
+            repository.appendInkStroke(
+                created.firstPage.id,
+                NewInkStroke(byteArrayOf(9), BrushSpec())
+            )
+
+            repository.deleteNotebook(created.notebook.id)
+
+            assertTrue(repository.listNotebooks().isEmpty())
+            assertNull(repository.getFirstPage(created.notebook.id))
+            assertNull(repository.getPage(created.firstPage.id))
+        }
+    }
+
+    @Test
+    fun `file-backed database reloads strokes after the driver is reopened`(@TempDir tempDir: Path) = runTest {
+        val databaseFile = tempDir.resolve("mnote.db")
+        val notebookId: String
+        val pageId: String
+
+        fileDatabase(databaseFile, createSchema = true).use { testDb ->
+            val repository = repository(
+                database = testDb.database,
+                ids = SequenceIdGenerator("notebook-1", "page-1", "stroke-1")
+            )
+            val created = repository.createNotebook(
+                title = "Persisted",
+                spec = PageSpec.SLIDE_16_9,
+                template = PageTemplate.DOTTED
+            )
+            repository.appendInkStroke(
+                created.firstPage.id,
+                NewInkStroke(
+                    input = byteArrayOf(7, 8, 9),
+                    brush = BrushSpec(colorArgb = 0xFF00FF00.toInt())
+                )
+            )
+            notebookId = created.notebook.id.value
+            pageId = created.firstPage.id.value
+        }
+
+        fileDatabase(databaseFile, createSchema = false).use { reopenedDb ->
+            val repository = repository(
+                database = reopenedDb.database,
+                ids = SequenceIdGenerator("unused")
+            )
+
+            val page = repository.getFirstPage(dev.mnote.core.model.NotebookId(notebookId))
+            assertNotNull(page)
+            assertEquals(pageId, page.id.value)
+            assertEquals(1, page.inkStrokes.size)
+            assertContentEquals(byteArrayOf(7, 8, 9), page.inkStrokes.single().input)
+            assertEquals(0xFF00FF00.toInt(), page.inkStrokes.single().brush.colorArgb)
+        }
+    }
+
+    private fun repository(database: MnoteDatabase, ids: IdGenerator): NotebookRepository =
+        SqlDelightNotebookRepository(
+            database = database,
+            idGenerator = ids,
+            clock = clock,
+            dispatcher = Dispatchers.Unconfined
+        )
+}

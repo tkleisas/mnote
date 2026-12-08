@@ -1,0 +1,112 @@
+# Testing strategy
+
+The goal is confidence per minute, not a coverage number. Tests are small,
+deterministic, and close to the behaviour they describe.
+
+## Test levels
+
+### Unit tests (JVM, fast)
+
+- domain entities, page geometry, `PageSpec` and viewport transforms
+- commands, undo/redo inverses, selection arithmetic
+- serialization round-trips and schema-version compatibility
+- math parsing/layout models
+- geometry snapping and measurement
+- protocol codecs and session state machines
+
+### Data tests (JVM + SQLite)
+
+SQLDelight repositories are tested against in-memory SQLite using the JDBC
+driver. No emulator is required.
+
+Required cases:
+
+- create notebook and first page in one transaction
+- ordered page loading and z-ordered item loading
+- append stroke, close driver, reopen file-backed database, verify content
+- cascade delete and foreign-key enforcement
+- unique `(notebook_id, position)` constraint
+- rollback on failed transaction
+- migration from every released schema version
+- indices used by the hot queries (query-plan checks where practical)
+
+### UI tests
+
+Compose tests cover critical flows only:
+
+- library → create notebook → editor
+- draw a stroke, undo/redo, leave and reopen
+- insert a math block and edit it
+- start a presentation session and return
+
+Screenshot/golden tests cover A4, 16:10, and 16:9 pages with ink, math, shapes,
+and Greek text. PDF output is rendered back to images and compared.
+
+### Server and viewer
+
+- Ktor `testApplication` tests for session creation, token validation, page
+  manifest, and WebSocket messages.
+- Reconnect/resync test.
+- Viewer unit tests with Vitest for message handling and overlay state.
+- One Playwright smoke test loads a deck and follows a page change.
+
+## Test doubles
+
+- `FakeClock`, `FakeIdGenerator`, in-memory repositories, temp directories.
+- MockK only for platform boundaries that cannot be faked cleanly.
+- No shared mutable fixtures between tests.
+
+## Determinism
+
+- Use `runTest` and injected dispatchers.
+- Never use `Thread.sleep`, real network, or current time in tests.
+- Prefer `Turbine` for `Flow` assertions.
+- Property-based tests (Kotest) for undo inverses, geometry invariants, and
+  serialization round-trips.
+
+## Coverage
+
+Kover gates (enforced by `check`):
+
+- `core:model` ≥ 90% line; branch coverage is tracked
+- `core:data` ≥ 90% line, with the generated SQLDelight package excluded
+- render/math/geometry will use the same ≥ 90% line gate when they exist
+- app/UI coverage is tracked separately and must not lower the core gate
+
+Generated code, Compose previews, DI wiring, and trivial glue are excluded.
+Coverage is reviewed, not gamed. A missed branch in error handling is worth more
+than a tested getter.
+
+## Performance
+
+Benchmarks are established from M0 measurements and run on the target tablet:
+
+- ink input-to-photon latency
+- page open with 1,000 strokes
+- PDF export of a 10-page notebook
+- presentation page-switch time
+- cold start
+
+Budgets are recorded in the repository and regressions beyond the agreed margin
+fail the benchmark job. Macrobenchmark/baseline profiles arrive with M1.
+
+## CI
+
+Every pull request:
+
+```bash
+./gradlew check :app:assembleDebug
+```
+
+Nightly/on-device:
+
+- instrumented Compose tests
+- macrobenchmarks
+- PDF rendering comparison
+- presentation smoke test against a real browser if available
+
+Localisation checks:
+
+- `MissingTranslation` is a lint error
+- Greek smoke test of the editor and PDF export
+- locale-specific date/number formatting tests

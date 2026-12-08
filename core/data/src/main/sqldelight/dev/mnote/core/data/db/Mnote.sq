@@ -1,0 +1,98 @@
+CREATE TABLE notebook (
+    id TEXT NOT NULL PRIMARY KEY,
+    title TEXT NOT NULL,
+    createdAt INTEGER NOT NULL,
+    updatedAt INTEGER NOT NULL,
+    defaultPageWidth REAL NOT NULL,
+    defaultPageHeight REAL NOT NULL,
+    defaultTemplate TEXT NOT NULL
+);
+
+CREATE INDEX notebook_updatedAt ON notebook(updatedAt DESC);
+
+CREATE TABLE page (
+    id TEXT NOT NULL PRIMARY KEY,
+    notebookId TEXT NOT NULL REFERENCES notebook(id) ON DELETE CASCADE,
+    position INTEGER NOT NULL,
+    width REAL NOT NULL,
+    height REAL NOT NULL,
+    background TEXT NOT NULL,
+    notes TEXT NOT NULL,
+    createdAt INTEGER NOT NULL,
+    updatedAt INTEGER NOT NULL,
+    UNIQUE (notebookId, position)
+);
+
+CREATE INDEX page_notebookId_position ON page(notebookId, position);
+
+CREATE TABLE pageItem (
+    id TEXT NOT NULL PRIMARY KEY,
+    pageId TEXT NOT NULL REFERENCES page(id) ON DELETE CASCADE,
+    z INTEGER NOT NULL,
+    kind TEXT NOT NULL,
+    payload BLOB NOT NULL,
+    minX REAL,
+    minY REAL,
+    maxX REAL,
+    maxY REAL,
+    createdAt INTEGER NOT NULL
+);
+
+CREATE INDEX pageItem_pageId_z ON pageItem(pageId, z);
+
+CREATE TABLE asset (
+    id TEXT NOT NULL PRIMARY KEY,
+    sha256 TEXT NOT NULL UNIQUE,
+    mime TEXT NOT NULL,
+    byteSize INTEGER NOT NULL,
+    relativePath TEXT NOT NULL,
+    createdAt INTEGER NOT NULL
+);
+
+insertNotebook:
+INSERT INTO notebook(
+    id, title, createdAt, updatedAt,
+    defaultPageWidth, defaultPageHeight, defaultTemplate
+) VALUES (?, ?, ?, ?, ?, ?, ?);
+
+selectNotebookById:
+SELECT * FROM notebook WHERE id = ?;
+
+selectAllNotebooks:
+SELECT * FROM notebook ORDER BY updatedAt DESC;
+
+touchNotebook:
+UPDATE notebook SET updatedAt = ? WHERE id = ?;
+
+deleteNotebook:
+DELETE FROM notebook WHERE id = ?;
+
+insertPage:
+INSERT INTO page(
+    id, notebookId, position, width, height,
+    background, notes, createdAt, updatedAt
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);
+
+selectPageById:
+SELECT * FROM page WHERE id = ?;
+
+selectPagesForNotebook:
+SELECT * FROM page WHERE notebookId = ? ORDER BY position ASC;
+
+nextPagePosition:
+SELECT COALESCE(MAX(position) + 1, 0) FROM page WHERE notebookId = ?;
+
+touchPage:
+UPDATE page SET updatedAt = ? WHERE id = ?;
+
+insertPageItem:
+INSERT INTO pageItem(
+    id, pageId, z, kind, payload,
+    minX, minY, maxX, maxY, createdAt
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+
+selectPageItems:
+SELECT * FROM pageItem WHERE pageId = ? ORDER BY z ASC;
+
+nextPageItemZ:
+SELECT COALESCE(MAX(z) + 1, 0) FROM pageItem WHERE pageId = ?;

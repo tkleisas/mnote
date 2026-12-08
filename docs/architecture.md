@@ -1,0 +1,154 @@
+# Architecture
+
+## Shape
+
+mnote is a single Android application with a pure-Kotlin core and a bundled web
+viewer. Everything is local to the tablet; the only network service is the
+presentation server on the LAN.
+
+```text
+Tablet (Android 16)                              PC (Windows/Linux)
+┌───────────────────────────────────────┐        ┌─────────────────────────┐
+│ Compose UI: library, editor, present  │        │ Browser                 │
+│  ├─ Ink: wet ink + dry strokes        │  Wi-Fi │  clean slide viewer     │
+│  ├─ Page renderer (Android Canvas)    │◄──────►│  live ink + laser       │
+│  ├─ Document model + commands         │ HTTP/WS│  fullscreen, no install │
+│  ├─ Math + geometry tools             │        │                         │
+│  ├─ PDF export/import                 │        │                         │
+│  └─ Ktor server + QR pairing          │        │                         │
+│      SQLite (SQLDelight) + assets     │        └─────────────────────────┘
+└───────────────────────────────────────┘
+```
+
+## Modules
+
+| Module | Responsibility |
+|---|---|
+| `:app` | Android application, navigation, DI wiring, Compose theme |
+| `:core:model` | Pure Kotlin domain: notebooks, pages, items, page specs, commands, undo, repository interfaces |
+| `:core:data` | SQLDelight schema, repositories, SQLite mappings, assets, import/export |
+| `:feature:library` | Notebook library and creation flow |
+| `:feature:editor` | Page canvas, tools, math and geometry UI |
+| `:feature:present` | Presenter view, session controls, speaker notes |
+| `:render` | One Canvas-based page renderer used by screen, thumbnails, PDF, and presentation snapshots |
+| `:math` | LaTeX model, parser, layout, renderer adapter, symbol palette |
+| `:geometry` | Shape model, snapping, measurements, recognition |
+| `:present:server` | Ktor server, WebSocket protocol, session registry, discovery |
+| `:viewer` | Bundled TypeScript/Canvas2D browser viewer |
+
+Features never depend on each other. They depend on `core` and the domain
+libraries. `:app` wires everything together. `:core:model` has no Android types.
+
+The first vertical slice implements only `:app`, `:core:model`, and `:core:data`.
+The remaining modules are introduced as their features begin, not as empty
+scaffolding. This keeps the build fast and the boundaries honest.
+
+## Domain model
+
+- `Notebook` — title, timestamps, default page specification.
+- `Page` — notebook, ordered position, size in PDF points, background/template,
+  presenter notes.
+- `PageItem` — ordered by `z`. v1 item kinds: ink stroke, shape, math block,
+  text block, image, label.
+- `InkStroke` — opaque Ink `StrokeInputBatch` bytes in page coordinates, brush
+  metadata (colour, size, epsilon, family), timestamps, bounds.
+- `PageSpec` — width/height in points plus template. A4 portrait is the default
+  (595 × 842 pt); A4 landscape, 16:10, 16:9, and custom sizes are supported.
+  Nothing in the renderer hardcodes A4.
+- `Command` — a domain operation with an undo inverse. Commands are the only
+  mutation path for document state.
+
+Coordinates are page points, never screen pixels. The viewport maps page points
+to screen pixels; the same coordinates are used by PDF export and the audience
+snapshot.
+
+## Persistence
+
+SQLite is the source of truth. See [ADR 0002](adr/0002-sqlite-sqldelight.md).
+
+Tables:
+
+- `notebook`
+- `page`
+- `page_item` (kind, CBOR payload, optional asset, bounds)
+- `asset` (content-addressed file metadata)
+- later: tags, FTS index, presentation sessions
+
+Strokes are serialised as Ink `StrokeInputBatch` bytes plus brush metadata,
+never as bitmaps. A page is loaded with one ordered query. Writes happen per
+command in a transaction; no per-point database writes. WAL mode and foreign
+keys are enabled. Migrations are versioned and tested.
+
+Large binaries (images, imported PDFs) live in a content-addressed asset store on
+disk and are referenced by hash. Page thumbnails are cache files keyed by page
+version.
+
+`.mnote` is the portable export format: a versioned zip containing a manifest,
+notebook/page/item data, and assets. Import is transactional. The SQLite file
+itself is an implementation detail.
+
+## Ink and rendering
+
+- Wet ink: `InProgressStrokes` composable from `androidx.ink`, with a
+  `pointerEventToWorldTransform` mapping screen pixels to page points, so finished
+  strokes are already in page coordinates.
+- Dry ink: `CanvasStrokeRenderer` drawing the saved `Stroke` objects with the
+  page-to-screen transform.
+- Other content: shapes, math, text, images, and backgrounds share a page painter
+  whose input is an Android `Canvas`. The screen, thumbnails, PDF export, and
+  presentation snapshots call the same painter.
+- Performance: dry content is cached per page/viewport. During pinch/zoom the
+  cache may be scaled; at gesture end it is re-rendered at the new scale. Wet ink
+  is never rasterised or persisted.
+
+## Presentation
+
+See [ADR 0005](adr/0005-presentation.md).
+
+- Tablet runs a Ktor server and advertises a URL and QR code.
+- Viewer is a small bundled web app; no PC installation.
+- The tablet renders the current page to a high-resolution snapshot (WebP) and
+  serves it over HTTP. WebSocket messages handle page changes, live ink deltas,
+  laser pointer, blank/black/white, and reconnect.
+- Live annotations are drawn as a vector overlay on top of the snapshot; the
+  snapshot is refreshed after committed edits.
+- Presenter view on the tablet shows current page, next page, speaker notes,
+  timer, pen/laser controls. The audience sees only the clean page.
+- This is not screen mirroring: no presenter chrome leaks, no video codec
+  artifacts, and the audience view can be preloaded.
+- Fallbacks: tablet hotspot, USB tethering, then PDF export. HDMI output is only
+  a bonus if the device supports it.
+- If vector-perfect zoom is needed later, the same protocol can serve one-page
+  PDFs and render them with PDF.js.
+
+## Math and geometry
+
+Typed LaTeX blocks are the v1 authoring path. Math rendering candidates are
+KaTeX-based KMP, `huarangmeng/latex`, and JLaTeXMath; the M0 bake-off decides.
+Criteria include Greek glyph coverage, vector PDF output, performance, and
+licence. See [ADR 0004](adr/0004-math-rendering.md).
+
+Handwriting-to-typeset math is behind a `MathRecognitionService` interface and is
+not required for v1. No proprietary recogniser enters the core build.
+
+Geometry v1 is static construction plus snapping and measurement: line/arrow,
+rectangle, ellipse/circle, polygon, arc, angle, point, label; grid/point/
+intersection/H-V/angle snapping; ruler, protractor, compass; rough-shape
+recognition; lasso transforms. Dynamic constraints are explicitly post-v1.
+
+## Localisation
+
+English is the default locale; Greek is supported from the first screen. All UI
+text is in resources, dates/numbers/measurements use the active locale, and Greek
+font coverage is part of rendering and PDF tests. LaTeX source is locale-neutral.
+See [localization.md](localization.md).
+
+## Security and privacy
+
+- No accounts, analytics, telemetry, or cloud calls by default.
+- Presentation is LAN-only, protected by a random session token and an explicit
+  accept prompt on the tablet.
+- The viewer is read-only and cannot modify notes.
+- No secrets in the repository. Release signing material stays outside version
+  control.
+- Dependencies are licence-checked; no proprietary code in the core build.

@@ -1,0 +1,246 @@
+package dev.mnote.app.ui.library
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Card
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import dev.mnote.app.R
+import dev.mnote.app.ui.format.formatUpdatedAt
+import dev.mnote.core.model.NotebookId
+import dev.mnote.core.model.NotebookRepository
+import dev.mnote.core.model.NotebookSummary
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun LibraryScreen(repository: NotebookRepository, onOpenNotebook: (NotebookId) -> Unit) {
+    val viewModel: LibraryViewModel = viewModel(
+        factory = LibraryViewModel.factory(repository)
+    )
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    var showCreateDialog by rememberSaveable { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) {
+        viewModel.load()
+    }
+
+    LaunchedEffect(state.createdNotebookId) {
+        val createdId = state.createdNotebookId
+        if (createdId != null) {
+            onOpenNotebook(createdId)
+            viewModel.consumeCreatedNotebook()
+        }
+    }
+
+    Scaffold(
+        topBar = { LibraryTopBar() },
+        floatingActionButton = {
+            NewNotebookButton(onClick = { showCreateDialog = true })
+        }
+    ) { padding ->
+        LibraryBody(
+            state = state,
+            onOpenNotebook = onOpenNotebook,
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+        )
+    }
+
+    if (showCreateDialog) {
+        CreateNotebookDialog(
+            onDismiss = { showCreateDialog = false },
+            onCreate = { title ->
+                viewModel.createNotebook(title)
+                showCreateDialog = false
+            }
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun LibraryTopBar() {
+    TopAppBar(title = { Text(stringResource(R.string.library_title)) })
+}
+
+@Composable
+private fun NewNotebookButton(onClick: () -> Unit) {
+    ExtendedFloatingActionButton(
+        onClick = onClick,
+        icon = {
+            Text(
+                text = "+",
+                style = MaterialTheme.typography.headlineSmall
+            )
+        },
+        text = { Text(stringResource(R.string.new_notebook)) }
+    )
+}
+
+@Composable
+private fun LibraryBody(state: LibraryUiState, onOpenNotebook: (NotebookId) -> Unit, modifier: Modifier = Modifier) {
+    Box(modifier = modifier) {
+        when {
+            state.isLoading -> CircularProgressIndicator(
+                modifier = Modifier.align(Alignment.Center)
+            )
+
+            state.notebooks.isEmpty() -> EmptyLibrary(
+                modifier = Modifier.align(Alignment.Center)
+            )
+
+            else -> NotebookList(
+                notebooks = state.notebooks,
+                onOpenNotebook = onOpenNotebook
+            )
+        }
+
+        state.error?.let { error ->
+            Text(
+                text = stringResource(error.messageRes()),
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(16.dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun NotebookList(notebooks: List<NotebookSummary>, onOpenNotebook: (NotebookId) -> Unit) {
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(
+            start = 16.dp,
+            top = 16.dp,
+            end = 16.dp,
+            bottom = 96.dp
+        ),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        items(
+            items = notebooks,
+            key = { it.id.value }
+        ) { notebook ->
+            NotebookCard(
+                notebook = notebook,
+                onClick = { onOpenNotebook(notebook.id) }
+            )
+        }
+    }
+}
+
+@Composable
+private fun NotebookCard(notebook: NotebookSummary, onClick: () -> Unit) {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text(
+                text = notebook.title,
+                style = MaterialTheme.typography.titleMedium
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = stringResource(
+                    R.string.updated_on,
+                    formatUpdatedAt(notebook.updatedAt)
+                ),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+@Composable
+private fun EmptyLibrary(modifier: Modifier = Modifier) {
+    Column(
+        modifier = modifier.padding(32.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(
+            text = stringResource(R.string.empty_library_title),
+            style = MaterialTheme.typography.titleLarge,
+            textAlign = TextAlign.Center
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        Text(
+            text = stringResource(R.string.empty_library_body),
+            style = MaterialTheme.typography.bodyMedium,
+            textAlign = TextAlign.Center
+        )
+    }
+}
+
+@Composable
+private fun CreateNotebookDialog(onDismiss: () -> Unit, onCreate: (String) -> Unit) {
+    var title by rememberSaveable { mutableStateOf("") }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.new_notebook)) },
+        text = {
+            OutlinedTextField(
+                value = title,
+                onValueChange = { title = it },
+                label = { Text(stringResource(R.string.notebook_title_label)) },
+                placeholder = { Text(stringResource(R.string.notebook_title_hint)) },
+                singleLine = true
+            )
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { onCreate(title) },
+                enabled = title.isNotBlank()
+            ) {
+                Text(stringResource(R.string.create))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.cancel))
+            }
+        }
+    )
+}
+
+private fun LibraryError.messageRes(): Int = when (this) {
+    LibraryError.LOAD_FAILED -> R.string.error_load
+    LibraryError.CREATE_FAILED -> R.string.error_create
+}

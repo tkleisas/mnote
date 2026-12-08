@@ -1,0 +1,90 @@
+package dev.mnote.app.ui.library
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import dev.mnote.core.model.NotebookId
+import dev.mnote.core.model.NotebookRepository
+import dev.mnote.core.model.NotebookSummary
+import dev.mnote.core.model.PageSpec
+import dev.mnote.core.model.PageTemplate
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+data class LibraryUiState(
+    val isLoading: Boolean = true,
+    val notebooks: List<NotebookSummary> = emptyList(),
+    val createdNotebookId: NotebookId? = null,
+    val error: LibraryError? = null
+)
+
+enum class LibraryError {
+    LOAD_FAILED,
+    CREATE_FAILED
+}
+
+class LibraryViewModel(private val repository: NotebookRepository) : ViewModel() {
+    private val _state = MutableStateFlow(LibraryUiState())
+    val state: StateFlow<LibraryUiState> = _state.asStateFlow()
+
+    fun load() {
+        viewModelScope.launch {
+            _state.update { it.copy(isLoading = true, error = null) }
+            runCatching { repository.listNotebooks() }
+                .onSuccess { notebooks ->
+                    _state.update {
+                        it.copy(isLoading = false, notebooks = notebooks)
+                    }
+                }
+                .onFailure {
+                    _state.update {
+                        it.copy(isLoading = false, error = LibraryError.LOAD_FAILED)
+                    }
+                }
+        }
+    }
+
+    fun createNotebook(title: String) {
+        val cleanTitle = title.trim()
+        if (cleanTitle.isEmpty()) return
+
+        viewModelScope.launch {
+            _state.update { it.copy(error = null) }
+            runCatching {
+                repository.createNotebook(
+                    title = cleanTitle,
+                    spec = PageSpec.A4_PORTRAIT,
+                    template = PageTemplate.DOTTED
+                )
+            }.onSuccess { created ->
+                val summary = NotebookSummary(
+                    id = created.notebook.id,
+                    title = created.notebook.title,
+                    updatedAt = created.notebook.updatedAt
+                )
+                _state.update {
+                    it.copy(
+                        notebooks = listOf(summary) + it.notebooks,
+                        createdNotebookId = created.notebook.id
+                    )
+                }
+            }.onFailure {
+                _state.update { it.copy(error = LibraryError.CREATE_FAILED) }
+            }
+        }
+    }
+
+    fun consumeCreatedNotebook() {
+        _state.update { it.copy(createdNotebookId = null) }
+    }
+
+    companion object {
+        fun factory(repository: NotebookRepository) = viewModelFactory {
+            initializer { LibraryViewModel(repository) }
+        }
+    }
+}

@@ -1,0 +1,66 @@
+# mnote
+
+mnote is a local-first Android tablet app for writing, organising, and presenting
+mathematical and geometric notes. It is stylus-first, supports typed LaTeX math
+authoring, and is designed to present notes to a Windows or Linux PC through a
+browser on the local network — no cloud account and no companion app required.
+
+**Status:** early scaffold. The first vertical slice is complete and verified on
+an Android emulator: create notebook → page → ink stroke → SQLite → reload, with
+English and Greek resources. The next step is the M0 hardware/math/presentation
+spike on the Lenovo tablet.
+
+## Stack
+
+- Kotlin, Jetpack Compose, Material 3
+- Jetpack Ink (`androidx.ink`) for low-latency wet ink and vector dry strokes
+- SQLite through SQLDelight as the source of truth
+- Ktor embedded server and a bundled TypeScript browser viewer for presentations
+- English (default) and Greek localisation
+- `minSdk 26`, targeting Android 16 / API 36
+
+## Build and test
+
+The project is expected to build with JDK 17+; Android Studio's JBR 21 is fine.
+
+```bash
+export JAVA_HOME="$HOME/Apps/android-studio/jbr"
+./gradlew check
+./gradlew :app:assembleDebug
+```
+
+Install on a connected tablet:
+
+```bash
+./gradlew :app:installDebug
+```
+
+`local.properties` must point at the Android SDK (`sdk.dir=...`) and is not
+committed.
+
+## Project documents
+
+- [Product plan](PLAN.md)
+- [Architecture](docs/architecture.md)
+- [Engineering baselines](docs/engineering-baselines.md)
+- [Testing strategy](docs/testing.md)
+- [Localisation](docs/localization.md)
+- [Architecture decision records](docs/adr)
+
+## Contributing
+
+Contributions are welcome. Please read [CONTRIBUTING.md](CONTRIBUTING.md),
+the engineering baselines, and the Code of Conduct before opening a pull request.
+This project uses the Developer Certificate of Origin (DCO), not a CLA.
+
+## Licence
+
+mnote is free software: you can redistribute it and/or modify it under the terms
+of the GNU General Public License as published by the Free Software Foundation,
+either version 3 of the License, or (at your option) any later version.
+
+mnote is distributed in the hope that it will be useful, but **without any
+warranty**; without even the implied warranty of merchantability or fitness for a
+particular purpose. See [LICENSE](LICENSE) for the full text.
+
+SPDX-License-Identifier: GPL-3.0-or-later
