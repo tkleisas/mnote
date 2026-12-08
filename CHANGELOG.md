@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+_Nothing yet._
+
+## [0.1.0] - 2026-12-09
+
 ### Added
 
 - Initial project baseline: engineering rules, architecture, testing and
