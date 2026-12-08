@@ -1,7 +1,11 @@
 package dev.mnote.app.ui.library
 
+import dev.mnote.app.settings.FakeSettingsRepository
 import dev.mnote.app.ui.FakeNotebookRepository
 import dev.mnote.app.ui.MainDispatcherRule
+import dev.mnote.core.model.PageFormat
+import dev.mnote.core.model.PageOrientation
+import dev.mnote.core.model.PageSetup
 import dev.mnote.core.model.PageSpec
 import dev.mnote.core.model.PageTemplate
 import kotlin.test.assertEquals
@@ -19,7 +23,7 @@ class LibraryViewModelTest {
     fun `load exposes notebooks`() = runTest {
         val repository = FakeNotebookRepository()
         repository.createNotebook("Calculus", PageSpec.A4_PORTRAIT, PageTemplate.DOTTED)
-        val viewModel = LibraryViewModel(repository)
+        val viewModel = LibraryViewModel(repository, FakeSettingsRepository())
 
         viewModel.load()
 
@@ -32,7 +36,7 @@ class LibraryViewModelTest {
 
     @Test
     fun `create notebook adds a summary and requests navigation`() {
-        val viewModel = LibraryViewModel(FakeNotebookRepository())
+        val viewModel = LibraryViewModel(FakeNotebookRepository(), FakeSettingsRepository())
 
         viewModel.createNotebook("  Geometry  ")
 
@@ -46,7 +50,7 @@ class LibraryViewModelTest {
     @Test
     fun `load failure is surfaced`() = runTest {
         val repository = FakeNotebookRepository().apply { failNextLoad = true }
-        val viewModel = LibraryViewModel(repository)
+        val viewModel = LibraryViewModel(repository, FakeSettingsRepository())
 
         viewModel.load()
 
@@ -57,11 +61,25 @@ class LibraryViewModelTest {
     @Test
     fun `create failure is surfaced`() {
         val repository = FakeNotebookRepository().apply { failNextCreate = true }
-        val viewModel = LibraryViewModel(repository)
+        val viewModel = LibraryViewModel(repository, FakeSettingsRepository())
 
         viewModel.createNotebook("Algebra")
 
         assertEquals(LibraryError.CREATE_FAILED, viewModel.state.value.error)
         assertEquals(0, viewModel.state.value.notebooks.size)
+    }
+
+    @Test
+    fun `new notebooks use the configured page setup`() {
+        val repository = FakeNotebookRepository()
+        val setup = PageSetup(
+            format = PageFormat.SLIDE_16_10,
+            orientation = PageOrientation.LANDSCAPE
+        )
+        val viewModel = LibraryViewModel(repository, FakeSettingsRepository(setup))
+
+        viewModel.createNotebook("Wide notes")
+
+        assertEquals(setup.spec, repository.lastCreated?.firstPage?.spec)
     }
 }

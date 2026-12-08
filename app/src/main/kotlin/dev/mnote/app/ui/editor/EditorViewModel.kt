@@ -4,6 +4,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import dev.mnote.app.logging.AndroidAppLogger
+import dev.mnote.app.logging.AppLogger
 import dev.mnote.core.model.NewInkStroke
 import dev.mnote.core.model.NotebookId
 import dev.mnote.core.model.NotebookRepository
@@ -27,7 +29,11 @@ enum class EditorError {
     SAVE_FAILED
 }
 
-class EditorViewModel(private val notebookId: NotebookId, private val repository: NotebookRepository) : ViewModel() {
+class EditorViewModel(
+    private val notebookId: NotebookId,
+    private val repository: NotebookRepository,
+    private val logger: AppLogger = AppLogger.None
+) : ViewModel() {
     private val _state = MutableStateFlow(EditorUiState())
     val state: StateFlow<EditorUiState> = _state.asStateFlow()
 
@@ -60,23 +66,25 @@ class EditorViewModel(private val notebookId: NotebookId, private val repository
         }
     }
 
-    fun saveStroke(stroke: NewInkStroke) {
+    fun saveStrokes(strokes: List<NewInkStroke>) {
         val page = _state.value.page ?: return
+        if (strokes.isEmpty()) return
 
         viewModelScope.launch {
             _state.update { it.copy(isSaving = true, error = null) }
             runCatching {
-                repository.appendInkStroke(page.id, stroke)
+                repository.appendInkStrokes(page.id, strokes)
             }.onSuccess { saved ->
                 _state.update { current ->
                     current.copy(
                         isSaving = false,
-                        page = current.page?.let { page ->
-                            page.copy(inkStrokes = page.inkStrokes + saved)
+                        page = current.page?.let { currentPage ->
+                            currentPage.copy(inkStrokes = currentPage.inkStrokes + saved)
                         }
                     )
                 }
-            }.onFailure {
+            }.onFailure { error ->
+                logger.error("Failed to save ink strokes", error)
                 _state.update {
                     it.copy(isSaving = false, error = EditorError.SAVE_FAILED)
                 }
@@ -85,8 +93,9 @@ class EditorViewModel(private val notebookId: NotebookId, private val repository
     }
 
     companion object {
-        fun factory(notebookId: NotebookId, repository: NotebookRepository) = viewModelFactory {
-            initializer { EditorViewModel(notebookId, repository) }
-        }
+        fun factory(notebookId: NotebookId, repository: NotebookRepository, logger: AppLogger = AndroidAppLogger) =
+            viewModelFactory {
+                initializer { EditorViewModel(notebookId, repository, logger) }
+            }
     }
 }

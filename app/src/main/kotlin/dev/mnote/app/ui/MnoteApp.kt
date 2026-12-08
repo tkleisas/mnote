@@ -9,22 +9,32 @@ import androidx.compose.ui.platform.LocalContext
 import dev.mnote.app.MnoteApplication
 import dev.mnote.app.ui.editor.EditorScreen
 import dev.mnote.app.ui.library.LibraryScreen
+import dev.mnote.app.ui.settings.SettingsScreen
 import dev.mnote.core.model.NotebookId
 
 @Composable
 fun MnoteApp() {
     val application = LocalContext.current.applicationContext as MnoteApplication
     val repository = application.container.notebookRepository
+    val settingsRepository = application.container.settingsRepository
     var openNotebookId by rememberSaveable { mutableStateOf<String?>(null) }
+    var showSettings by rememberSaveable { mutableStateOf(false) }
 
     val notebookId = openNotebookId
-    if (notebookId == null) {
-        LibraryScreen(
-            repository = repository,
-            onOpenNotebook = { openNotebookId = it.value }
+    when {
+        showSettings -> SettingsScreen(
+            repository = settingsRepository,
+            onBack = { showSettings = false }
         )
-    } else {
-        EditorScreen(
+
+        notebookId == null -> LibraryScreen(
+            repository = repository,
+            settingsRepository = settingsRepository,
+            onOpenNotebook = { openNotebookId = it.value },
+            onOpenSettings = { showSettings = true }
+        )
+
+        else -> EditorScreen(
             notebookId = NotebookId(notebookId),
             repository = repository,
             onBack = { openNotebookId = null }

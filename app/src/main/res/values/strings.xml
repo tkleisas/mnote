@@ -16,4 +16,14 @@
     <string name="error_save">The stroke was not saved. Please try again.</string>
     <string name="retry">Retry</string>
     <string name="back">Back</string>
+    <string name="settings">Settings</string>
+    <string name="page_orientation">Page orientation</string>
+    <string name="orientation_portrait">Portrait</string>
+    <string name="orientation_landscape">Landscape</string>
+    <string name="page_size">Page size</string>
+    <string name="page_size_a4">A4</string>
+    <string name="page_size_16_10">Screen 16:10</string>
+    <string name="page_size_16_9">Screen 16:9</string>
+    <string name="settings_applies_new">Applies to new notebooks.</string>
+    <string name="settings_existing_notes">Existing notebooks keep their page setup.</string>
 </resources>

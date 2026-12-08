@@ -15,5 +15,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - SQLite persistence through SQLDelight.
 - First TDD vertical slice: create notebook → page → ink stroke → reload.
 - Minimal editor using Jetpack Ink, with English and Greek UI.
+- Page setup settings: A4, 16:10, or 16:9, in portrait or landscape. Settings
+  persist through DataStore and apply to new notebooks.
+- Atomic batch persistence for multi-stroke ink callbacks, serialized by a
+  write mutex; a concurrency regression test covers it.
+- Correct page-to-screen transform for dry ink rendering, so wet and finished
+  strokes keep the same position and size.
+- Keep the editor chrome height constant during saves. A save progress bar
+  resized the Ink authoring surface and caused subsequent strokes to be lost;
+  the regression is covered by the device ink checklist.
 - Automated quality gates: Detekt, ktlint/Spotless, Android lint, Kover,
   Konsist architecture tests, and GitHub Actions CI.

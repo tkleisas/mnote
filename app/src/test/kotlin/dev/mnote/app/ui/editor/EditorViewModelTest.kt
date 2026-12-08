@@ -48,8 +48,8 @@ class EditorViewModelTest {
         )
         val viewModel = EditorViewModel(created.notebook.id, repository)
 
-        viewModel.saveStroke(
-            NewInkStroke(input = byteArrayOf(1, 2, 3), brush = BrushSpec())
+        viewModel.saveStrokes(
+            listOf(NewInkStroke(input = byteArrayOf(1, 2, 3), brush = BrushSpec()))
         )
 
         val page = viewModel.state.value.page
@@ -76,8 +76,8 @@ class EditorViewModelTest {
         )
         val viewModel = EditorViewModel(created.notebook.id, repository)
 
-        viewModel.saveStroke(
-            NewInkStroke(input = byteArrayOf(1), brush = BrushSpec())
+        viewModel.saveStrokes(
+            listOf(NewInkStroke(input = byteArrayOf(1), brush = BrushSpec()))
         )
 
         assertEquals(EditorError.SAVE_FAILED, viewModel.state.value.error)

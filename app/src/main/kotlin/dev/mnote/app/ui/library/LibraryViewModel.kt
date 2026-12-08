@@ -4,10 +4,10 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import dev.mnote.app.settings.SettingsRepository
 import dev.mnote.core.model.NotebookId
 import dev.mnote.core.model.NotebookRepository
 import dev.mnote.core.model.NotebookSummary
-import dev.mnote.core.model.PageSpec
 import dev.mnote.core.model.PageTemplate
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -27,7 +27,8 @@ enum class LibraryError {
     CREATE_FAILED
 }
 
-class LibraryViewModel(private val repository: NotebookRepository) : ViewModel() {
+class LibraryViewModel(private val repository: NotebookRepository, private val settingsRepository: SettingsRepository) :
+    ViewModel() {
     private val _state = MutableStateFlow(LibraryUiState())
     val state: StateFlow<LibraryUiState> = _state.asStateFlow()
 
@@ -55,9 +56,10 @@ class LibraryViewModel(private val repository: NotebookRepository) : ViewModel()
         viewModelScope.launch {
             _state.update { it.copy(error = null) }
             runCatching {
+                val setup = settingsRepository.currentPageSetup()
                 repository.createNotebook(
                     title = cleanTitle,
-                    spec = PageSpec.A4_PORTRAIT,
+                    spec = setup.spec,
                     template = PageTemplate.DOTTED
                 )
             }.onSuccess { created ->
@@ -83,8 +85,8 @@ class LibraryViewModel(private val repository: NotebookRepository) : ViewModel()
     }
 
     companion object {
-        fun factory(repository: NotebookRepository) = viewModelFactory {
-            initializer { LibraryViewModel(repository) }
+        fun factory(repository: NotebookRepository, settingsRepository: SettingsRepository) = viewModelFactory {
+            initializer { LibraryViewModel(repository, settingsRepository) }
         }
     }
 }

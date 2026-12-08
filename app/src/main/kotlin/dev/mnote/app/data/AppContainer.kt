@@ -3,6 +3,9 @@ package dev.mnote.app.data
 import android.content.Context
 import androidx.sqlite.db.SupportSQLiteDatabase
 import app.cash.sqldelight.driver.android.AndroidSqliteDriver
+import dev.mnote.app.settings.DataStoreSettingsRepository
+import dev.mnote.app.settings.SettingsRepository
+import dev.mnote.app.settings.settingsDataStore
 import dev.mnote.core.data.SqlDelightNotebookRepository
 import dev.mnote.core.data.db.MnoteDatabase
 import dev.mnote.core.model.NotebookRepository
@@ -29,6 +32,10 @@ class AppContainer(context: Context) {
         database = database,
         idGenerator = UuidIdGenerator(),
         clock = Clock.systemUTC()
+    )
+
+    val settingsRepository: SettingsRepository = DataStoreSettingsRepository(
+        dataStore = context.applicationContext.settingsDataStore
     )
 
     private companion object {

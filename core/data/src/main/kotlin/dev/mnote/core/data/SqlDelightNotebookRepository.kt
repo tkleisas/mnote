@@ -21,6 +21,8 @@ import java.time.Clock
 import java.time.Instant
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 class SqlDelightNotebookRepository(
@@ -31,9 +33,10 @@ class SqlDelightNotebookRepository(
 ) : NotebookRepository {
     private val queries
         get() = database.mnoteQueries
+    private val writeMutex = Mutex()
 
     override suspend fun createNotebook(title: String, spec: PageSpec, template: PageTemplate): NotebookWithFirstPage =
-        withContext(dispatcher) {
+        write {
             val cleanTitle = title.trim()
             require(cleanTitle.isNotEmpty()) { "Notebook title must not be blank" }
 
@@ -107,45 +110,60 @@ class SqlDelightNotebookRepository(
             ?.toDomain()
     }
 
-    override suspend fun appendInkStroke(pageId: PageId, stroke: NewInkStroke): InkStroke = withContext(dispatcher) {
-        val now = clock.instant()
-        val nowMillis = now.toEpochMilli()
-        val id = ItemId(idGenerator.newId())
-        val payload = InkPayloadCodec.encode(stroke)
-        var z = 0
+    override suspend fun appendInkStrokes(pageId: PageId, strokes: List<NewInkStroke>): List<InkStroke> {
+        if (strokes.isEmpty()) return emptyList()
 
-        database.transaction {
-            val page = queries.selectPageById(pageId.value).executeAsOneOrNull()
-                ?: error("Page ${pageId.value} does not exist")
-            z = queries.nextPageItemZ(pageId.value).executeAsOne().toInt()
-            queries.insertPageItem(
-                id.value,
-                pageId.value,
-                z.toLong(),
-                INK_ITEM_KIND,
-                payload,
-                null,
-                null,
-                null,
-                null,
-                nowMillis
-            )
-            queries.touchPage(nowMillis, pageId.value)
-            queries.touchNotebook(nowMillis, page.notebookId)
+        return write {
+            val now = clock.instant()
+            val nowMillis = now.toEpochMilli()
+            val saved = mutableListOf<InkStroke>()
+
+            database.transaction {
+                val page = queries.selectPageById(pageId.value).executeAsOneOrNull()
+                    ?: error("Page ${pageId.value} does not exist")
+                val firstZ = queries.nextPageItemZ(pageId.value).executeAsOne().toInt()
+
+                strokes.forEachIndexed { index, stroke ->
+                    val id = ItemId(idGenerator.newId())
+                    val z = firstZ + index
+                    queries.insertPageItem(
+                        id.value,
+                        pageId.value,
+                        z.toLong(),
+                        INK_ITEM_KIND,
+                        InkPayloadCodec.encode(stroke),
+                        null,
+                        null,
+                        null,
+                        null,
+                        nowMillis
+                    )
+                    saved += InkStroke(
+                        id = id,
+                        z = z,
+                        input = stroke.input,
+                        brush = stroke.brush,
+                        createdAt = now
+                    )
+                }
+
+                queries.touchPage(nowMillis, pageId.value)
+                queries.touchNotebook(nowMillis, page.notebookId)
+            }
+
+            saved
         }
-
-        InkStroke(
-            id = id,
-            z = z,
-            input = stroke.input,
-            brush = stroke.brush,
-            createdAt = now
-        )
     }
 
     override suspend fun deleteNotebook(id: NotebookId) {
-        withContext(dispatcher) {
+        write {
             queries.deleteNotebook(id.value)
+        }
+    }
+
+    private suspend fun <T> write(block: () -> T): T = writeMutex.withLock {
+        withContext(dispatcher) {
+            block()
         }
     }
 

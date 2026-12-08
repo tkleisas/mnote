@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.mnote.app.R
+import dev.mnote.app.settings.SettingsRepository
 import dev.mnote.app.ui.format.formatUpdatedAt
 import dev.mnote.core.model.NotebookId
 import dev.mnote.core.model.NotebookRepository
@@ -44,9 +45,14 @@ import dev.mnote.core.model.NotebookSummary
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun LibraryScreen(repository: NotebookRepository, onOpenNotebook: (NotebookId) -> Unit) {
+fun LibraryScreen(
+    repository: NotebookRepository,
+    settingsRepository: SettingsRepository,
+    onOpenNotebook: (NotebookId) -> Unit,
+    onOpenSettings: () -> Unit
+) {
     val viewModel: LibraryViewModel = viewModel(
-        factory = LibraryViewModel.factory(repository)
+        factory = LibraryViewModel.factory(repository, settingsRepository)
     )
     val state by viewModel.state.collectAsStateWithLifecycle()
     var showCreateDialog by rememberSaveable { mutableStateOf(false) }
@@ -64,7 +70,7 @@ fun LibraryScreen(repository: NotebookRepository, onOpenNotebook: (NotebookId) -
     }
 
     Scaffold(
-        topBar = { LibraryTopBar() },
+        topBar = { LibraryTopBar(onOpenSettings = onOpenSettings) },
         floatingActionButton = {
             NewNotebookButton(onClick = { showCreateDialog = true })
         }
@@ -91,8 +97,15 @@ fun LibraryScreen(repository: NotebookRepository, onOpenNotebook: (NotebookId) -
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun LibraryTopBar() {
-    TopAppBar(title = { Text(stringResource(R.string.library_title)) })
+private fun LibraryTopBar(onOpenSettings: () -> Unit) {
+    TopAppBar(
+        title = { Text(stringResource(R.string.library_title)) },
+        actions = {
+            TextButton(onClick = onOpenSettings) {
+                Text(stringResource(R.string.settings))
+            }
+        }
+    )
 }
 
 @Composable

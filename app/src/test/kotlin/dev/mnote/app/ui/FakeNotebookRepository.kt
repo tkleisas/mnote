@@ -23,6 +23,7 @@ class FakeNotebookRepository : NotebookRepository {
     var failNextLoad = false
     var failNextCreate = false
     var failNextAppend = false
+    var lastCreated: NotebookWithFirstPage? = null
 
     override suspend fun createNotebook(title: String, spec: PageSpec, template: PageTemplate): NotebookWithFirstPage {
         if (failNextCreate) {
@@ -50,7 +51,7 @@ class FakeNotebookRepository : NotebookRepository {
         )
         notebooks += notebook
         pages[page.id] = page
-        return NotebookWithFirstPage(notebook, page)
+        return NotebookWithFirstPage(notebook, page).also { lastCreated = it }
     }
 
     override suspend fun listNotebooks(): List<NotebookSummary> {
@@ -71,19 +72,21 @@ class FakeNotebookRepository : NotebookRepository {
         .firstOrNull { it.notebookId == notebookId }
         ?.withStrokes()
 
-    override suspend fun appendInkStroke(pageId: PageId, stroke: NewInkStroke): InkStroke {
+    override suspend fun appendInkStrokes(pageId: PageId, strokes: List<NewInkStroke>): List<InkStroke> {
         if (failNextAppend) {
             failNextAppend = false
             error("append failed")
         }
-        val pageStrokes = strokes.getOrPut(pageId) { mutableListOf() }
-        return InkStroke(
-            id = ItemId(id("stroke")),
-            z = pageStrokes.size,
-            input = stroke.input,
-            brush = stroke.brush,
-            createdAt = Instant.parse("2026-12-08T10:01:00Z")
-        ).also { pageStrokes += it }
+        val pageStrokes = this.strokes.getOrPut(pageId) { mutableListOf() }
+        return strokes.map { stroke ->
+            InkStroke(
+                id = ItemId(id("stroke")),
+                z = pageStrokes.size,
+                input = stroke.input,
+                brush = stroke.brush,
+                createdAt = Instant.parse("2026-12-08T10:01:00Z")
+            ).also { pageStrokes += it }
+        }
     }
 
     override suspend fun deleteNotebook(id: NotebookId) {

@@ -20,7 +20,7 @@ import dev.mnote.core.model.Page
 import dev.mnote.core.model.PageViewport
 
 @Composable
-fun PageInkSurface(page: Page, onStrokeFinished: (NewInkStroke) -> Unit, modifier: Modifier = Modifier) {
+fun PageInkSurface(page: Page, onStrokesFinished: (List<NewInkStroke>) -> Unit, modifier: Modifier = Modifier) {
     BoxWithConstraints(
         modifier = modifier.padding(16.dp),
         contentAlignment = Alignment.Center
@@ -50,7 +50,7 @@ fun PageInkSurface(page: Page, onStrokeFinished: (NewInkStroke) -> Unit, modifie
             InkPage(
                 page = page,
                 pageScale = viewport.scale,
-                onStrokeFinished = onStrokeFinished
+                onStrokesFinished = onStrokesFinished
             )
         }
     }

@@ -11,7 +11,7 @@ interface NotebookRepository {
 
     suspend fun getFirstPage(notebookId: NotebookId): Page?
 
-    suspend fun appendInkStroke(pageId: PageId, stroke: NewInkStroke): InkStroke
+    suspend fun appendInkStrokes(pageId: PageId, strokes: List<NewInkStroke>): List<InkStroke>
 
     suspend fun deleteNotebook(id: NotebookId)
 }

@@ -1,0 +1,48 @@
+@file:OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+
+package dev.mnote.app.settings
+
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import dev.mnote.core.model.PageFormat
+import dev.mnote.core.model.PageOrientation
+import dev.mnote.core.model.PageSetup
+import java.io.File
+import kotlin.test.assertEquals
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.runTest
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+
+class DataStoreSettingsRepositoryTest {
+    @get:Rule
+    val tempFolder = TemporaryFolder()
+
+    @Test
+    fun `settings are persisted and read back`() = runTest {
+        val file = File(tempFolder.root, "settings.preferences_pb")
+        val scope = CoroutineScope(UnconfinedTestDispatcher(testScheduler))
+        val dataStore = PreferenceDataStoreFactory.create(
+            scope = scope,
+            produceFile = { file }
+        )
+
+        try {
+            val repository = DataStoreSettingsRepository(dataStore)
+
+            assertEquals(PageSetup(), repository.currentPageSetup())
+
+            repository.setPageFormat(PageFormat.SLIDE_16_9)
+            repository.setOrientation(PageOrientation.LANDSCAPE)
+
+            assertEquals(
+                PageSetup(PageFormat.SLIDE_16_9, PageOrientation.LANDSCAPE),
+                repository.currentPageSetup()
+            )
+        } finally {
+            scope.cancel()
+        }
+    }
+}

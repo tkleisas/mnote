@@ -4,11 +4,9 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -38,11 +36,13 @@ fun EditorScreen(notebookId: NotebookId, repository: NotebookRepository, onBack:
 
     BackHandler(onBack = onBack)
 
+    // Keep the editor chrome height constant. Resizing the Ink authoring
+    // surface (for example, with a save progress bar in the top bar) cancels
+    // in-progress strokes and can silently lose subsequent input.
     Scaffold(
         topBar = {
             EditorTopBar(
                 title = state.notebookTitle,
-                isSaving = state.isSaving,
                 onBack = onBack
             )
         }
@@ -50,7 +50,7 @@ fun EditorScreen(notebookId: NotebookId, repository: NotebookRepository, onBack:
         EditorBody(
             state = state,
             onRetry = viewModel::load,
-            onStrokeFinished = viewModel::saveStroke,
+            onStrokesFinished = viewModel::saveStrokes,
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
@@ -60,31 +60,26 @@ fun EditorScreen(notebookId: NotebookId, repository: NotebookRepository, onBack:
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun EditorTopBar(title: String, isSaving: Boolean, onBack: () -> Unit) {
-    Column {
-        TopAppBar(
-            title = {
-                Text(
-                    text = title.ifBlank { stringResource(R.string.app_name) }
-                )
-            },
-            navigationIcon = {
-                TextButton(onClick = onBack) {
-                    Text(stringResource(R.string.back))
-                }
+private fun EditorTopBar(title: String, onBack: () -> Unit) {
+    TopAppBar(
+        title = {
+            Text(
+                text = title.ifBlank { stringResource(R.string.app_name) }
+            )
+        },
+        navigationIcon = {
+            TextButton(onClick = onBack) {
+                Text(stringResource(R.string.back))
             }
-        )
-        if (isSaving) {
-            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
         }
-    }
+    )
 }
 
 @Composable
 private fun EditorBody(
     state: EditorUiState,
     onRetry: () -> Unit,
-    onStrokeFinished: (NewInkStroke) -> Unit,
+    onStrokesFinished: (List<NewInkStroke>) -> Unit,
     modifier: Modifier = Modifier
 ) {
     Box(modifier = modifier) {
@@ -101,7 +96,7 @@ private fun EditorBody(
 
             else -> PageInkSurface(
                 page = page,
-                onStrokeFinished = onStrokeFinished,
+                onStrokesFinished = onStrokesFinished,
                 modifier = Modifier.fillMaxSize()
             )
         }

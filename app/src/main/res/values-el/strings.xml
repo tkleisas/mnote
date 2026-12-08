@@ -16,4 +16,14 @@
     <string name="error_save">Η πινελιά δεν αποθηκεύτηκε. Δοκιμάστε ξανά.</string>
     <string name="retry">Επανάληψη</string>
     <string name="back">Πίσω</string>
+    <string name="settings">Ρυθμίσεις</string>
+    <string name="page_orientation">Προσανατολισμός σελίδας</string>
+    <string name="orientation_portrait">Κατακόρυφος</string>
+    <string name="orientation_landscape">Οριζόντιος</string>
+    <string name="page_size">Μέγεθος σελίδας</string>
+    <string name="page_size_a4">A4</string>
+    <string name="page_size_16_10">Οθόνη 16:10</string>
+    <string name="page_size_16_9">Οθόνη 16:9</string>
+    <string name="settings_applies_new">Ισχύει για νέα σημειωματάρια.</string>
+    <string name="settings_existing_notes">Τα υπάρχοντα σημειωματάρια διατηρούν τις ρυθμίσεις σελίδας τους.</string>
 </resources>

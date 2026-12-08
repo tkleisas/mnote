@@ -30,6 +30,20 @@ Required cases:
 - migration from every released schema version
 - indices used by the hot queries (query-plan checks where practical)
 
+### Ink regression checklist (device)
+
+Before a release, verify on the target tablet:
+
+1. Draw at least five strokes quickly, including pen-up/pen-down gaps.
+2. Confirm each stroke finalises without the ink surface resizing.
+3. Force-stop the app, reopen the notebook, and verify every stroke, position,
+   and size.
+4. Repeat with the page in landscape and at 16:10/16:9.
+
+Never put a save progress bar or other layout-changing chrome in the editor
+while the Ink surface is active; resizing the authoring surface can cancel
+strokes. Use a non-resizing status indicator instead.
+
 ### UI tests
 
 Compose tests cover critical flows only:

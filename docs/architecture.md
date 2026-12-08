@@ -55,6 +55,8 @@ scaffolding. This keeps the build fast and the boundaries honest.
 - `PageSpec` — width/height in points plus template. A4 portrait is the default
   (595 × 842 pt); A4 landscape, 16:10, 16:9, and custom sizes are supported.
   Nothing in the renderer hardcodes A4.
+- `PageSetup` — format plus orientation. Settings persist the default for new
+  notebooks; each notebook keeps its own physical page setup.
 - `Command` — a domain operation with an undo inverse. Commands are the only
   mutation path for document state.
 
@@ -92,8 +94,9 @@ itself is an implementation detail.
 - Wet ink: `InProgressStrokes` composable from `androidx.ink`, with a
   `pointerEventToWorldTransform` mapping screen pixels to page points, so finished
   strokes are already in page coordinates.
-- Dry ink: `CanvasStrokeRenderer` drawing the saved `Stroke` objects with the
-  page-to-screen transform.
+- Dry ink: `CanvasStrokeRenderer` drawing the saved `Stroke` objects. The
+  page-to-screen transform is applied to the canvas as well as passed to the
+  renderer; wet and finished strokes must have identical geometry.
 - Other content: shapes, math, text, images, and backgrounds share a page painter
   whose input is an Android `Canvas`. The screen, thumbnails, PDF export, and
   presentation snapshots call the same painter.

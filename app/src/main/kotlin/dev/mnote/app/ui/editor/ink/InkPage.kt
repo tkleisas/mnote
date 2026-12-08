@@ -9,7 +9,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Matrix
 import androidx.compose.ui.graphics.nativeCanvas
-import androidx.core.graphics.withSave
+import androidx.core.graphics.withMatrix
 import androidx.ink.authoring.compose.InProgressStrokes
 import androidx.ink.brush.Brush
 import androidx.ink.brush.StockBrushes
@@ -20,7 +20,7 @@ import dev.mnote.core.model.NewInkStroke
 import dev.mnote.core.model.Page
 
 @Composable
-internal fun InkPage(page: Page, pageScale: Float, onStrokeFinished: (NewInkStroke) -> Unit) {
+internal fun InkPage(page: Page, pageScale: Float, onStrokesFinished: (List<NewInkStroke>) -> Unit) {
     val finishedStrokes = remember(page.id) {
         mutableStateListOf<Stroke>().apply {
             addAll(page.inkStrokes.mapNotNull { it.toInkStroke() })
@@ -44,9 +44,13 @@ internal fun InkPage(page: Page, pageScale: Float, onStrokeFinished: (NewInkStro
         Canvas(modifier = Modifier.fillMaxSize()) {
             drawPageBackground(template = page.background, pageScale = pageScale)
 
+            // Ink renders dry geometry in stroke/page space. The canvas must
+            // receive the page-to-screen transform as well as the renderer;
+            // otherwise finished strokes are drawn at page-unit size and
+            // collapse toward the page origin.
             val nativeCanvas = drawContext.canvas.nativeCanvas
             finishedStrokes.forEach { stroke ->
-                nativeCanvas.withSave {
+                nativeCanvas.withMatrix(dryInkMatrix) {
                     renderer.draw(this, stroke, dryInkMatrix)
                 }
             }
@@ -57,10 +61,12 @@ internal fun InkPage(page: Page, pageScale: Float, onStrokeFinished: (NewInkStro
             pointerEventToWorldTransform = pointerToPage,
             strokeToWorldTransform = identity,
             onStrokesFinished = { strokes ->
-                strokes.forEach { stroke ->
+                val newStrokes = strokes.mapNotNull { stroke ->
                     finishedStrokes.add(stroke)
-                    runCatching { stroke.toNewInkStroke() }
-                        .onSuccess(onStrokeFinished)
+                    runCatching { stroke.toNewInkStroke() }.getOrNull()
+                }
+                if (newStrokes.isNotEmpty()) {
+                    onStrokesFinished(newStrokes)
                 }
             }
         )

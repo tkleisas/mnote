@@ -7,6 +7,7 @@ import dev.mnote.core.model.NewInkStroke
 import dev.mnote.core.model.NotebookRepository
 import dev.mnote.core.model.PageSpec
 import dev.mnote.core.model.PageTemplate
+import dev.mnote.core.model.UuidIdGenerator
 import io.kotest.assertions.throwables.shouldThrow
 import java.nio.file.Path
 import java.time.Clock
@@ -18,6 +19,8 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
@@ -84,17 +87,15 @@ class SqlDelightNotebookRepositoryTest {
                 template = PageTemplate.GRID
             )
 
-            val first = repository.appendInkStroke(
+            val saved = repository.appendInkStrokes(
                 created.firstPage.id,
-                NewInkStroke(byteArrayOf(1, 2, 3), BrushSpec())
-            )
-            val second = repository.appendInkStroke(
-                created.firstPage.id,
-                NewInkStroke(byteArrayOf(4, 5, 6), BrushSpec(sizePt = 5f))
+                listOf(
+                    NewInkStroke(byteArrayOf(1, 2, 3), BrushSpec()),
+                    NewInkStroke(byteArrayOf(4, 5, 6), BrushSpec(sizePt = 5f))
+                )
             )
 
-            assertEquals(0, first.z)
-            assertEquals(1, second.z)
+            assertEquals(listOf(0, 1), saved.map { it.z })
 
             val page = repository.getPage(created.firstPage.id)
             assertNotNull(page)
@@ -117,9 +118,9 @@ class SqlDelightNotebookRepositoryTest {
                 spec = PageSpec.A4_PORTRAIT,
                 template = PageTemplate.BLANK
             )
-            repository.appendInkStroke(
+            repository.appendInkStrokes(
                 created.firstPage.id,
-                NewInkStroke(byteArrayOf(9), BrushSpec())
+                listOf(NewInkStroke(byteArrayOf(9), BrushSpec()))
             )
 
             repository.deleteNotebook(created.notebook.id)
@@ -146,11 +147,13 @@ class SqlDelightNotebookRepositoryTest {
                 spec = PageSpec.SLIDE_16_9,
                 template = PageTemplate.DOTTED
             )
-            repository.appendInkStroke(
+            repository.appendInkStrokes(
                 created.firstPage.id,
-                NewInkStroke(
-                    input = byteArrayOf(7, 8, 9),
-                    brush = BrushSpec(colorArgb = 0xFF00FF00.toInt())
+                listOf(
+                    NewInkStroke(
+                        input = byteArrayOf(7, 8, 9),
+                        brush = BrushSpec(colorArgb = 0xFF00FF00.toInt())
+                    )
                 )
             )
             notebookId = created.notebook.id.value
@@ -169,6 +172,42 @@ class SqlDelightNotebookRepositoryTest {
             assertEquals(1, page.inkStrokes.size)
             assertContentEquals(byteArrayOf(7, 8, 9), page.inkStrokes.single().input)
             assertEquals(0xFF00FF00.toInt(), page.inkStrokes.single().brush.colorArgb)
+        }
+    }
+
+    @Test
+    fun `concurrent batches are serialized and all strokes persist`() = runTest {
+        inMemoryDatabase().use { testDb ->
+            val repository = repository(
+                database = testDb.database,
+                ids = UuidIdGenerator()
+            )
+            val created = repository.createNotebook(
+                title = "Concurrent",
+                spec = PageSpec.A4_PORTRAIT,
+                template = PageTemplate.DOTTED
+            )
+
+            coroutineScope {
+                repeat(8) { index ->
+                    launch {
+                        repository.appendInkStrokes(
+                            created.firstPage.id,
+                            listOf(
+                                NewInkStroke(
+                                    input = byteArrayOf(index.toByte()),
+                                    brush = BrushSpec()
+                                )
+                            )
+                        )
+                    }
+                }
+            }
+
+            val page = repository.getPage(created.firstPage.id)
+            assertNotNull(page)
+            assertEquals(8, page.inkStrokes.size)
+            assertEquals((0 until 8).toSet(), page.inkStrokes.map { it.z }.toSet())
         }
     }
 
