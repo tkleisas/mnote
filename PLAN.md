@@ -69,9 +69,10 @@ presentation dialog carries the manual guidance in the meantime.
 
 ### 0.3.0 — editor core
 
-Target: 3–4 weeks.
+Target: 3–4 weeks. In progress: undo/redo is implemented.
 
-- Undo/redo with command history.
+- [x] Undo/redo for drawing and erasing, with a per-page session history and
+  50-step limit.
 - Lasso selection: move and delete first; copy later.
 - Pan/zoom with a page-fit control.
 - Page cache and thumbnails; benchmark page opening with 1,000 strokes.

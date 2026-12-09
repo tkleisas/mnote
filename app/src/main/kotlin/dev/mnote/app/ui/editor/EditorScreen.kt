@@ -295,18 +295,32 @@ private fun EditorChromeOverlay(state: EditorUiState, viewModel: EditorViewModel
                 state = state,
                 preferences = chrome.preferences,
                 expanded = paletteExpanded,
-                actions = PaletteActions(
-                    onExpandedChange = { paletteExpanded = it },
-                    onToolSelected = viewModel::selectTool,
-                    onColorSelected = viewModel::selectColor,
-                    onSizeSelected = viewModel::selectSize,
-                    onEdgePlacement = chrome.callbacks.onPaletteEdgePlacement,
-                    onFreePlacement = chrome.callbacks.onPaletteFreePlacement
-                )
+                actions = paletteActions(viewModel, chrome) { paletteExpanded = it }
             )
         }
     }
 }
+
+private fun paletteActions(
+    viewModel: EditorViewModel,
+    chrome: EditorChrome,
+    onExpandedChange: (Boolean) -> Unit
+): PaletteActions = PaletteActions(
+    onExpandedChange = onExpandedChange,
+    ink = InkActions(
+        onToolSelected = viewModel::selectTool,
+        onColorSelected = viewModel::selectColor,
+        onSizeSelected = viewModel::selectSize
+    ),
+    placement = PlacementActions(
+        onEdgePlacement = chrome.callbacks.onPaletteEdgePlacement,
+        onFreePlacement = chrome.callbacks.onPaletteFreePlacement
+    ),
+    history = HistoryActions(
+        onUndo = viewModel::undo,
+        onRedo = viewModel::redo
+    )
+)
 
 @Composable
 private fun PresenterOverlay(
@@ -488,6 +502,7 @@ private fun EditorBody(
                     contentPadding = contentPadding,
                     liveInkEnabled = state.presentation is PresentationUiState.Running,
                     laserActive = state.laserActive,
+                    inkHistoryRevision = state.inkHistoryRevision,
                     onPageAreaFractionChanged = onPageAreaFractionChanged
                 ),
                 modifier = Modifier.fillMaxSize()
@@ -499,6 +514,7 @@ private fun EditorBody(
             EditorError.PAGE_FAILED -> R.string.error_page
             EditorError.ERASE_FAILED -> R.string.error_erase
             EditorError.NOTES_FAILED -> R.string.error_notes
+            EditorError.HISTORY_FAILED -> R.string.error_history
             else -> null
         }
         if (page != null && errorRes != null) {

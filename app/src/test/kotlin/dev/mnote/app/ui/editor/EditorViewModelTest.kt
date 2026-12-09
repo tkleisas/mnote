@@ -8,9 +8,11 @@ import dev.mnote.core.model.NotebookId
 import dev.mnote.core.model.PageSpec
 import dev.mnote.core.model.PageTemplate
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import kotlinx.coroutines.test.runTest
 import org.junit.Rule
 import org.junit.Test
@@ -117,6 +119,82 @@ class EditorViewModelTest {
         viewModel.eraseStrokes(listOf(byteArrayOf(1, 2, 3)))
 
         assertEquals(0, viewModel.state.value.page?.inkStrokes?.size)
+    }
+
+    @Test
+    fun `drawing can be undone and redone`() = runTest {
+        val repository = FakeNotebookRepository()
+        val created = repository.createNotebook(
+            "Undo",
+            PageSpec.A4_PORTRAIT,
+            PageTemplate.BLANK
+        )
+        val viewModel = EditorViewModel(created.notebook.id, repository)
+
+        viewModel.saveStrokes(
+            listOf(NewInkStroke(byteArrayOf(1, 2, 3), BrushSpec()))
+        )
+        assertEquals(1, viewModel.state.value.page?.inkStrokes?.size)
+        assertTrue(viewModel.state.value.canUndo)
+        assertFalse(viewModel.state.value.canRedo)
+
+        viewModel.undo()
+
+        assertEquals(0, viewModel.state.value.page?.inkStrokes?.size)
+        assertEquals(0, repository.getPage(created.firstPage.id)?.inkStrokes?.size)
+        assertFalse(viewModel.state.value.canUndo)
+        assertTrue(viewModel.state.value.canRedo)
+
+        viewModel.redo()
+
+        assertEquals(1, viewModel.state.value.page?.inkStrokes?.size)
+        assertEquals(1, repository.getPage(created.firstPage.id)?.inkStrokes?.size)
+        assertTrue(viewModel.state.value.canUndo)
+        assertFalse(viewModel.state.value.canRedo)
+    }
+
+    @Test
+    fun `erasing can be undone`() = runTest {
+        val repository = FakeNotebookRepository()
+        val created = repository.createNotebook(
+            "Erase undo",
+            PageSpec.A4_PORTRAIT,
+            PageTemplate.BLANK
+        )
+        val viewModel = EditorViewModel(created.notebook.id, repository)
+        viewModel.saveStrokes(
+            listOf(NewInkStroke(byteArrayOf(7, 8, 9), BrushSpec()))
+        )
+
+        viewModel.eraseStrokes(listOf(byteArrayOf(7, 8, 9)))
+        assertEquals(0, viewModel.state.value.page?.inkStrokes?.size)
+
+        viewModel.undo()
+
+        val restored = viewModel.state.value.page?.inkStrokes.orEmpty()
+        assertEquals(1, restored.size)
+        assertEquals(1, repository.getPage(created.firstPage.id)?.inkStrokes?.size)
+        assertEquals(listOf<Byte>(7, 8, 9), restored.single().input.toList())
+    }
+
+    @Test
+    fun `selecting another page clears undo history`() = runTest {
+        val repository = FakeNotebookRepository()
+        val created = repository.createNotebook(
+            "History scope",
+            PageSpec.A4_PORTRAIT,
+            PageTemplate.BLANK
+        )
+        val viewModel = EditorViewModel(created.notebook.id, repository)
+        viewModel.saveStrokes(
+            listOf(NewInkStroke(byteArrayOf(1), BrushSpec()))
+        )
+        assertTrue(viewModel.state.value.canUndo)
+
+        viewModel.addPage()
+
+        assertFalse(viewModel.state.value.canUndo)
+        assertFalse(viewModel.state.value.canRedo)
     }
 
     @Test

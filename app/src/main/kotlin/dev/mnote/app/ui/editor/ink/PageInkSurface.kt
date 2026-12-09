@@ -68,8 +68,11 @@ internal fun PageInkSurface(
                 pageScale = viewport.scale,
                 toolConfig = toolConfig,
                 callbacks = callbacks,
-                liveInkEnabled = options.liveInkEnabled,
-                laserActive = options.laserActive
+                options = InkPageOptions(
+                    liveInkEnabled = options.liveInkEnabled,
+                    laserActive = options.laserActive,
+                    historyRevision = options.inkHistoryRevision
+                )
             )
         }
     }

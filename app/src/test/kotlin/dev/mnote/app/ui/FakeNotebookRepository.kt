@@ -125,6 +125,14 @@ class FakeNotebookRepository : NotebookRepository {
         }
     }
 
+    override suspend fun restoreInkStrokes(pageId: PageId, strokes: List<InkStroke>) {
+        if (strokes.isEmpty()) return
+        val pageStrokes = this.strokes.getOrPut(pageId) { mutableListOf() }
+        pageStrokes.removeAll { existing -> strokes.any { it.id == existing.id } }
+        pageStrokes += strokes
+        pageStrokes.sortBy { it.z }
+    }
+
     override suspend fun deleteInkStrokes(pageId: PageId, strokeIds: Set<ItemId>) {
         val pageStrokes = strokes[pageId] ?: return
         pageStrokes.removeAll { it.id in strokeIds }

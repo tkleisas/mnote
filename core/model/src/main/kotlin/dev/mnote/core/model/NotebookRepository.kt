@@ -21,6 +21,8 @@ interface NotebookRepository {
 
     suspend fun appendInkStrokes(pageId: PageId, strokes: List<NewInkStroke>): List<InkStroke>
 
+    suspend fun restoreInkStrokes(pageId: PageId, strokes: List<InkStroke>)
+
     suspend fun deleteInkStrokes(pageId: PageId, strokeIds: Set<ItemId>)
 
     suspend fun updatePageNotes(pageId: PageId, notes: String)

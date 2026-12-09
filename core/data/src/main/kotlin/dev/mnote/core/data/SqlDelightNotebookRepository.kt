@@ -256,6 +256,34 @@ class SqlDelightNotebookRepository(
         }
     }
 
+    override suspend fun restoreInkStrokes(pageId: PageId, strokes: List<InkStroke>) {
+        if (strokes.isEmpty()) return
+        write {
+            val page = queries.selectPageById(pageId.value).executeAsOneOrNull() ?: return@write
+            val now = clock.instant().toEpochMilli()
+            database.transaction {
+                strokes.forEach { stroke ->
+                    queries.insertPageItem(
+                        stroke.id.value,
+                        pageId.value,
+                        stroke.z.toLong(),
+                        INK_ITEM_KIND,
+                        InkPayloadCodec.encode(
+                            NewInkStroke(input = stroke.input, brush = stroke.brush)
+                        ),
+                        null,
+                        null,
+                        null,
+                        null,
+                        stroke.createdAt.toEpochMilli()
+                    )
+                }
+                queries.touchPage(now, pageId.value)
+                queries.touchNotebook(now, page.notebookId)
+            }
+        }
+    }
+
     override suspend fun deleteNotebook(id: NotebookId) {
         write {
             queries.deleteNotebook(id.value)

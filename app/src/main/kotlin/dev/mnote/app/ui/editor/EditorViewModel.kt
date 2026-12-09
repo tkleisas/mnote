@@ -26,6 +26,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 data class EditorUiState(
@@ -44,7 +46,10 @@ data class EditorUiState(
     val presentationStartedAtMillis: Long? = null,
     val screenMode: PresentationScreenMode = PresentationScreenMode.CONTENT,
     val laserActive: Boolean = false,
-    val nextPagePreview: ByteArray? = null
+    val nextPagePreview: ByteArray? = null,
+    val canUndo: Boolean = false,
+    val canRedo: Boolean = false,
+    val inkHistoryRevision: Int = 0
 ) {
     val toolConfig: InkToolConfig
         get() = InkToolConfig(tool, inkColorArgb, inkSizePt)
@@ -69,9 +74,11 @@ enum class EditorError {
     PAGE_FAILED,
     SAVE_FAILED,
     ERASE_FAILED,
-    NOTES_FAILED
+    NOTES_FAILED,
+    HISTORY_FAILED
 }
 
+@Suppress("TooManyFunctions")
 class EditorViewModel(
     private val notebookId: NotebookId,
     private val repository: NotebookRepository,
@@ -84,6 +91,8 @@ class EditorViewModel(
     private var lastDrawingTool: DrawingTool = DrawingTool.PEN
     private val previewRenderer = PageSnapshotRenderer(scale = PREVIEW_SCALE)
     private var previewJob: Job? = null
+    private val history = StrokeHistory()
+    private val historyMutex = Mutex()
     internal val presentation = PresentationSession(
         scope = viewModelScope,
         snapshotProvider = { snapshotForPresentation() },
@@ -136,6 +145,7 @@ class EditorViewModel(
                         page = page
                     )
                 }
+                resetHistory()
             }.onFailure {
                 _state.update {
                     it.copy(isLoading = false, error = EditorError.LOAD_FAILED)
@@ -152,6 +162,7 @@ class EditorViewModel(
                 .onSuccess { page ->
                     if (page != null) {
                         _state.update { it.copy(page = page, error = null) }
+                        resetHistory()
                         notifyPageChanged()
                     }
                 }
@@ -168,6 +179,7 @@ class EditorViewModel(
                 page to repository.listPageSummaries(notebookId)
             }.onSuccess { (page, summaries) ->
                 _state.update { it.copy(page = page, pages = summaries, error = null) }
+                resetHistory()
                 notifyPageChanged()
             }.onFailure {
                 _state.update { it.copy(error = EditorError.PAGE_FAILED) }
@@ -221,6 +233,12 @@ class EditorViewModel(
                         }
                     )
                 }
+                historyMutex.withLock {
+                    if (saved.isNotEmpty()) {
+                        history.record(StrokeEdit.Added(saved))
+                    }
+                    syncHistoryState()
+                }
                 presentation.notifyContentChanged()
             }.onFailure { error ->
                 logger.error("Failed to save ink strokes", error)
@@ -233,16 +251,15 @@ class EditorViewModel(
 
     fun eraseStrokes(encodedInputs: List<ByteArray>) {
         val page = _state.value.page
-        val ids = when {
-            page == null || encodedInputs.isEmpty() -> emptySet()
+        val removed = when {
+            page == null || encodedInputs.isEmpty() -> emptyList()
 
             else ->
                 page.inkStrokes
                     .filter { stroke -> encodedInputs.any { it.contentEquals(stroke.input) } }
-                    .map { it.id }
-                    .toSet()
         }
-        if (page == null || ids.isEmpty()) return
+        if (page == null || removed.isEmpty()) return
+        val ids = removed.map { it.id }.toSet()
 
         viewModelScope.launch {
             runCatching {
@@ -258,11 +275,87 @@ class EditorViewModel(
                         error = null
                     )
                 }
+                historyMutex.withLock {
+                    history.record(StrokeEdit.Removed(removed))
+                    syncHistoryState()
+                }
                 presentation.notifyContentChanged()
             }.onFailure { error ->
                 logger.error("Failed to erase ink strokes", error)
                 _state.update { it.copy(error = EditorError.ERASE_FAILED) }
             }
+        }
+    }
+
+    fun undo() = applyHistory(undo = true)
+
+    fun redo() = applyHistory(undo = false)
+
+    private fun applyHistory(undo: Boolean) {
+        val page = _state.value.page ?: return
+        viewModelScope.launch {
+            historyMutex.withLock {
+                val edit = if (undo) history.takeUndo() else history.takeRedo()
+                if (edit == null) {
+                    syncHistoryState()
+                    return@withLock
+                }
+                runCatching { applyStrokeEdit(page.id, edit, undo) }
+                    .onSuccess {
+                        if (_state.value.page?.id == page.id) {
+                            _state.update { current ->
+                                val currentPage = current.page ?: return@update current
+                                val ids = edit.strokes.map { it.id }.toSet()
+                                val restoring = !removesStrokes(edit, undo)
+                                val strokes = if (restoring) {
+                                    (currentPage.inkStrokes + edit.strokes)
+                                        .distinctBy { it.id }
+                                        .sortedBy { it.z }
+                                } else {
+                                    currentPage.inkStrokes.filterNot { it.id in ids }
+                                }
+                                current.copy(
+                                    page = currentPage.copy(inkStrokes = strokes),
+                                    inkHistoryRevision = current.inkHistoryRevision + 1,
+                                    error = null
+                                )
+                            }
+                            if (undo) history.pushRedo(edit) else history.pushUndo(edit)
+                            presentation.notifyContentChanged()
+                        }
+                    }
+                    .onFailure { error ->
+                        if (_state.value.page?.id == page.id) {
+                            if (undo) history.pushUndo(edit) else history.pushRedo(edit)
+                            logger.error("Failed to apply undo/redo", error)
+                            _state.update { it.copy(error = EditorError.HISTORY_FAILED) }
+                        }
+                    }
+                syncHistoryState()
+            }
+        }
+    }
+
+    private suspend fun applyStrokeEdit(pageId: PageId, edit: StrokeEdit, undo: Boolean) {
+        val ids = edit.strokes.map { it.id }.toSet()
+        if (removesStrokes(edit, undo)) {
+            repository.deleteInkStrokes(pageId, ids)
+        } else {
+            repository.restoreInkStrokes(pageId, edit.strokes)
+        }
+    }
+
+    private fun removesStrokes(edit: StrokeEdit, undo: Boolean): Boolean =
+        (edit is StrokeEdit.Added && undo) || (edit is StrokeEdit.Removed && !undo)
+
+    private fun syncHistoryState() {
+        _state.update { it.copy(canUndo = history.canUndo, canRedo = history.canRedo) }
+    }
+
+    private fun resetHistory() {
+        history.clear()
+        _state.update {
+            it.copy(canUndo = false, canRedo = false, inkHistoryRevision = 0)
         }
     }
 

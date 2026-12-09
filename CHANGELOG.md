@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- Undo and redo for ink strokes and eraser actions, with a per-page session
+  history, a 50-step limit, and undo/redo controls in the floating tool palette.
+  Saved strokes are restored with their original IDs, z-order, brush, and
+  timestamp.
+
 ## [0.2.0] - 2026-12-09
 
 ### Added

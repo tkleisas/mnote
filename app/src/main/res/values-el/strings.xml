@@ -18,6 +18,9 @@
     <string name="error_page">Η λειτουργία σελίδας απέτυχε. Δοκιμάστε ξανά.</string>
     <string name="error_erase">Η γόμα δεν μπόρεσε να ενημερώσει τη σελίδα. Δοκιμάστε ξανά.</string>
     <string name="error_notes">Οι σημειώσεις ομιλητή δεν αποθηκεύτηκαν. Δοκιμάστε ξανά.</string>
+    <string name="error_history">Η αναίρεση ή η επανάληψη δεν εφαρμόστηκε. Δοκιμάστε ξανά.</string>
+    <string name="undo">Αναίρεση</string>
+    <string name="redo">Επανάληψη</string>
     <string name="retry">Επανάληψη</string>
     <string name="back">Πίσω</string>
     <string name="settings">Ρυθμίσεις</string>

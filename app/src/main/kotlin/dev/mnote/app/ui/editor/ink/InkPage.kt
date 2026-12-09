@@ -4,6 +4,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -32,13 +33,17 @@ internal fun InkPage(
     pageScale: Float,
     toolConfig: InkToolConfig,
     callbacks: InkCallbacks,
-    liveInkEnabled: Boolean,
-    laserActive: Boolean
+    options: InkPageOptions
 ) {
     val finishedStrokes = remember(page.id) {
         mutableStateListOf<Stroke>().apply {
             addAll(page.inkStrokes.mapNotNull { it.toInkStroke() })
         }
+    }
+    LaunchedEffect(options.historyRevision) {
+        if (options.historyRevision == 0) return@LaunchedEffect
+        finishedStrokes.clear()
+        finishedStrokes.addAll(page.inkStrokes.mapNotNull { it.toInkStroke() })
     }
     val brush = remember(toolConfig) {
         createBrush(
@@ -50,8 +55,8 @@ internal fun InkPage(
     val liveInkCallback = rememberUpdatedState(callbacks.onLiveInk)
     val laserCallback = rememberUpdatedState(callbacks.onLaser)
     val observer = if (
-        liveInkEnabled &&
-        !laserActive &&
+        options.liveInkEnabled &&
+        !options.laserActive &&
         toolConfig.tool != DrawingTool.ERASER
     ) {
         Modifier.liveInkObserver(page.spec.widthPt, toolConfig) { event ->
@@ -69,7 +74,7 @@ internal fun InkPage(
         )
 
         when {
-            laserActive -> LaserOverlay { x, y, visible ->
+            options.laserActive -> LaserOverlay { x, y, visible ->
                 laserCallback.value(x, y, visible)
             }
 

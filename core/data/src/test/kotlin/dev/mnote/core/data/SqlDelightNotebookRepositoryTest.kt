@@ -146,6 +146,42 @@ class SqlDelightNotebookRepositoryTest {
     }
 
     @Test
+    fun `deleted strokes can be restored with their identity and order`() = runTest {
+        inMemoryDatabase().use { testDb ->
+            val repository = repository(
+                database = testDb.database,
+                ids = SequenceIdGenerator("notebook-1", "page-1", "stroke-1", "stroke-2")
+            )
+            val created = repository.createNotebook(
+                title = "Undo",
+                spec = PageSpec.A4_PORTRAIT,
+                template = PageTemplate.BLANK
+            )
+            val saved = repository.appendInkStrokes(
+                created.firstPage.id,
+                listOf(
+                    NewInkStroke(byteArrayOf(1, 2, 3), BrushSpec()),
+                    NewInkStroke(byteArrayOf(4, 5, 6), BrushSpec(sizePt = 4f))
+                )
+            )
+
+            repository.deleteInkStrokes(
+                created.firstPage.id,
+                saved.map { it.id }.toSet()
+            )
+            assertTrue(repository.getPage(created.firstPage.id)?.inkStrokes.isNullOrEmpty())
+
+            repository.restoreInkStrokes(created.firstPage.id, saved.reversed())
+
+            val restored = repository.getPage(created.firstPage.id)?.inkStrokes.orEmpty()
+            assertEquals(saved.map { it.id }, restored.map { it.id })
+            assertEquals(listOf(0, 1), restored.map { it.z })
+            assertContentEquals(saved[0].input, restored[0].input)
+            assertEquals(4f, restored[1].brush.sizePt)
+        }
+    }
+
+    @Test
     fun `deleting strokes removes only the requested rows`() = runTest {
         inMemoryDatabase().use { testDb ->
             val repository = repository(

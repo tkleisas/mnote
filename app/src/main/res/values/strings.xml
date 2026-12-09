@@ -18,6 +18,9 @@
     <string name="error_page">The page operation failed. Please try again.</string>
     <string name="error_erase">The eraser could not update the page. Please try again.</string>
     <string name="error_notes">The speaker notes could not be saved. Please try again.</string>
+    <string name="error_history">Undo or redo could not be applied. Please try again.</string>
+    <string name="undo">Undo</string>
+    <string name="redo">Redo</string>
     <string name="retry">Retry</string>
     <string name="back">Back</string>
     <string name="settings">Settings</string>

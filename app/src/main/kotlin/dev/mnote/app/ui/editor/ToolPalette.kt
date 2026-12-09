@@ -148,12 +148,12 @@ private fun commitPlacement(
                 centerX = x + paletteBounds.width / 2f,
                 boundsWidth = hostBounds.width
             )
-            actions.onEdgePlacement(side, ChromePlacement.edgeFraction(y, placementBounds))
+            actions.placement.onEdgePlacement(side, ChromePlacement.edgeFraction(y, placementBounds))
         }
 
         PaletteMode.FLOATING -> {
             val fractions = ChromePlacement.freeFractions(Offset(x, y), placementBounds)
-            actions.onFreePlacement(fractions.first, fractions.second)
+            actions.placement.onFreePlacement(fractions.first, fractions.second)
         }
 
         PaletteMode.DOCKED -> Unit
@@ -240,6 +240,11 @@ private fun CompactPalette(state: EditorUiState, actions: PaletteActions, dragMo
             text = stringResource(sizeLabelRes(toolConfig.sizePt)),
             style = MaterialTheme.typography.labelMedium
         )
+        HistoryButtons(
+            canUndo = state.canUndo,
+            canRedo = state.canRedo,
+            history = actions.history
+        )
         TextButton(
             onClick = { actions.onExpandedChange(true) },
             modifier = Modifier.semantics {
@@ -269,7 +274,9 @@ private fun ExpandedPalette(
         PaletteHeader(
             actions = actions,
             dragModifier = dragModifier,
-            showDragHandle = showDragHandle
+            showDragHandle = showDragHandle,
+            canUndo = state.canUndo,
+            canRedo = state.canRedo
         )
         PaletteToolChips(toolConfig = toolConfig, actions = actions)
         Row(horizontalArrangement = Arrangement.spacedBy(0.dp)) {
@@ -278,7 +285,7 @@ private fun ExpandedPalette(
                     colorArgb = color,
                     selected = color == toolConfig.colorArgb,
                     label = stringResource(colorLabelRes(color)),
-                    onClick = { actions.onColorSelected(color) }
+                    onClick = { actions.ink.onColorSelected(color) }
                 )
             }
         }
@@ -286,7 +293,7 @@ private fun ExpandedPalette(
             InkSizes.forEach { size ->
                 FilterChip(
                     selected = size == toolConfig.sizePt,
-                    onClick = { actions.onSizeSelected(size) },
+                    onClick = { actions.ink.onSizeSelected(size) },
                     label = { Text(stringResource(sizeShortLabelRes(size))) }
                 )
             }
@@ -295,7 +302,13 @@ private fun ExpandedPalette(
 }
 
 @Composable
-private fun PaletteHeader(actions: PaletteActions, dragModifier: Modifier, showDragHandle: Boolean) {
+private fun PaletteHeader(
+    actions: PaletteActions,
+    dragModifier: Modifier,
+    showDragHandle: Boolean,
+    canUndo: Boolean,
+    canRedo: Boolean
+) {
     val collapseDescription = stringResource(R.string.palette_collapse)
     Row(verticalAlignment = Alignment.CenterVertically) {
         if (showDragHandle) {
@@ -308,6 +321,11 @@ private fun PaletteHeader(actions: PaletteActions, dragModifier: Modifier, showD
             style = MaterialTheme.typography.titleSmall
         )
         Spacer(modifier = Modifier.weight(1f))
+        HistoryButtons(
+            canUndo = canUndo,
+            canRedo = canRedo,
+            history = actions.history
+        )
         TextButton(
             onClick = { actions.onExpandedChange(false) },
             modifier = Modifier.semantics {
@@ -327,7 +345,7 @@ private fun PaletteToolChips(toolConfig: InkToolConfig, actions: PaletteActions)
             ToolChip(
                 tool = tool,
                 selected = tool == toolConfig.tool,
-                onClick = { actions.onToolSelected(tool) }
+                onClick = { actions.ink.onToolSelected(tool) }
             )
         }
     }
@@ -483,6 +501,30 @@ private fun DockedPaletteRail(state: EditorUiState, preferences: ChromePreferenc
             text = if (preferences.paletteSide == PaletteSide.LEFT) "›" else "‹",
             style = MaterialTheme.typography.titleMedium
         )
+    }
+}
+
+@Composable
+private fun HistoryButtons(canUndo: Boolean, canRedo: Boolean, history: HistoryActions) {
+    val undoDescription = stringResource(R.string.undo)
+    val redoDescription = stringResource(R.string.redo)
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        TextButton(
+            onClick = history.onUndo,
+            enabled = canUndo,
+            modifier = Modifier.semantics { contentDescription = undoDescription },
+            contentPadding = PaddingValues(horizontal = 8.dp)
+        ) {
+            Text("↶")
+        }
+        TextButton(
+            onClick = history.onRedo,
+            enabled = canRedo,
+            modifier = Modifier.semantics { contentDescription = redoDescription },
+            contentPadding = PaddingValues(horizontal = 8.dp)
+        ) {
+            Text("↷")
+        }
     }
 }
 
