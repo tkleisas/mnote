@@ -9,8 +9,8 @@ browser on the local network — no cloud account and no companion app required.
 page add/reorder, notebook deletion, and vector PDF export are in place. The M0
 math bake-off selected `huarangmeng/latex` 1.7.6. A token-protected browser
 viewer now serves live page snapshots, vector live ink, a laser pointer, QR
-pairing, and explicit tablet approval from the tablet; reconnect hardening and
-presenter view are the remaining presentation work.
+pairing, explicit tablet approval, and reconnect/resync from the tablet;
+presenter view and venue fallbacks are the remaining presentation work.
 
 ## Stack
 

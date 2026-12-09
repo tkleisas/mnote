@@ -133,16 +133,18 @@ internal val PRESENTATION_VIEWER_HTML: String =
           const drawing = overlay.getContext('2d');
           const liveStrokes = new Map();
           let laser = null;
-          let socket;
+          let socket = null;
           let retry = 1000;
           let retryTimer;
           let statusTimer;
 
-          function showStatus(text) {
+          function showStatus(text, sticky) {
             status.textContent = text;
             status.classList.add('show');
             clearTimeout(statusTimer);
-            statusTimer = setTimeout(() => status.classList.remove('show'), 2500);
+            if (!sticky) {
+              statusTimer = setTimeout(() => status.classList.remove('show'), 2500);
+            }
           }
 
           function rgba(color, alpha) {
@@ -251,6 +253,10 @@ internal val PRESENTATION_VIEWER_HTML: String =
           }
 
           function connect() {
+            if (socket !== null &&
+              (socket.readyState === WebSocket.OPEN || socket.readyState === WebSocket.CONNECTING)) {
+              return;
+            }
             clearTimeout(retryTimer);
             const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
             socket = new WebSocket(protocol + '//' + location.host + base + '/ws');
@@ -274,11 +280,14 @@ internal val PRESENTATION_VIEWER_HTML: String =
               }
             };
             socket.onclose = () => {
+              socket = null;
               clearOverlay();
-              showStatus('Reconnecting…');
+              showStatus('Reconnecting…', true);
               scheduleReconnect();
             };
-            socket.onerror = () => socket.close();
+            socket.onerror = () => {
+              if (socket !== null) socket.close();
+            };
           }
 
           image.addEventListener('load', () => {
@@ -293,6 +302,10 @@ internal val PRESENTATION_VIEWER_HTML: String =
           });
           window.addEventListener('resize', resizeOverlay);
           window.addEventListener('online', connect);
+          window.addEventListener('offline', () => {
+            if (socket !== null) socket.close();
+            showStatus('Offline', true);
+          });
           resizeOverlay();
           connect();
         })();

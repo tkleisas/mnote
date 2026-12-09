@@ -35,6 +35,9 @@ tablet and serve a real page to a PC browser without installing anything there.
   tablet shows an Allow/Deny prompt, and only after Allow are the viewer,
   snapshot, and WebSocket routes released. Deny ends the session. Approval is
   session-wide, so additional viewers can join after the first grant.
+- Keep a persistent reconnecting indicator while the socket is down. The
+  viewer reconnects with exponential backoff and reloads the current snapshot
+  on success, which doubles as the resync path after a network gap.
 
 ## Evidence
 
@@ -52,6 +55,10 @@ tablet and serve a real page to a PC browser without installing anything there.
   lockstep with the tablet.
 - The approval flow was exercised end to end: waiting page, tablet prompt,
   Allow, viewer loaded; a second viewer joined without another prompt.
+- With the tablet Wi-Fi disabled, the viewer showed a persistent
+  **Reconnecting…** state. A different page was selected while offline; after
+  Wi-Fi returned the viewer reconnected in about 11 seconds and loaded the new
+  page snapshot.
 - The page painter is shared with PDF export; the snapshot and PDF now use the
   same background and vector-ink drawing code.
 
@@ -71,8 +78,8 @@ tablet and serve a real page to a PC browser without installing anything there.
 ## Deferred
 
 - Presenter view, next-page preload, blank/black controls.
-- Reconnect/resync after a network gap, and per-client identity rather than
-  session-wide approval.
+- Per-client identity rather than session-wide approval, and recovery when the
+  tablet's LAN address changes after reconnecting.
 - Hotspot/USB fallbacks and venue-Wi-Fi testing.
 - Pressure/tilt-accurate live ink; the PoC overlay uses a nominal stroke width
   until the committed snapshot replaces it.
