@@ -10,6 +10,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import dev.mnote.core.model.PageFormat
 import dev.mnote.core.model.PageOrientation
 import dev.mnote.core.model.PageSetup
+import dev.mnote.core.model.PageTemplate
 import java.io.IOException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
@@ -28,10 +29,15 @@ class DataStoreSettingsRepository(private val dataStore: DataStore<Preferences>)
     override val pageSetup: Flow<PageSetup> = safeData
         .map { preferences -> preferences.toPageSetup() }
 
+    override val pageTemplate: Flow<PageTemplate> = safeData
+        .map { preferences -> preferences.toPageTemplate() }
+
     override val chromePreferences: Flow<ChromePreferences> = safeData
         .map { preferences -> preferences.toChromePreferences() }
 
     override suspend fun currentPageSetup(): PageSetup = pageSetup.first()
+
+    override suspend fun currentPageTemplate(): PageTemplate = pageTemplate.first()
 
     override suspend fun currentChromePreferences(): ChromePreferences = chromePreferences.first()
 
@@ -44,6 +50,12 @@ class DataStoreSettingsRepository(private val dataStore: DataStore<Preferences>)
     override suspend fun setOrientation(orientation: PageOrientation) {
         dataStore.edit { preferences ->
             preferences[ORIENTATION_KEY] = orientation.name
+        }
+    }
+
+    override suspend fun setPageTemplate(template: PageTemplate) {
+        dataStore.edit { preferences ->
+            preferences[TEMPLATE_KEY] = template.name
         }
     }
 
@@ -101,6 +113,10 @@ class DataStoreSettingsRepository(private val dataStore: DataStore<Preferences>)
             ?: PageOrientation.PORTRAIT
     )
 
+    private fun Preferences.toPageTemplate(): PageTemplate = this[TEMPLATE_KEY]
+        ?.let { stored -> PageTemplate.entries.firstOrNull { it.name == stored } }
+        ?: PageTemplate.DOTTED
+
     private fun Preferences.toChromePreferences(): ChromePreferences = ChromePreferences(
         paletteMode = this[PALETTE_MODE_KEY]
             ?.let { stored -> PaletteMode.entries.firstOrNull { it.name == stored } }
@@ -120,6 +136,7 @@ class DataStoreSettingsRepository(private val dataStore: DataStore<Preferences>)
     private companion object {
         val FORMAT_KEY = stringPreferencesKey("page_format")
         val ORIENTATION_KEY = stringPreferencesKey("page_orientation")
+        val TEMPLATE_KEY = stringPreferencesKey("page_template")
         val PALETTE_MODE_KEY = stringPreferencesKey("chrome_palette_mode")
         val PALETTE_SIDE_KEY = stringPreferencesKey("chrome_palette_side")
         val CHIP_MODE_KEY = stringPreferencesKey("chrome_chip_mode")

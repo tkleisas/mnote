@@ -68,6 +68,13 @@ class FakeNotebookRepository : NotebookRepository {
 
     override suspend fun getNotebook(id: NotebookId): Notebook? = notebooks.firstOrNull { it.id == id }
 
+    override suspend fun renameNotebook(id: NotebookId, title: String) {
+        val index = notebooks.indexOfFirst { it.id == id }
+        if (index >= 0) {
+            notebooks[index] = notebooks[index].copy(title = title.trim())
+        }
+    }
+
     override suspend fun getPage(id: PageId): Page? = pages[id]?.withStrokes()
 
     override suspend fun getFirstPage(notebookId: NotebookId): Page? = pagesFor(notebookId).firstOrNull()

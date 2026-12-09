@@ -13,6 +13,7 @@
     <string name="error_load">Could not load your notebooks.</string>
     <string name="error_create">Could not create the notebook.</string>
     <string name="error_delete">Could not delete the notebook.</string>
+    <string name="error_rename">Could not rename the notebook.</string>
     <string name="error_editor_load">Could not load this page.</string>
     <string name="error_save">The stroke was not saved. Please try again.</string>
     <string name="error_page">The page operation failed. Please try again.</string>
@@ -28,6 +29,12 @@
     <string name="orientation_portrait">Portrait</string>
     <string name="orientation_landscape">Landscape</string>
     <string name="page_size">Page size</string>
+    <string name="page_template">Page background</string>
+    <string name="template_blank">Blank</string>
+    <string name="template_dotted">Dotted</string>
+    <string name="template_grid">Grid</string>
+    <string name="template_lined">Lined</string>
+    <string name="template_axes">Axes</string>
     <string name="page_size_a4">A4</string>
     <string name="page_size_16_10">Screen 16:10</string>
     <string name="page_size_16_9">Screen 16:9</string>
@@ -66,6 +73,8 @@
     <string name="debug_page_area">Page %1$d%%</string>
     <string name="notebook_menu">Notebook menu</string>
     <string name="delete">Delete</string>
+    <string name="rename">Rename</string>
+    <string name="rename_notebook">Rename notebook</string>
     <string name="delete_notebook_title">Delete notebook?</string>
     <string name="delete_notebook_message">This deletes “%1$s” and all of its pages. This cannot be undone.</string>
     <string name="pages_title">Pages</string>

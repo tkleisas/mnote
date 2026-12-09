@@ -3,19 +3,25 @@ package dev.mnote.app.settings
 import dev.mnote.core.model.PageFormat
 import dev.mnote.core.model.PageOrientation
 import dev.mnote.core.model.PageSetup
+import dev.mnote.core.model.PageTemplate
 import kotlinx.coroutines.flow.Flow
 
 interface SettingsRepository {
     val pageSetup: Flow<PageSetup>
+    val pageTemplate: Flow<PageTemplate>
     val chromePreferences: Flow<ChromePreferences>
 
     suspend fun currentPageSetup(): PageSetup
+
+    suspend fun currentPageTemplate(): PageTemplate
 
     suspend fun currentChromePreferences(): ChromePreferences
 
     suspend fun setPageFormat(format: PageFormat)
 
     suspend fun setOrientation(orientation: PageOrientation)
+
+    suspend fun setPageTemplate(template: PageTemplate)
 
     suspend fun setPaletteMode(mode: PaletteMode)
 

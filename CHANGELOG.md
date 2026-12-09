@@ -24,6 +24,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   renumbers remaining pages, and refuses to delete the last page.
 - Page thumbnails in the page manager, rendered on demand and invalidated after
   drawing, erasing, moving, undo/redo, or page deletion.
+- Notebook rename from the library menu.
+- Page-background selection for new notebooks: blank, dotted, grid, lined, or
+  axes. Existing notebooks keep their template.
 
 ## [0.2.0] - 2026-12-09
 

@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import dev.mnote.core.model.PageFormat
 import dev.mnote.core.model.PageOrientation
 import dev.mnote.core.model.PageSetup
+import dev.mnote.core.model.PageTemplate
 import java.io.File
 import kotlin.test.assertEquals
 import kotlinx.coroutines.CoroutineScope
@@ -33,14 +34,17 @@ class DataStoreSettingsRepositoryTest {
             val repository = DataStoreSettingsRepository(dataStore)
 
             assertEquals(PageSetup(), repository.currentPageSetup())
+            assertEquals(PageTemplate.DOTTED, repository.currentPageTemplate())
 
             repository.setPageFormat(PageFormat.SLIDE_16_9)
             repository.setOrientation(PageOrientation.LANDSCAPE)
+            repository.setPageTemplate(PageTemplate.GRID)
 
             assertEquals(
                 PageSetup(PageFormat.SLIDE_16_9, PageOrientation.LANDSCAPE),
                 repository.currentPageSetup()
             )
+            assertEquals(PageTemplate.GRID, repository.currentPageTemplate())
         } finally {
             scope.cancel()
         }

@@ -79,8 +79,9 @@ Target: 3–4 weeks. In progress: undo/redo is implemented.
 - [x] Page thumbnails in the page manager.
 - [ ] Page cache and benchmark page opening with 1,000 strokes.
 - [x] Delete and duplicate pages, with page selection from the page manager.
-- [ ] Notebook rename.
-- Page-template selection: blank, dotted, grid, lined, axes.
+- [x] Notebook rename.
+- [x] Page-template selection for new notebooks: blank, dotted, grid, lined,
+  axes.
 - First-run flow.
 - Compose UI/instrumentation tests for the core flows.
 - Review the experimental chrome after real use and keep or simplify the palette

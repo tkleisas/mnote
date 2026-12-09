@@ -75,7 +75,7 @@ fun LibraryScreen(
         }
     }
 
-    var notebookPendingDelete by remember { mutableStateOf<NotebookSummary?>(null) }
+    var notebookAction by remember { mutableStateOf<NotebookAction?>(null) }
 
     Scaffold(
         topBar = { LibraryTopBar(onOpenSettings = onOpenSettings) },
@@ -86,32 +86,71 @@ fun LibraryScreen(
         LibraryBody(
             state = state,
             onOpenNotebook = onOpenNotebook,
-            onDeleteNotebook = { notebookPendingDelete = it },
+            onRenameNotebook = { notebookAction = NotebookAction.Rename(it) },
+            onDeleteNotebook = { notebookAction = NotebookAction.Delete(it) },
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
         )
     }
 
-    if (showCreateDialog) {
-        CreateNotebookDialog(
-            onDismiss = { showCreateDialog = false },
-            onCreate = { title ->
-                viewModel.createNotebook(title)
-                showCreateDialog = false
-            }
+    LibraryDialogHost(
+        showCreate = showCreateDialog,
+        action = notebookAction,
+        viewModel = viewModel,
+        onDismiss = {
+            showCreateDialog = false
+            notebookAction = null
+        }
+    )
+}
+
+private sealed interface NotebookAction {
+    data class Rename(val notebook: NotebookSummary) : NotebookAction
+    data class Delete(val notebook: NotebookSummary) : NotebookAction
+}
+
+@Composable
+private fun LibraryDialogHost(
+    showCreate: Boolean,
+    action: NotebookAction?,
+    viewModel: LibraryViewModel,
+    onDismiss: () -> Unit
+) {
+    if (showCreate) {
+        NotebookTitleDialog(
+            initialTitle = "",
+            heading = R.string.new_notebook,
+            confirmLabel = R.string.create,
+            onConfirm = {
+                viewModel.createNotebook(it)
+                onDismiss()
+            },
+            onDismiss = onDismiss
         )
     }
-
-    notebookPendingDelete?.let { notebook ->
-        DeleteNotebookDialog(
-            notebook = notebook,
+    when (action) {
+        is NotebookAction.Rename -> NotebookTitleDialog(
+            initialTitle = action.notebook.title,
+            heading = R.string.rename_notebook,
+            confirmLabel = R.string.rename,
             onConfirm = {
-                viewModel.deleteNotebook(notebook.id)
-                notebookPendingDelete = null
+                viewModel.renameNotebook(action.notebook.id, it)
+                onDismiss()
             },
-            onDismiss = { notebookPendingDelete = null }
+            onDismiss = onDismiss
         )
+
+        is NotebookAction.Delete -> DeleteNotebookDialog(
+            notebook = action.notebook,
+            onConfirm = {
+                viewModel.deleteNotebook(action.notebook.id)
+                onDismiss()
+            },
+            onDismiss = onDismiss
+        )
+
+        null -> Unit
     }
 }
 
@@ -172,6 +211,7 @@ private fun NewNotebookButton(onClick: () -> Unit) {
 private fun LibraryBody(
     state: LibraryUiState,
     onOpenNotebook: (NotebookId) -> Unit,
+    onRenameNotebook: (NotebookSummary) -> Unit,
     onDeleteNotebook: (NotebookSummary) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -188,6 +228,7 @@ private fun LibraryBody(
             else -> NotebookList(
                 notebooks = state.notebooks,
                 onOpenNotebook = onOpenNotebook,
+                onRenameNotebook = onRenameNotebook,
                 onDeleteNotebook = onDeleteNotebook
             )
         }
@@ -208,6 +249,7 @@ private fun LibraryBody(
 private fun NotebookList(
     notebooks: List<NotebookSummary>,
     onOpenNotebook: (NotebookId) -> Unit,
+    onRenameNotebook: (NotebookSummary) -> Unit,
     onDeleteNotebook: (NotebookSummary) -> Unit
 ) {
     LazyColumn(
@@ -227,6 +269,7 @@ private fun NotebookList(
             NotebookCard(
                 notebook = notebook,
                 onClick = { onOpenNotebook(notebook.id) },
+                onRename = { onRenameNotebook(notebook) },
                 onDelete = { onDeleteNotebook(notebook) }
             )
         }
@@ -234,7 +277,7 @@ private fun NotebookList(
 }
 
 @Composable
-private fun NotebookCard(notebook: NotebookSummary, onClick: () -> Unit, onDelete: () -> Unit) {
+private fun NotebookCard(notebook: NotebookSummary, onClick: () -> Unit, onRename: () -> Unit, onDelete: () -> Unit) {
     var menuExpanded by remember { mutableStateOf(false) }
     val menuLabel = stringResource(R.string.notebook_menu)
 
@@ -277,6 +320,13 @@ private fun NotebookCard(notebook: NotebookSummary, onClick: () -> Unit, onDelet
                     onDismissRequest = { menuExpanded = false }
                 ) {
                     DropdownMenuItem(
+                        text = { Text(stringResource(R.string.rename)) },
+                        onClick = {
+                            menuExpanded = false
+                            onRename()
+                        }
+                    )
+                    DropdownMenuItem(
                         text = { Text(stringResource(R.string.delete)) },
                         onClick = {
                             menuExpanded = false
@@ -310,12 +360,18 @@ private fun EmptyLibrary(modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun CreateNotebookDialog(onDismiss: () -> Unit, onCreate: (String) -> Unit) {
-    var title by rememberSaveable { mutableStateOf("") }
+private fun NotebookTitleDialog(
+    initialTitle: String,
+    heading: Int,
+    confirmLabel: Int,
+    onConfirm: (String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var title by rememberSaveable(initialTitle) { mutableStateOf(initialTitle) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.new_notebook)) },
+        title = { Text(stringResource(heading)) },
         text = {
             OutlinedTextField(
                 value = title,
@@ -327,10 +383,10 @@ private fun CreateNotebookDialog(onDismiss: () -> Unit, onCreate: (String) -> Un
         },
         confirmButton = {
             TextButton(
-                onClick = { onCreate(title) },
+                onClick = { onConfirm(title) },
                 enabled = title.isNotBlank()
             ) {
-                Text(stringResource(R.string.create))
+                Text(stringResource(confirmLabel))
             }
         },
         dismissButton = {
@@ -345,4 +401,5 @@ private fun LibraryError.messageRes(): Int = when (this) {
     LibraryError.LOAD_FAILED -> R.string.error_load
     LibraryError.CREATE_FAILED -> R.string.error_create
     LibraryError.DELETE_FAILED -> R.string.error_delete
+    LibraryError.RENAME_FAILED -> R.string.error_rename
 }

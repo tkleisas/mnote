@@ -9,6 +9,7 @@ import dev.mnote.app.ui.MainDispatcherRule
 import dev.mnote.core.model.PageFormat
 import dev.mnote.core.model.PageOrientation
 import dev.mnote.core.model.PageSetup
+import dev.mnote.core.model.PageTemplate
 import kotlin.test.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -27,6 +28,7 @@ class SettingsViewModelTest {
 
         assertEquals(false, viewModel.state.value.isLoading)
         assertEquals(setup, viewModel.state.value.pageSetup)
+        assertEquals(PageTemplate.DOTTED, viewModel.state.value.pageTemplate)
         assertEquals(ChromePreferences(), viewModel.state.value.chrome)
     }
 
@@ -37,11 +39,14 @@ class SettingsViewModelTest {
 
         viewModel.setOrientation(PageOrientation.LANDSCAPE)
         viewModel.setPageFormat(PageFormat.SLIDE_16_9)
+        viewModel.setPageTemplate(PageTemplate.GRID)
 
         assertEquals(
             PageSetup(PageFormat.SLIDE_16_9, PageOrientation.LANDSCAPE),
             repository.pageSetup.value
         )
+        assertEquals(PageTemplate.GRID, repository.pageTemplate.value)
+        assertEquals(PageTemplate.GRID, viewModel.state.value.pageTemplate)
         assertEquals(
             PageSetup(PageFormat.SLIDE_16_9, PageOrientation.LANDSCAPE),
             viewModel.state.value.pageSetup

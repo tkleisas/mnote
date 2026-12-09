@@ -12,6 +12,7 @@ import dev.mnote.app.settings.SettingsRepository
 import dev.mnote.core.model.PageFormat
 import dev.mnote.core.model.PageOrientation
 import dev.mnote.core.model.PageSetup
+import dev.mnote.core.model.PageTemplate
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -20,6 +21,7 @@ import kotlinx.coroutines.launch
 
 data class SettingsUiState(
     val pageSetup: PageSetup = PageSetup(),
+    val pageTemplate: PageTemplate = PageTemplate.DOTTED,
     val chrome: ChromePreferences = ChromePreferences(),
     val isLoading: Boolean = true
 )
@@ -30,8 +32,17 @@ class SettingsViewModel(private val repository: SettingsRepository) : ViewModel(
 
     init {
         viewModelScope.launch {
-            combine(repository.pageSetup, repository.chromePreferences) { setup, chrome ->
-                SettingsUiState(pageSetup = setup, chrome = chrome, isLoading = false)
+            combine(
+                repository.pageSetup,
+                repository.pageTemplate,
+                repository.chromePreferences
+            ) { setup, template, chrome ->
+                SettingsUiState(
+                    pageSetup = setup,
+                    pageTemplate = template,
+                    chrome = chrome,
+                    isLoading = false
+                )
             }.collect { _state.value = it }
         }
     }
@@ -45,6 +56,12 @@ class SettingsViewModel(private val repository: SettingsRepository) : ViewModel(
     fun setOrientation(orientation: PageOrientation) {
         viewModelScope.launch {
             repository.setOrientation(orientation)
+        }
+    }
+
+    fun setPageTemplate(template: PageTemplate) {
+        viewModelScope.launch {
+            repository.setPageTemplate(template)
         }
     }
 

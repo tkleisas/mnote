@@ -96,6 +96,37 @@ class LibraryViewModelTest {
     }
 
     @Test
+    fun `notebooks can be renamed`() = runTest {
+        val repository = FakeNotebookRepository()
+        val created = repository.createNotebook(
+            "Old title",
+            PageSpec.A4_PORTRAIT,
+            PageTemplate.DOTTED
+        )
+        val viewModel = LibraryViewModel(repository, FakeSettingsRepository())
+        viewModel.load()
+
+        viewModel.renameNotebook(created.notebook.id, "  New title  ")
+
+        assertEquals("New title", viewModel.state.value.notebooks.single().title)
+        assertEquals("New title", repository.getNotebook(created.notebook.id)?.title)
+        assertNull(viewModel.state.value.error)
+    }
+
+    @Test
+    fun `new notebooks use the configured page template`() {
+        val repository = FakeNotebookRepository()
+        val viewModel = LibraryViewModel(
+            repository,
+            FakeSettingsRepository(initialTemplate = PageTemplate.GRID)
+        )
+
+        viewModel.createNotebook("Grid notes")
+
+        assertEquals(PageTemplate.GRID, repository.lastCreated?.firstPage?.background)
+    }
+
+    @Test
     fun `new notebooks use the configured page setup`() {
         val repository = FakeNotebookRepository()
         val setup = PageSetup(

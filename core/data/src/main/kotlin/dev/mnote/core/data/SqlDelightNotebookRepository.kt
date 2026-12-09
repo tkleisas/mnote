@@ -101,6 +101,17 @@ class SqlDelightNotebookRepository(
         queries.selectNotebookById(id.value).executeAsOneOrNull()?.toDomain()
     }
 
+    override suspend fun renameNotebook(id: NotebookId, title: String) {
+        val cleanTitle = title.trim()
+        require(cleanTitle.isNotEmpty()) { "Notebook title must not be blank" }
+        write {
+            if (queries.selectNotebookById(id.value).executeAsOneOrNull() == null) {
+                return@write
+            }
+            queries.updateNotebookTitle(cleanTitle, clock.instant().toEpochMilli(), id.value)
+        }
+    }
+
     override suspend fun getPage(id: PageId): Page? = withContext(dispatcher) {
         queries.selectPageById(id.value).executeAsOneOrNull()?.toDomain()
     }

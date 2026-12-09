@@ -8,6 +8,8 @@ interface NotebookRepository {
 
     suspend fun getNotebook(id: NotebookId): Notebook?
 
+    suspend fun renameNotebook(id: NotebookId, title: String)
+
     suspend fun getPage(id: PageId): Page?
 
     suspend fun getFirstPage(notebookId: NotebookId): Page?

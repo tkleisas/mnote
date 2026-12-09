@@ -13,6 +13,7 @@
     <string name="error_load">Δεν ήταν δυνατή η φόρτωση των σημειωματαρίων.</string>
     <string name="error_create">Δεν ήταν δυνατή η δημιουργία του σημειωματάριου.</string>
     <string name="error_delete">Δεν ήταν δυνατή η διαγραφή του σημειωματάριου.</string>
+    <string name="error_rename">Δεν ήταν δυνατή η μετονομασία του σημειωματάριου.</string>
     <string name="error_editor_load">Δεν ήταν δυνατή η φόρτωση της σελίδας.</string>
     <string name="error_save">Η πινελιά δεν αποθηκεύτηκε. Δοκιμάστε ξανά.</string>
     <string name="error_page">Η λειτουργία σελίδας απέτυχε. Δοκιμάστε ξανά.</string>
@@ -28,6 +29,12 @@
     <string name="orientation_portrait">Κατακόρυφος</string>
     <string name="orientation_landscape">Οριζόντιος</string>
     <string name="page_size">Μέγεθος σελίδας</string>
+    <string name="page_template">Φόντο σελίδας</string>
+    <string name="template_blank">Κενό</string>
+    <string name="template_dotted">Με κουκκίδες</string>
+    <string name="template_grid">Πλέγμα</string>
+    <string name="template_lined">Γραμμές</string>
+    <string name="template_axes">Άξονες</string>
     <string name="page_size_a4">A4</string>
     <string name="page_size_16_10">Οθόνη 16:10</string>
     <string name="page_size_16_9">Οθόνη 16:9</string>
@@ -66,6 +73,8 @@
     <string name="debug_page_area">Σελίδα %1$d%%</string>
     <string name="notebook_menu">Μενού σημειωματάριου</string>
     <string name="delete">Διαγραφή</string>
+    <string name="rename">Μετονομασία</string>
+    <string name="rename_notebook">Μετονομασία σημειωματάριου</string>
     <string name="delete_notebook_title">Διαγραφή σημειωματάριου;</string>
     <string name="delete_notebook_message">Αυτό διαγράφει το «%1$s» και όλες τις σελίδες του. Δεν αναιρείται.</string>
     <string name="pages_title">Σελίδες</string>

@@ -218,6 +218,26 @@ class SqlDelightNotebookRepositoryTest {
     }
 
     @Test
+    fun `notebook titles can be renamed`() = runTest {
+        inMemoryDatabase().use { testDb ->
+            val repository = repository(
+                database = testDb.database,
+                ids = SequenceIdGenerator("notebook-1", "page-1")
+            )
+            val created = repository.createNotebook(
+                title = "Old title",
+                spec = PageSpec.A4_PORTRAIT,
+                template = PageTemplate.DOTTED
+            )
+
+            repository.renameNotebook(created.notebook.id, "  New title  ")
+
+            assertEquals("New title", repository.getNotebook(created.notebook.id)?.title)
+            assertEquals("New title", repository.listNotebooks().single().title)
+        }
+    }
+
+    @Test
     fun `duplicating a page inserts a copy after it with its items and notes`() = runTest {
         inMemoryDatabase().use { testDb ->
             val repository = repository(

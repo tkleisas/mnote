@@ -35,6 +35,7 @@ import dev.mnote.app.settings.PaletteSide
 import dev.mnote.app.settings.SettingsRepository
 import dev.mnote.core.model.PageFormat
 import dev.mnote.core.model.PageOrientation
+import dev.mnote.core.model.PageTemplate
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -103,6 +104,18 @@ private fun PageSetupSettings(state: SettingsUiState, viewModel: SettingsViewMod
                 label = stringResource(format.labelRes()),
                 selected = state.pageSetup.format == format,
                 onClick = { viewModel.setPageFormat(format) }
+            )
+        }
+    }
+
+    Spacer(modifier = Modifier.height(24.dp))
+
+    SettingsSection(title = stringResource(R.string.page_template)) {
+        PageTemplate.entries.forEach { template ->
+            SettingsOption(
+                label = stringResource(template.labelRes()),
+                selected = state.pageTemplate == template,
+                onClick = { viewModel.setPageTemplate(template) }
             )
         }
     }
@@ -240,6 +253,14 @@ private fun PageFormat.labelRes(): Int = when (this) {
     PageFormat.A4 -> R.string.page_size_a4
     PageFormat.SLIDE_16_10 -> R.string.page_size_16_10
     PageFormat.SLIDE_16_9 -> R.string.page_size_16_9
+}
+
+private fun PageTemplate.labelRes(): Int = when (this) {
+    PageTemplate.BLANK -> R.string.template_blank
+    PageTemplate.DOTTED -> R.string.template_dotted
+    PageTemplate.GRID -> R.string.template_grid
+    PageTemplate.LINED -> R.string.template_lined
+    PageTemplate.AXES -> R.string.template_axes
 }
 
 private fun PaletteMode.labelRes(): Int = when (this) {

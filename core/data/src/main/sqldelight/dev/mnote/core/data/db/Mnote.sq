@@ -64,6 +64,9 @@ SELECT * FROM notebook ORDER BY updatedAt DESC;
 touchNotebook:
 UPDATE notebook SET updatedAt = ? WHERE id = ?;
 
+updateNotebookTitle:
+UPDATE notebook SET title = ?, updatedAt = ? WHERE id = ?;
+
 deleteNotebook:
 DELETE FROM notebook WHERE id = ?;
 

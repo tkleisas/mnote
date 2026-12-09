@@ -8,7 +8,6 @@ import dev.mnote.app.settings.SettingsRepository
 import dev.mnote.core.model.NotebookId
 import dev.mnote.core.model.NotebookRepository
 import dev.mnote.core.model.NotebookSummary
-import dev.mnote.core.model.PageTemplate
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -25,7 +24,8 @@ data class LibraryUiState(
 enum class LibraryError {
     LOAD_FAILED,
     CREATE_FAILED,
-    DELETE_FAILED
+    DELETE_FAILED,
+    RENAME_FAILED
 }
 
 class LibraryViewModel(private val repository: NotebookRepository, private val settingsRepository: SettingsRepository) :
@@ -58,10 +58,11 @@ class LibraryViewModel(private val repository: NotebookRepository, private val s
             _state.update { it.copy(error = null) }
             runCatching {
                 val setup = settingsRepository.currentPageSetup()
+                val template = settingsRepository.currentPageTemplate()
                 repository.createNotebook(
                     title = cleanTitle,
                     spec = setup.spec,
-                    template = PageTemplate.DOTTED
+                    template = template
                 )
             }.onSuccess { created ->
                 val summary = NotebookSummary(
@@ -78,6 +79,32 @@ class LibraryViewModel(private val repository: NotebookRepository, private val s
             }.onFailure {
                 _state.update { it.copy(error = LibraryError.CREATE_FAILED) }
             }
+        }
+    }
+
+    fun renameNotebook(id: NotebookId, title: String) {
+        val cleanTitle = title.trim()
+        if (cleanTitle.isEmpty()) return
+
+        viewModelScope.launch {
+            runCatching { repository.renameNotebook(id, cleanTitle) }
+                .onSuccess {
+                    _state.update { current ->
+                        current.copy(
+                            notebooks = current.notebooks.map { notebook ->
+                                if (notebook.id == id) {
+                                    notebook.copy(title = cleanTitle)
+                                } else {
+                                    notebook
+                                }
+                            },
+                            error = null
+                        )
+                    }
+                }
+                .onFailure {
+                    _state.update { it.copy(error = LibraryError.RENAME_FAILED) }
+                }
         }
     }
 

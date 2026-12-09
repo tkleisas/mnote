@@ -3,20 +3,29 @@ package dev.mnote.app.settings
 import dev.mnote.core.model.PageFormat
 import dev.mnote.core.model.PageOrientation
 import dev.mnote.core.model.PageSetup
+import dev.mnote.core.model.PageTemplate
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 
-class FakeSettingsRepository(initial: PageSetup = PageSetup(), initialChrome: ChromePreferences = ChromePreferences()) :
-    SettingsRepository {
+class FakeSettingsRepository(
+    initial: PageSetup = PageSetup(),
+    initialTemplate: PageTemplate = PageTemplate.DOTTED,
+    initialChrome: ChromePreferences = ChromePreferences()
+) : SettingsRepository {
     private val _pageSetup = MutableStateFlow(initial)
     override val pageSetup: StateFlow<PageSetup> = _pageSetup.asStateFlow()
+
+    private val _pageTemplate = MutableStateFlow(initialTemplate)
+    override val pageTemplate: StateFlow<PageTemplate> = _pageTemplate.asStateFlow()
 
     private val _chromePreferences = MutableStateFlow(initialChrome)
     override val chromePreferences: StateFlow<ChromePreferences> = _chromePreferences.asStateFlow()
 
     override suspend fun currentPageSetup(): PageSetup = _pageSetup.value
+
+    override suspend fun currentPageTemplate(): PageTemplate = _pageTemplate.value
 
     override suspend fun currentChromePreferences(): ChromePreferences = _chromePreferences.value
 
@@ -26,6 +35,10 @@ class FakeSettingsRepository(initial: PageSetup = PageSetup(), initialChrome: Ch
 
     override suspend fun setOrientation(orientation: PageOrientation) {
         _pageSetup.update { it.copy(orientation = orientation) }
+    }
+
+    override suspend fun setPageTemplate(template: PageTemplate) {
+        _pageTemplate.value = template
     }
 
     override suspend fun setPaletteMode(mode: PaletteMode) {
