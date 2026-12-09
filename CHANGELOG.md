@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.9.3] - 2026-12-09
+
+### Added
+
+- Common operator keys in the visual math editor: `+`, `−`, `=`, `(`, and `)`.
+  They share the quick-expression row with the variables, so simple algebra
+  needs no Android keyboard and the palette keeps usable height in portrait.
+- Instrumented coverage for operator-key expression entry.
+
+### Changed
+
+- Portrait canvas height is slightly reduced to keep palette rows reachable with
+  the two quick-entry strips.
+
 ## [0.9.2] - 2026-12-09
 
 ### Added

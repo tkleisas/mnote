@@ -225,6 +225,15 @@ visual editor so basic expressions do not require the Android keyboard.
 - [x] Insertion at the current visual-editor slot.
 - [x] Instrumented variable-entry coverage.
 
+### 0.9.3 — quick operators
+
+Completed. `+`, `−`, `=`, `(`, and `)` join the variable row so simple algebra
+can be authored without the Android keyboard.
+
+- [x] Common operator quick keys.
+- [x] Grouped variable/operator row to preserve palette height in portrait.
+- [x] Instrumented operator-entry coverage.
+
 ### 0.10.0 — handwriting recognition
 
 Target: after `0.9.0`, subject to benchmark results.
