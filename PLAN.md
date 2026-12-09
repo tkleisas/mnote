@@ -243,18 +243,26 @@ licence, and project credits.
 - [x] GPL notice in the app.
 - [x] Software-engineer and product/design/QA credits.
 
-### 0.10.0 — handwriting recognition
+### 0.10.0 — image-to-LaTeX
 
-Target: after `0.9.0`, subject to benchmark results.
+Completed. Pix2Text-MFR int8 ONNX (MIT, ~41 MB) is integrated for on-device
+formula image recognition. The model is downloaded on demand with checksum
+verification; the core APK and repository do not carry the weights. Results open
+in the visual editor for correction.
 
-- [ ] Benchmark TexTeller 3 int8 ONNX against Pix2Text-MFR on the target tablet
-  for accuracy, latency, memory, and Greek coverage.
-- [ ] Select an open Apache-2.0/MIT model and preserve licences/notices.
-- [ ] Implement `MathRecognitionService` with on-device inference only.
-- [ ] Send recognition output into the visual editor for correction before
-  insertion.
-- [ ] Keep recognition optional so the core APK remains usable without model
-  assets.
+- [x] Evaluate open candidates; Pix2Text-MFR int8 selected over the much larger
+  TexTeller 3 int8.
+- [x] On-device ONNX Runtime pipeline with encoder, cached decoder, and
+  byte-level tokenizer.
+- [x] Optional model download, checksum verification, progress/error UI, and
+  licence attribution.
+- [x] Photo-picker entry point from the math editor.
+- [x] Recognition result inserted into the visual editor for correction.
+- [x] Printed and handwritten sample verification.
+- [ ] Benchmark TexTeller 3 on the tablet if a larger optional model is
+  justified later.
+- [ ] Add a Settings model-management/delete action.
+- [ ] Build a labelled Greek/`\text{}`/matrix evaluation corpus.
 
 ### 1.0.0 — stable release
 

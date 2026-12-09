@@ -5,7 +5,7 @@ mathematical and geometric notes. It is stylus-first, supports typed LaTeX math
 authoring, and is designed to present notes to a Windows or Linux PC through a
 browser on the local network — no cloud account and no companion app required.
 
-**Status:** math-authoring beta (`0.9.4`). Notebooks, pages,
+**Status:** math-authoring beta (`0.10.0`). Notebooks, pages,
 pen/highlighter/eraser, lasso selection with move/delete, undo/redo, page
 zoom/pan, page add/duplicate/delete/reorder with thumbnails, notebook
 rename/delete, page-background templates, a first-run welcome state, a fit-scale
@@ -15,11 +15,15 @@ sums/products/integrals/limits, delimiters, accents, matrices, cases, aligned
 environments, `\text{}`, Greek letters, operators, relations, arrows, sets,
 logic, and functions — plus a LaTeX tab and a Settings default. An always-visible
 number strip and a quick-expression row keep numeric entry, common variables,
-and basic operators off the Android keyboard. The visual editor
-shares a half-screen dialog with a live preview: side-by-side in landscape,
-stacked in portrait, and keyboard-aware. LaTeX remains the stored source of
-truth, with vector rendering in the editor, PDF, and presentation, using
-`huarangmeng/latex` 1.7.6. Geometry construction covers line/arrow,
+and basic operators off the Android keyboard. The visual editor also accepts a
+formula image; an optional on-device Pix2Text-MFR model converts printed or
+handwritten formulas to LaTeX for correction before insertion. The model runs
+locally after an explicit one-time download and the image never leaves the
+tablet. The visual editor shares a half-screen dialog with a live preview:
+side-by-side in landscape, stacked in portrait, and keyboard-aware. LaTeX
+remains the stored source of truth, with vector rendering in the editor, PDF,
+and presentation, using `huarangmeng/latex` 1.7.6 and ONNX Runtime for optional
+recognition. Geometry construction covers line/arrow,
 rectangle, ellipse/circle, polygon, arc, angle, point, and label, with grid,
 point, intersection, horizontal/vertical, and angle snapping; live measurements;
 move, uniform scale, rotation, duplication, and delete with undo/redo;
@@ -47,6 +51,8 @@ focus mode and optional immersive system bars.
 - Jetpack Ink (`androidx.ink`) for low-latency wet ink and vector dry strokes
 - SQLite through SQLDelight as the source of truth
 - `huarangmeng/latex` (MIT) for typed math and path-based vector export
+- ONNX Runtime (MIT) with an optional Pix2Text-MFR int8 model (MIT) for
+  on-device image-to-LaTeX
 - Ktor embedded server and a bundled TypeScript browser viewer for presentations
 - English (default) and Greek localisation
 - Kotlin 2.4.21, AGP 9.3.1, Compose 1.12.1; `minSdk 26`, `compileSdk 37`,
@@ -85,6 +91,8 @@ committed.
 
 - Software engineer: DeepSeek V4.1 Flash (AI agent)
 - Project manager, designer, QA: Tasos Kleisas
+- Image recognition model: Pix2Text-MFR by Breezedeus (MIT); int8 ONNX
+  export by allahurodrigues; TrOCR initial weights by Microsoft
 
 ## Contributing
 

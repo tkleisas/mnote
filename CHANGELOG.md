@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-09
+
+### Added
+
+- **Image to LaTeX** in the visual math editor. Pick a formula image and the
+  recognized LaTeX opens in the editor for correction before insertion.
+- On-device recognition with the MIT-licensed Pix2Text-MFR int8 ONNX model.
+  Printed and handwritten formula samples are supported.
+- Optional one-time 41 MB model download from a pinned, checksummed model
+  source. The image never leaves the tablet; the model files are not bundled in
+  the repository or core APK.
+- Model download progress/error UI and recognition status in the math editor.
+- Recognition model attribution and licence notices.
+- ONNX Runtime for on-device encoder/decoder inference.
+
 ## [0.9.4] - 2026-12-09
 
 ### Added
