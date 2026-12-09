@@ -52,7 +52,8 @@ data class EditorUiState(
     val canUndo: Boolean = false,
     val canRedo: Boolean = false,
     val inkHistoryRevision: Int = 0,
-    val pageView: PageViewState = PageViewState()
+    val pageView: PageViewState = PageViewState(),
+    val pageThumbnails: Map<PageId, ByteArray> = emptyMap()
 ) {
     val toolConfig: InkToolConfig
         get() = InkToolConfig(tool, inkColorArgb, inkSizePt)
@@ -93,7 +94,9 @@ class EditorViewModel(
     val state: StateFlow<EditorUiState> = _state.asStateFlow()
     private var lastDrawingTool: DrawingTool = DrawingTool.PEN
     private val previewRenderer = PageSnapshotRenderer(scale = PREVIEW_SCALE)
+    private val thumbnailRenderer = PageSnapshotRenderer(scale = THUMBNAIL_SCALE)
     private var previewJob: Job? = null
+    private var thumbnailJob: Job? = null
     private val history = StrokeHistory()
     private val historyMutex = Mutex()
     internal val presentation = PresentationSession(
@@ -217,7 +220,12 @@ class EditorViewModel(
                     }
                 }
                 _state.update {
-                    it.copy(pages = summaries, page = nextPage, error = null)
+                    it.copy(
+                        pages = summaries,
+                        page = nextPage,
+                        pageThumbnails = it.pageThumbnails - pageId,
+                        error = null
+                    )
                 }
                 resetHistory()
                 notifyPageChanged()
@@ -297,6 +305,7 @@ class EditorViewModel(
                     }
                     syncHistoryState()
                 }
+                invalidateThumbnail(page.id)
                 presentation.notifyContentChanged()
             }.onFailure { error ->
                 logger.error("Failed to save ink strokes", error)
@@ -337,6 +346,7 @@ class EditorViewModel(
                     history.record(StrokeEdit.Removed(removed))
                     syncHistoryState()
                 }
+                invalidateThumbnail(page.id)
                 presentation.notifyContentChanged()
             }.onFailure { error ->
                 logger.error("Failed to erase ink strokes", error)
@@ -376,6 +386,7 @@ class EditorViewModel(
                             syncHistoryState()
                         }
                     }
+                    invalidateThumbnail(page.id)
                     presentation.notifyContentChanged()
                 }
                 .onFailure { error ->
@@ -411,6 +422,7 @@ class EditorViewModel(
                                 )
                             }
                             if (undo) history.pushRedo(edit) else history.pushUndo(edit)
+                            invalidateThumbnail(page.id)
                             presentation.notifyContentChanged()
                         }
                     }
@@ -470,6 +482,16 @@ class EditorViewModel(
         }
     }
 
+    private fun invalidateThumbnail(pageId: PageId) {
+        _state.update { current ->
+            if (pageId in current.pageThumbnails) {
+                current.copy(pageThumbnails = current.pageThumbnails - pageId)
+            } else {
+                current
+            }
+        }
+    }
+
     private fun syncHistoryState() {
         _state.update { it.copy(canUndo = history.canUndo, canRedo = history.canRedo) }
     }
@@ -498,6 +520,24 @@ class EditorViewModel(
                     logger.error("Failed to save speaker notes", error)
                     _state.update { it.copy(error = EditorError.NOTES_FAILED) }
                 }
+        }
+    }
+
+    fun loadPageThumbnails() {
+        thumbnailJob?.cancel()
+        thumbnailJob = viewModelScope.launch {
+            _state.value.pages.forEach { summary ->
+                if (summary.id in _state.value.pageThumbnails) return@forEach
+                val page = repository.getPage(summary.id) ?: return@forEach
+                val bytes = withContext(Dispatchers.Default) {
+                    thumbnailRenderer.render(page)
+                }
+                if (_state.value.pages.any { it.id == summary.id }) {
+                    _state.update {
+                        it.copy(pageThumbnails = it.pageThumbnails + (summary.id to bytes))
+                    }
+                }
+            }
         }
     }
 
@@ -650,6 +690,7 @@ class EditorViewModel(
     }
 
     override fun onCleared() {
+        thumbnailJob?.cancel()
         presentation.close()
         super.onCleared()
     }
@@ -679,6 +720,7 @@ class EditorViewModel(
 
     companion object {
         private const val PREVIEW_SCALE = 0.5f
+        private const val THUMBNAIL_SCALE = 0.35f
 
         fun factory(
             notebookId: NotebookId,

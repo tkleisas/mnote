@@ -22,6 +22,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - Duplicate and delete pages from a per-page menu. Duplicates insert after the
   source and copy notes and ink; deleting the current page selects a neighbour,
   renumbers remaining pages, and refuses to delete the last page.
+- Page thumbnails in the page manager, rendered on demand and invalidated after
+  drawing, erasing, moving, undo/redo, or page deletion.
 
 ## [0.2.0] - 2026-12-09
 

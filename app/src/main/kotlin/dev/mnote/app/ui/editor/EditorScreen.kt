@@ -22,6 +22,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -393,9 +394,13 @@ private fun EditorDialogs(
     onDismissPresentation: () -> Unit
 ) {
     if (showPages) {
+        LaunchedEffect(showPages, state.pages.size) {
+            viewModel.loadPageThumbnails()
+        }
         PageManagerDialog(
             pages = state.pages,
             currentPageId = state.page?.id,
+            thumbnails = state.pageThumbnails,
             actions = PageManagerActions(
                 onSelect = { pageId ->
                     viewModel.selectPage(pageId)

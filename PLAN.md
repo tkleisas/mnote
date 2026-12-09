@@ -76,7 +76,8 @@ Target: 3–4 weeks. In progress: undo/redo is implemented.
 - [x] Lasso selection with drag-to-move and delete; undo/redo covers moves.
   Copy comes later.
 - [x] Pan/zoom with a page-fit control and a hand tool.
-- Page cache and thumbnails; benchmark page opening with 1,000 strokes.
+- [x] Page thumbnails in the page manager.
+- [ ] Page cache and benchmark page opening with 1,000 strokes.
 - [x] Delete and duplicate pages, with page selection from the page manager.
 - [ ] Notebook rename.
 - Page-template selection: blank, dotted, grid, lined, axes.
