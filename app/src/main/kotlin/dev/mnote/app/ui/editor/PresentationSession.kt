@@ -2,6 +2,7 @@ package dev.mnote.app.ui.editor
 
 import dev.mnote.app.logging.AppLogger
 import dev.mnote.present.server.LiveInkEvent
+import dev.mnote.present.server.PresentationPageState
 import dev.mnote.present.server.PresentationScreenMode
 import dev.mnote.present.server.PresentationServer
 import dev.mnote.present.server.PresentationSnapshot
@@ -19,6 +20,8 @@ import kotlinx.coroutines.launch
 internal class PresentationSession(
     private val scope: CoroutineScope,
     private val snapshotProvider: suspend () -> PresentationSnapshot?,
+    private val nextSnapshotProvider: suspend () -> PresentationSnapshot?,
+    private val pageStateProvider: () -> PresentationPageState?,
     private val logger: AppLogger
 ) {
     data class UiState(
@@ -50,7 +53,8 @@ internal class PresentationSession(
         startJob = scope.launch {
             val job = coroutineContext.job
             val newServer = PresentationServer(
-                snapshotProvider = PresentationSnapshotProvider { snapshotProvider() }
+                snapshotProvider = PresentationSnapshotProvider { snapshotProvider() },
+                nextSnapshotProvider = PresentationSnapshotProvider { nextSnapshotProvider() }
             )
             newServer.start()
                 .onSuccess { address ->
@@ -59,6 +63,7 @@ internal class PresentationSession(
                         return@onSuccess
                     }
                     server = newServer
+                    pageStateProvider()?.let(newServer::setPageState)
                     accessJob?.cancel()
                     accessJob = scope.launch {
                         newServer.accessPending.collect { pending ->
@@ -118,8 +123,12 @@ internal class PresentationSession(
         server?.setScreenMode(mode)
     }
 
-    fun notifyPageChanged() {
-        server?.notifyPageChanged()
+    fun updatePageState(state: PresentationPageState) {
+        server?.setPageState(state)
+    }
+
+    fun notifyContentChanged() {
+        server?.notifyContentChanged()
     }
 
     fun sendLiveInk(event: LiveInkEvent) {

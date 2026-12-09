@@ -51,6 +51,8 @@
     <string name="notebook_collapse">Collapse notebook menu</string>
     <string name="focus_mode">Focus</string>
     <string name="focus_show_controls">Show controls</string>
+    <string name="next_page_preview">Next page preview</string>
+    <string name="next_page_label">Next · page %1$d</string>
     <string name="debug_page_area">Page %1$d%%</string>
     <string name="notebook_menu">Notebook menu</string>
     <string name="delete">Delete</string>

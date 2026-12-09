@@ -252,29 +252,58 @@ private fun EditorChromeOverlay(state: EditorUiState, viewModel: EditorViewModel
             ),
             modifier = Modifier.align(Alignment.TopStart)
         )
-        if (state.presentation is PresentationUiState.Running) {
-            PresenterBar(
+        val presenting = state.presentation is PresentationUiState.Running
+        if (presenting) {
+            PresenterOverlay(
                 state = state,
                 viewModel = viewModel,
-                onFocus = { chrome.callbacks.onFocusModeChange(true) },
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .widthIn(max = 1000.dp)
+                onFocus = { chrome.callbacks.onFocusModeChange(true) }
             )
         }
-        ToolPaletteHost(
-            state = state,
-            preferences = chrome.preferences,
-            expanded = paletteExpanded,
-            actions = PaletteActions(
-                onExpandedChange = { paletteExpanded = it },
-                onToolSelected = viewModel::selectTool,
-                onColorSelected = viewModel::selectColor,
-                onSizeSelected = viewModel::selectSize,
-                onEdgePlacement = chrome.callbacks.onPaletteEdgePlacement,
-                onFreePlacement = chrome.callbacks.onPaletteFreePlacement
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(bottom = if (presenting) 68.dp else 0.dp)
+        ) {
+            ToolPaletteHost(
+                state = state,
+                preferences = chrome.preferences,
+                expanded = paletteExpanded,
+                actions = PaletteActions(
+                    onExpandedChange = { paletteExpanded = it },
+                    onToolSelected = viewModel::selectTool,
+                    onColorSelected = viewModel::selectColor,
+                    onSizeSelected = viewModel::selectSize,
+                    onEdgePlacement = chrome.callbacks.onPaletteEdgePlacement,
+                    onFreePlacement = chrome.callbacks.onPaletteFreePlacement
+                )
             )
+        }
+    }
+}
+
+@Composable
+private fun PresenterOverlay(state: EditorUiState, viewModel: EditorViewModel, onFocus: () -> Unit) {
+    Box(modifier = Modifier.fillMaxSize()) {
+        PresenterBar(
+            state = state,
+            viewModel = viewModel,
+            onFocus = onFocus,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .widthIn(max = 1000.dp)
         )
+        val currentIndex = state.pages.indexOfFirst { it.id == state.page?.id }
+        val nextPage = state.pages.getOrNull(currentIndex + 1)
+        val preview = state.nextPagePreview
+        if (currentIndex >= 0 && nextPage != null && preview != null) {
+            NextPagePreviewCard(
+                preview = preview,
+                pageNumber = currentIndex + 2,
+                onClick = { viewModel.selectPage(nextPage.id) },
+                modifier = Modifier.align(Alignment.TopEnd)
+            )
+        }
     }
 }
 

@@ -26,6 +26,11 @@ class PresentationServerTest {
         mimeType = "image/webp",
         revision = "page-1"
     )
+    private val nextSnapshot = PresentationSnapshot(
+        bytes = byteArrayOf(4, 5, 6),
+        mimeType = "image/webp",
+        revision = "page-2"
+    )
 
     @Test
     fun `viewer is served for the session token`() = testApplication {
@@ -75,6 +80,81 @@ class PresentationServerTest {
         val response = client.get("/s/$token/snapshot.webp")
 
         assertEquals(HttpStatusCode.NotFound, response.status)
+    }
+
+    @Test
+    fun `next snapshot is served for preloading`() = testApplication {
+        application {
+            presentationModule(
+                token = token,
+                snapshotProvider = { snapshot },
+                events = emptyEvents(),
+                nextSnapshotProvider = { nextSnapshot }
+            )
+        }
+
+        val response = client.get("/s/$token/next.webp?page=page-2")
+
+        assertEquals(HttpStatusCode.OK, response.status)
+        assertEquals(ContentType.parse("image/webp"), response.contentType())
+        assertContentEquals(nextSnapshot.bytes, response.bodyAsBytes())
+    }
+
+    @Test
+    fun `missing next snapshot is not found`() = testApplication {
+        application {
+            presentationModule(
+                token = token,
+                snapshotProvider = { snapshot },
+                events = emptyEvents(),
+                nextSnapshotProvider = { null }
+            )
+        }
+
+        val response = client.get("/s/$token/next.webp")
+
+        assertEquals(HttpStatusCode.NotFound, response.status)
+    }
+
+    @Test
+    fun `stale next page request is not found`() = testApplication {
+        val pageState = kotlinx.coroutines.flow.MutableStateFlow<PresentationPageState?>(
+            PresentationPageState(currentPageId = "page-1", nextPageId = "page-2")
+        )
+        application {
+            presentationModule(
+                token = token,
+                snapshotProvider = { snapshot },
+                events = emptyEvents(),
+                sessionState = PresentationSessionState(pageState = pageState),
+                nextSnapshotProvider = { nextSnapshot }
+            )
+        }
+
+        val response = client.get("/s/$token/next.webp?page=page-9")
+
+        assertEquals(HttpStatusCode.NotFound, response.status)
+    }
+
+    @Test
+    fun `next snapshot requires approval`() = testApplication {
+        val gate = PresentationAccessGate()
+        application {
+            presentationModule(
+                token = token,
+                snapshotProvider = { snapshot },
+                events = emptyEvents(),
+                accessGate = gate,
+                nextSnapshotProvider = { nextSnapshot }
+            )
+        }
+
+        val blocked = client.get("/s/$token/next.webp")
+        assertEquals(HttpStatusCode.Forbidden, blocked.status)
+
+        gate.grant()
+        val allowed = client.get("/s/$token/next.webp")
+        assertEquals(HttpStatusCode.OK, allowed.status)
     }
 
     @Test
@@ -147,6 +227,33 @@ class PresentationServerTest {
     }
 
     @Test
+    fun `websocket announces current and next page ids`() = testApplication {
+        val pageState = kotlinx.coroutines.flow.MutableStateFlow<PresentationPageState?>(
+            PresentationPageState(currentPageId = "page-1", nextPageId = "page-2")
+        )
+        application {
+            presentationModule(
+                token = token,
+                snapshotProvider = { snapshot },
+                events = emptyEvents(),
+                sessionState = PresentationSessionState(pageState = pageState)
+            )
+        }
+        val wsClient = createClient { install(WebSockets) }
+
+        wsClient.webSocket("/s/$token/ws") {
+            val hello = withTimeout(5.seconds) { incoming.receive() } as Frame.Text
+            assertTrue(hello.readText().contains("hello"))
+
+            val page = withTimeout(5.seconds) { incoming.receive() } as Frame.Text
+            val text = page.readText()
+            assertTrue(text.contains("\"type\":\"page\""))
+            assertTrue(text.contains("\"currentId\":\"page-1\""))
+            assertTrue(text.contains("\"nextId\":\"page-2\""))
+        }
+    }
+
+    @Test
     fun `websocket restores a black screen on connect`() = testApplication {
         val screen = kotlinx.coroutines.flow.MutableStateFlow(PresentationScreenMode.BLACK)
         application {
@@ -154,7 +261,7 @@ class PresentationServerTest {
                 token = token,
                 snapshotProvider = { snapshot },
                 events = emptyEvents(),
-                screenMode = screen
+                sessionState = PresentationSessionState(screenMode = screen)
             )
         }
         val wsClient = createClient { install(WebSockets) }

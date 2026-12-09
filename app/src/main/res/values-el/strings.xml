@@ -51,6 +51,8 @@
     <string name="notebook_collapse">Σύμπτυξη μενού σημειωματάριου</string>
     <string name="focus_mode">Εστίαση</string>
     <string name="focus_show_controls">Εμφάνιση στοιχείων</string>
+    <string name="next_page_preview">Προεπισκόπηση επόμενης σελίδας</string>
+    <string name="next_page_label">Επόμενη · σελίδα %1$d</string>
     <string name="debug_page_area">Σελίδα %1$d%%</string>
     <string name="notebook_menu">Μενού σημειωματάριου</string>
     <string name="delete">Διαγραφή</string>

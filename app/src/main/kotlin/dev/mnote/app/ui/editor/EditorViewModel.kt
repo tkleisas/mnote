@@ -15,9 +15,11 @@ import dev.mnote.core.model.NotebookRepository
 import dev.mnote.core.model.Page
 import dev.mnote.core.model.PageId
 import dev.mnote.core.model.PageSummary
+import dev.mnote.present.server.PresentationPageState
 import dev.mnote.present.server.PresentationScreenMode
 import dev.mnote.present.server.PresentationSnapshot
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -41,7 +43,8 @@ data class EditorUiState(
     val presentationAccessPending: Boolean = false,
     val presentationStartedAtMillis: Long? = null,
     val screenMode: PresentationScreenMode = PresentationScreenMode.CONTENT,
-    val laserActive: Boolean = false
+    val laserActive: Boolean = false,
+    val nextPagePreview: ByteArray? = null
 ) {
     val toolConfig: InkToolConfig
         get() = InkToolConfig(tool, inkColorArgb, inkSizePt)
@@ -78,9 +81,13 @@ class EditorViewModel(
     private val _state = MutableStateFlow(EditorUiState())
     val state: StateFlow<EditorUiState> = _state.asStateFlow()
     private var lastDrawingTool: DrawingTool = DrawingTool.PEN
+    private val previewRenderer = PageSnapshotRenderer(scale = PREVIEW_SCALE)
+    private var previewJob: Job? = null
     internal val presentation = PresentationSession(
         scope = viewModelScope,
         snapshotProvider = { snapshotForPresentation() },
+        nextSnapshotProvider = { snapshotForNextPresentationPage() },
+        pageStateProvider = { currentPageState() },
         logger = logger
     )
 
@@ -88,6 +95,7 @@ class EditorViewModel(
         load()
         viewModelScope.launch {
             presentation.state.collect { current ->
+                val wasRunning = _state.value.presentation is PresentationUiState.Running
                 _state.update {
                     it.copy(
                         presentation = current.presentation,
@@ -96,6 +104,11 @@ class EditorViewModel(
                         screenMode = current.screenMode,
                         laserActive = current.laserActive
                     )
+                }
+                val isRunning = current.presentation is PresentationUiState.Running
+                when {
+                    !wasRunning && isRunning -> refreshNextPagePreview()
+                    wasRunning && !isRunning -> clearNextPagePreview()
                 }
             }
         }
@@ -138,7 +151,7 @@ class EditorViewModel(
                 .onSuccess { page ->
                     if (page != null) {
                         _state.update { it.copy(page = page, error = null) }
-                        notifyPresentation()
+                        notifyPageChanged()
                     }
                 }
                 .onFailure {
@@ -154,7 +167,7 @@ class EditorViewModel(
                 page to repository.listPageSummaries(notebookId)
             }.onSuccess { (page, summaries) ->
                 _state.update { it.copy(page = page, pages = summaries, error = null) }
-                notifyPresentation()
+                notifyPageChanged()
             }.onFailure {
                 _state.update { it.copy(error = EditorError.PAGE_FAILED) }
             }
@@ -183,7 +196,7 @@ class EditorViewModel(
                         error = null
                     )
                 }
-                notifyPresentation()
+                notifyPageChanged()
             }.onFailure {
                 _state.update { it.copy(error = EditorError.PAGE_FAILED) }
             }
@@ -207,7 +220,7 @@ class EditorViewModel(
                         }
                     )
                 }
-                notifyPresentation()
+                presentation.notifyContentChanged()
             }.onFailure { error ->
                 logger.error("Failed to save ink strokes", error)
                 _state.update {
@@ -244,7 +257,7 @@ class EditorViewModel(
                         error = null
                     )
                 }
-                notifyPresentation()
+                presentation.notifyContentChanged()
             }.onFailure { error ->
                 logger.error("Failed to erase ink strokes", error)
                 _state.update { it.copy(error = EditorError.ERASE_FAILED) }
@@ -294,8 +307,71 @@ class EditorViewModel(
         )
     }
 
-    private fun notifyPresentation() {
-        presentation.notifyPageChanged()
+    private fun notifyPageChanged() {
+        if (_state.value.presentation !is PresentationUiState.Running) return
+        currentPageState()?.let(presentation::updatePageState)
+        refreshNextPagePreview()
+    }
+
+    private fun currentPageState(): PresentationPageState? {
+        val current = _state.value.page
+        val pages = _state.value.pages
+        val index = if (current == null) -1 else pages.indexOfFirst { it.id == current.id }
+        return if (current == null || index < 0) {
+            null
+        } else {
+            PresentationPageState(
+                currentPageId = current.id.value,
+                nextPageId = pages.getOrNull(index + 1)?.id?.value
+            )
+        }
+    }
+
+    private fun clearNextPagePreview() {
+        previewJob?.cancel()
+        previewJob = null
+        _state.update { it.copy(nextPagePreview = null) }
+    }
+
+    private fun refreshNextPagePreview() {
+        val current = _state.value.page
+        if (_state.value.presentation !is PresentationUiState.Running || current == null) {
+            return
+        }
+        val pages = _state.value.pages
+        val index = pages.indexOfFirst { it.id == current.id }
+        previewJob?.cancel()
+        previewJob = null
+        val next = if (index < 0) null else pages.getOrNull(index + 1)
+        _state.update { it.copy(nextPagePreview = null) }
+        if (next == null) return
+        previewJob = viewModelScope.launch {
+            runCatching { repository.getPage(next.id) }
+                .onSuccess { page ->
+                    if (page == null) return@onSuccess
+                    val bytes = withContext(Dispatchers.Default) {
+                        previewRenderer.render(page)
+                    }
+                    val state = _state.value
+                    if (state.page?.id == current.id &&
+                        state.presentation is PresentationUiState.Running &&
+                        state.pages.getOrNull(index + 1)?.id == next.id
+                    ) {
+                        _state.update { it.copy(nextPagePreview = bytes) }
+                    }
+                }
+        }
+    }
+
+    private suspend fun snapshotForNextPresentationPage(): PresentationSnapshot? {
+        val nextId = currentPageState()?.nextPageId
+        val page = nextId?.let { repository.getPage(PageId(it)) } ?: return null
+        val bytes = withContext(Dispatchers.Default) { snapshotRenderer.render(page) }
+        return PresentationSnapshot(
+            bytes = bytes,
+            mimeType = PageSnapshotRenderer.MIME_TYPE,
+            revision = "${page.id.value}:${page.inkStrokes.size}"
+        )
     }
 
     override fun onCleared() {
@@ -327,6 +403,8 @@ class EditorViewModel(
     }
 
     companion object {
+        private const val PREVIEW_SCALE = 0.5f
+
         fun factory(
             notebookId: NotebookId,
             repository: NotebookRepository,

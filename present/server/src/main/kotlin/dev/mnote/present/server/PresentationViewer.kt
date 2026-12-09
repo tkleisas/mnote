@@ -79,9 +79,10 @@ internal val PRESENTATION_VIEWER_HTML: String =
           justify-content: center;
           font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
         }
-        #page {
-          position: relative;
-          z-index: 1;
+        #page, #preload {
+          position: fixed;
+          inset: 0;
+          margin: auto;
           max-width: 100vw;
           max-height: 100vh;
           width: auto;
@@ -90,6 +91,8 @@ internal val PRESENTATION_VIEWER_HTML: String =
           background: #fff;
           box-shadow: 0 12px 48px rgba(0, 0, 0, .45);
         }
+        #page { z-index: 1; }
+        #preload { z-index: 0; }
         #overlay {
           position: fixed;
           inset: 0;
@@ -128,6 +131,7 @@ internal val PRESENTATION_VIEWER_HTML: String =
     </head>
     <body>
       <img id="page" alt="Current notebook page" hidden>
+      <img id="preload" alt="" aria-hidden="true" hidden>
       <canvas id="overlay" aria-hidden="true"></canvas>
       <div id="screen" aria-hidden="true"></div>
       <div id="empty">Waiting for the tablet…</div>
@@ -136,7 +140,8 @@ internal val PRESENTATION_VIEWER_HTML: String =
         (() => {
           const path = location.pathname;
           const base = path.endsWith('/') ? path.slice(0, -1) : path;
-          const image = document.getElementById('page');
+          let currentImage = document.getElementById('page');
+          let preloadImage = document.getElementById('preload');
           const empty = document.getElementById('empty');
           const status = document.getElementById('status');
           const overlay = document.getElementById('overlay');
@@ -148,6 +153,11 @@ internal val PRESENTATION_VIEWER_HTML: String =
           let retry = 1000;
           let retryTimer;
           let statusTimer;
+          let displayedPageId = null;
+          let nextPageId = null;
+          let preloadedPageId = null;
+          let pendingPageId = null;
+          let pendingTimer;
 
           function showStatus(text, sticky) {
             status.textContent = text;
@@ -176,8 +186,8 @@ internal val PRESENTATION_VIEWER_HTML: String =
 
           function drawOverlay() {
             drawing.clearRect(0, 0, window.innerWidth, window.innerHeight);
-            if (image.hidden) return;
-            const rect = image.getBoundingClientRect();
+            if (currentImage.hidden) return;
+            const rect = currentImage.getBoundingClientRect();
             if (rect.width === 0 || rect.height === 0) return;
 
             for (const stroke of liveStrokes.values()) {
@@ -260,8 +270,98 @@ internal val PRESENTATION_VIEWER_HTML: String =
             drawOverlay();
           }
 
-          function loadSnapshot() {
-            image.src = base + '/snapshot.webp?t=' + Date.now();
+          function loadCurrentSnapshot() {
+            currentImage.src = base + '/snapshot.webp?t=' + Date.now();
+          }
+
+          function preloadNextPage() {
+            if (nextPageId === null || nextPageId === displayedPageId) {
+              preloadedPageId = null;
+              preloadImage.hidden = true;
+              return;
+            }
+            preloadedPageId = nextPageId;
+            preloadImage.hidden = true;
+            preloadImage.style.zIndex = '0';
+            preloadImage.src = base + '/next.webp?page=' +
+              encodeURIComponent(nextPageId) + '&t=' + Date.now();
+          }
+
+          function swapToPreloaded() {
+            const pageId = preloadedPageId;
+            if (pageId === null ||
+              !preloadImage.complete ||
+              preloadImage.naturalWidth === 0) {
+              return false;
+            }
+            const previous = currentImage;
+            currentImage = preloadImage;
+            preloadImage = previous;
+            currentImage.hidden = false;
+            currentImage.style.zIndex = '1';
+            preloadImage.hidden = true;
+            preloadImage.style.zIndex = '0';
+            displayedPageId = pageId;
+            preloadedPageId = null;
+            pendingPageId = null;
+            clearTimeout(pendingTimer);
+            empty.hidden = true;
+            clearOverlay();
+            drawOverlay();
+            preloadNextPage();
+            return true;
+          }
+
+          function handlePage(message) {
+            nextPageId = typeof message.nextId === 'string' ? message.nextId : null;
+            const incoming = typeof message.currentId === 'string' ? message.currentId : null;
+            if (incoming === null) return;
+            if (displayedPageId === null || incoming === displayedPageId) {
+              displayedPageId = incoming;
+              preloadNextPage();
+              return;
+            }
+
+            if (preloadedPageId === incoming) {
+              if (swapToPreloaded()) return;
+              pendingPageId = incoming;
+              clearTimeout(pendingTimer);
+              pendingTimer = setTimeout(() => {
+                if (pendingPageId !== incoming) return;
+                pendingPageId = null;
+                displayedPageId = incoming;
+                loadCurrentSnapshot();
+                preloadNextPage();
+              }, 600);
+              return;
+            }
+
+            pendingPageId = null;
+            displayedPageId = incoming;
+            loadCurrentSnapshot();
+            preloadNextPage();
+          }
+
+          function handleImageLoad(event) {
+            if (event.target === currentImage) {
+              currentImage.hidden = false;
+              empty.hidden = true;
+              clearOverlay();
+              drawOverlay();
+            } else if (event.target === preloadImage &&
+              pendingPageId !== null &&
+              preloadedPageId === pendingPageId) {
+              swapToPreloaded();
+            }
+          }
+
+          function handleImageError(event) {
+            if (event.target === preloadImage) {
+              preloadedPageId = null;
+            } else if (event.target === currentImage) {
+              empty.hidden = false;
+              empty.textContent = 'Waiting for the tablet…';
+            }
           }
 
           function scheduleReconnect() {
@@ -282,13 +382,15 @@ internal val PRESENTATION_VIEWER_HTML: String =
               retry = 1000;
               setScreen('content');
               showStatus('Connected');
-              loadSnapshot();
+              loadCurrentSnapshot();
             };
             socket.onmessage = (event) => {
               try {
                 const message = JSON.parse(event.data);
                 if (message.type === 'refresh') {
-                  loadSnapshot();
+                  loadCurrentSnapshot();
+                } else if (message.type === 'page') {
+                  handlePage(message);
                 } else if (message.type === 'ink') {
                   handleInk(message.stroke);
                 } else if (message.type === 'laser') {
@@ -302,6 +404,9 @@ internal val PRESENTATION_VIEWER_HTML: String =
             };
             socket.onclose = () => {
               socket = null;
+              clearTimeout(pendingTimer);
+              pendingPageId = null;
+              preloadedPageId = null;
               clearOverlay();
               setScreen('content');
               showStatus('Reconnecting…', true);
@@ -312,16 +417,10 @@ internal val PRESENTATION_VIEWER_HTML: String =
             };
           }
 
-          image.addEventListener('load', () => {
-            image.hidden = false;
-            empty.hidden = true;
-            clearOverlay();
-            drawOverlay();
-          });
-          image.addEventListener('error', () => {
-            empty.hidden = false;
-            empty.textContent = 'Waiting for the tablet…';
-          });
+          currentImage.addEventListener('load', handleImageLoad);
+          preloadImage.addEventListener('load', handleImageLoad);
+          currentImage.addEventListener('error', handleImageError);
+          preloadImage.addEventListener('error', handleImageError);
           window.addEventListener('resize', resizeOverlay);
           window.addEventListener('online', connect);
           window.addEventListener('offline', () => {

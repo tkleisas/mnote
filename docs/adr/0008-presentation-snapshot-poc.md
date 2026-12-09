@@ -41,6 +41,20 @@ tablet and serve a real page to a PC browser without installing anything there.
 - Add a presenter bar while the session is live: elapsed timer, page position,
   previous/next page, laser toggle, and Show/Blank/Black audience modes. The
   screen mode is stored server-side and re-sent to a reconnecting viewer.
+- Publish a `page` WebSocket event with the current and next page IDs, and
+  re-send the current page state to a reconnecting viewer.
+- Serve the next page from `/next.webp` on demand. The viewer preloads it into
+  a hidden image layer. On a page-change event it swaps the preloaded layer in
+  immediately when the page ID matches, then preloads the following page; if
+  the preloaded image is not ready it falls back to the current-page snapshot.
+- Add a next-page preview card to the presenter overlay. It shows the rendered
+  next page and advances when tapped. It appears only while presenting and is
+  hidden with the rest of the chrome in focus mode.
+- Keep content refreshes separate from page changes: ink saves and erases send
+  `refresh`, while page selection, addition, and reordering send `page` with
+  the new current/next IDs.
+- Drop the tool palette above the presenter bar while a presentation is live so
+  the two overlays cannot cover each other.
 
 ## Evidence
 
@@ -65,6 +79,12 @@ tablet and serve a real page to a PC browser without installing anything there.
 - The presenter bar timer advanced during the session, Next moved the viewer to
   the next page, and Blank/Black/Show switched the audience screen between
   white, black, and the live page.
+- The viewer requested `/next.webp` for the preloaded page immediately after
+  loading the current snapshot. Advancing with Next or the tablet preview card
+  swapped the visible image layer without a new snapshot request. A content
+  refresh on the current page still fetched a fresh current snapshot.
+- The next-page preview card updated after editing the next page, and tapping
+  it advanced the audience view.
 - The page painter is shared with PDF export; the snapshot and PDF now use the
   same background and vector-ink drawing code.
 
@@ -83,7 +103,7 @@ tablet and serve a real page to a PC browser without installing anything there.
 
 ## Deferred
 
-- Full presenter view with a next-page preview/preload and speaker notes.
+- Speaker notes and a larger presenter view.
 - Per-client identity rather than session-wide approval, and recovery when the
   tablet's LAN address changes after reconnecting.
 - Hotspot/USB fallbacks and venue-Wi-Fi testing.

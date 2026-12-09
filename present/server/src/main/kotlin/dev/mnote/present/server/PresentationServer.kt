@@ -45,6 +45,7 @@ import kotlinx.serialization.json.Json
 
 class PresentationServer(
     private val snapshotProvider: PresentationSnapshotProvider,
+    private val nextSnapshotProvider: PresentationSnapshotProvider = { null },
     private val port: Int = DEFAULT_PORT,
     private val addressProvider: LanAddressProvider = SystemLanAddressProvider(),
     private val tokenFactory: () -> String = ::newToken
@@ -54,6 +55,7 @@ class PresentationServer(
     private val accessGate = PresentationAccessGate()
     val accessPending: StateFlow<Boolean> = accessGate.pending
     private val screenMode = MutableStateFlow(PresentationScreenMode.CONTENT)
+    private val pageState = MutableStateFlow<PresentationPageState?>(null)
 
     private val events = MutableSharedFlow<PresentationEvent>(
         extraBufferCapacity = EVENT_BUFFER,
@@ -83,8 +85,16 @@ class PresentationServer(
             token = token
         )
         screenMode.value = PresentationScreenMode.CONTENT
+        pageState.value = null
         val newEngine = embeddedServer(CIO, host = "0.0.0.0", port = port) {
-            presentationModule(token, snapshotProvider, events, accessGate, screenMode)
+            presentationModule(
+                token = token,
+                snapshotProvider = snapshotProvider,
+                events = events,
+                accessGate = accessGate,
+                sessionState = PresentationSessionState(screenMode, pageState),
+                nextSnapshotProvider = nextSnapshotProvider
+            )
         }
 
         runCatching {
@@ -103,6 +113,7 @@ class PresentationServer(
         engine?.stop(STOP_GRACE_MILLIS, STOP_TIMEOUT_MILLIS)
         engine = null
         address = null
+        pageState.value = null
         _state.value = PresentationServerState.Stopped
     }
 
@@ -114,7 +125,12 @@ class PresentationServer(
         accessGate.deny()
     }
 
-    fun notifyPageChanged() {
+    fun setPageState(state: PresentationPageState) {
+        pageState.value = state
+        events.tryEmit(PresentationEvent.Page(state.currentPageId, state.nextPageId))
+    }
+
+    fun notifyContentChanged() {
         events.tryEmit(PresentationEvent.Refresh)
     }
 
@@ -139,12 +155,19 @@ class PresentationServer(
     }
 }
 
+internal data class PresentationSessionState(
+    val screenMode: StateFlow<PresentationScreenMode> =
+        MutableStateFlow(PresentationScreenMode.CONTENT),
+    val pageState: StateFlow<PresentationPageState?> = MutableStateFlow(null)
+)
+
 internal fun Application.presentationModule(
     token: String,
     snapshotProvider: PresentationSnapshotProvider,
     events: SharedFlow<PresentationEvent>,
     accessGate: PresentationAccessGate = PresentationAccessGate().apply { grant() },
-    screenMode: StateFlow<PresentationScreenMode> = MutableStateFlow(PresentationScreenMode.CONTENT)
+    sessionState: PresentationSessionState = PresentationSessionState(),
+    nextSnapshotProvider: PresentationSnapshotProvider = PresentationSnapshotProvider { null }
 ) {
     install(WebSockets) {
         pingPeriod = 15.seconds
@@ -165,6 +188,15 @@ internal fun Application.presentationModule(
             get("/snapshot.webp") {
                 call.respondSnapshotOrNotFound(token, snapshotProvider, accessGate)
             }
+            get("/next.webp") {
+                val requestedPage = call.request.queryParameters["page"]
+                val expectedPage = sessionState.pageState.value?.nextPageId
+                if (requestedPage != null && expectedPage != null && requestedPage != expectedPage) {
+                    call.respond(HttpStatusCode.NotFound)
+                    return@get
+                }
+                call.respondSnapshotOrNotFound(token, nextSnapshotProvider, accessGate)
+            }
 
             webSocket("/ws") {
                 if (call.parameters["token"] != token ||
@@ -173,7 +205,7 @@ internal fun Application.presentationModule(
                     close(CloseReason(CloseReason.Codes.VIOLATED_POLICY, "Not authorised"))
                     return@webSocket
                 }
-                servePresentation(events, screenMode)
+                servePresentation(events, sessionState.screenMode, sessionState.pageState)
             }
         }
     }
@@ -229,18 +261,15 @@ private suspend fun ApplicationCall.respondSnapshotOrNotFound(
 
 private suspend fun DefaultWebSocketServerSession.servePresentation(
     events: SharedFlow<PresentationEvent>,
-    screenMode: StateFlow<PresentationScreenMode>
+    screenMode: StateFlow<PresentationScreenMode>,
+    pageState: StateFlow<PresentationPageState?>
 ) {
     send(Frame.Text("""{"type":"hello"}"""))
     if (screenMode.value != PresentationScreenMode.CONTENT) {
-        send(
-            Frame.Text(
-                PRESENTATION_JSON.encodeToString(
-                    PresentationEvent.serializer(),
-                    PresentationEvent.Screen(screenMode.value)
-                )
-            )
-        )
+        sendEvent(PresentationEvent.Screen(screenMode.value))
+    }
+    pageState.value?.let { state ->
+        sendEvent(PresentationEvent.Page(state.currentPageId, state.nextPageId))
     }
     val eventSender = launch {
         events.collect { event ->
@@ -256,6 +285,14 @@ private suspend fun DefaultWebSocketServerSession.servePresentation(
     } finally {
         eventSender.cancel()
     }
+}
+
+private suspend fun DefaultWebSocketServerSession.sendEvent(event: PresentationEvent) {
+    send(
+        Frame.Text(
+            PRESENTATION_JSON.encodeToString(PresentationEvent.serializer(), event)
+        )
+    )
 }
 
 private val PRESENTATION_JSON = Json { classDiscriminator = "type" }

@@ -51,8 +51,9 @@ Out of scope for v1:
   snapshot plus live ink and laser, two clients, reconnect, Windows/Linux.
   Snapshot viewer, page-change refresh, vector live ink, laser, QR pairing,
   explicit viewer approval, a two-viewer session, reconnect/resync, and a
-  presenter bar with timer/navigation/blank controls are working; next-page
-  preload, speaker notes, and venue fallbacks remain.
+  presenter bar with timer/navigation/blank controls, a next-page preview, and
+  audience snapshot preloading are working; speaker notes and venue fallbacks
+  remain.
 - Vector PDF PoC: ink + math + Greek text, opened in Chrome, Acrobat, Evince.
 
 Exit criteria: measured ink latency, chosen math renderer, a viewer working on
@@ -73,8 +74,8 @@ shape recognition, images, selection transforms, PDF backgrounds.
 
 ### M3 — presentation (2–3 weeks)
 
-Ktor server, bundled viewer, QR/token pairing, presenter view, live ink/laser,
-page preloading, reconnect, hotspot/USB fallback.
+Ktor server, bundled viewer, QR/token pairing, presenter view with next-page
+preview and speaker notes, live ink/laser, reconnect, hotspot/USB fallback.
 
 ### M4 — export and polish (2–3 weeks)
 

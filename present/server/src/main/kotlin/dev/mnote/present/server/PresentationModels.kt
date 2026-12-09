@@ -12,6 +12,8 @@ fun interface PresentationSnapshotProvider {
 
 data class PresentationAddress(val url: String, val token: String)
 
+data class PresentationPageState(val currentPageId: String, val nextPageId: String?)
+
 sealed interface PresentationServerState {
     data object Stopped : PresentationServerState
     data object Starting : PresentationServerState
@@ -79,4 +81,8 @@ sealed interface PresentationEvent {
     @Serializable
     @SerialName("screen")
     data class Screen(val mode: PresentationScreenMode) : PresentationEvent
+
+    @Serializable
+    @SerialName("page")
+    data class Page(val currentId: String, val nextId: String? = null) : PresentationEvent
 }

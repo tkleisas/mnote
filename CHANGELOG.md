@@ -31,6 +31,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - Focus mode that hides all editor chrome behind a side reveal handle, and an
   option to hide the system bars while editing.
 - Debug-only page-area readout for comparing the chrome layouts.
+- Next-page preview card during presentation, and browser preloading of the
+  next page snapshot. Page changes swap the preloaded image without another
+  snapshot request; content changes still refresh the current snapshot.
+- WebSocket page-state events carrying current and next page IDs, with the
+  state re-sent to reconnecting viewers.
 
 ### Changed
 
