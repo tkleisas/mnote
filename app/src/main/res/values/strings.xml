@@ -29,6 +29,29 @@
     <string name="page_size_16_9">Screen 16:9</string>
     <string name="settings_applies_new">Applies to new notebooks.</string>
     <string name="settings_existing_notes">Existing notebooks keep their page setup.</string>
+    <string name="settings_chrome_title">Editor chrome (experimental)</string>
+    <string name="settings_chrome_body">Try different floating layouts. The options may be simplified after testing.</string>
+    <string name="palette_placement_title">Tool palette placement</string>
+    <string name="palette_mode_edge">Edge-snapping</string>
+    <string name="palette_mode_floating">Free-floating</string>
+    <string name="palette_mode_docked">Docked side rail</string>
+    <string name="palette_side_title">Tool palette side</string>
+    <string name="palette_side_left">Left</string>
+    <string name="palette_side_right">Right</string>
+    <string name="notebook_chip_title">Notebook chip</string>
+    <string name="notebook_chip_expanded">Expanded</string>
+    <string name="notebook_chip_compact">Compact</string>
+    <string name="settings_hide_system_bars">Hide system bars while editing</string>
+    <string name="reset_palette_position">Reset palette position</string>
+    <string name="palette_title">Tools</string>
+    <string name="palette_expand">Expand tools</string>
+    <string name="palette_collapse">Collapse tools</string>
+    <string name="palette_drag_handle">Drag tools</string>
+    <string name="palette_rail_description">%1$s, %2$s, %3$s. Tap to open tools.</string>
+    <string name="notebook_collapse">Collapse notebook menu</string>
+    <string name="focus_mode">Focus</string>
+    <string name="focus_show_controls">Show controls</string>
+    <string name="debug_page_area">Page %1$d%%</string>
     <string name="notebook_menu">Notebook menu</string>
     <string name="delete">Delete</string>
     <string name="delete_notebook_title">Delete notebook?</string>
@@ -76,4 +99,7 @@
     <string name="size_small">S</string>
     <string name="size_medium">M</string>
     <string name="size_large">L</string>
+    <string name="size_short_small">S</string>
+    <string name="size_short_medium">M</string>
+    <string name="size_short_large">L</string>
 </resources>

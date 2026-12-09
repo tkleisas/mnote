@@ -61,7 +61,10 @@ the target PC, and a PDF that is genuinely vector.
 ### M1 — editor core (3–4 weeks)
 
 Library, notebooks, pages, templates, page cache, pen/highlighter/eraser, lasso,
-undo/redo, pan/zoom, autosave, thumbnails, first-run flow.
+undo/redo, pan/zoom, autosave, thumbnails, first-run flow. The editor already
+uses a full-bleed page with a floating notebook chip and a movable, collapsible
+tool palette (experimental edge-snap, free-floating, and docked placements),
+focus mode, and optional immersive system bars.
 
 ### M2 — math and geometry (4–6 weeks)
 
@@ -102,6 +105,8 @@ approximately double. A usable MVP exists after M3 with basic math and shapes.
 - Ink strokes remain vector data; no bitmap is the source of truth.
 - Presentation uses page snapshots plus a live vector overlay, not screen
   mirroring. Audience view is independent of the tablet's presenter UI.
+- The writing canvas is full-bleed; controls float above it and can be
+  collapsed or hidden rather than permanently reducing the page area.
 - Typed math is the v1 authoring path; handwriting recognition is an optional
   future module behind an interface.
 - Open source under GPL-3.0-or-later; no proprietary dependency in the core.

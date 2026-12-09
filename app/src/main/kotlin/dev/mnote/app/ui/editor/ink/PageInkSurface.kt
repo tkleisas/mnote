@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -24,12 +25,11 @@ internal fun PageInkSurface(
     page: Page,
     toolConfig: InkToolConfig,
     callbacks: InkCallbacks,
-    liveInkEnabled: Boolean,
-    laserActive: Boolean,
+    options: PageSurfaceOptions,
     modifier: Modifier = Modifier
 ) {
     BoxWithConstraints(
-        modifier = modifier.padding(16.dp),
+        modifier = modifier.padding(options.contentPadding),
         contentAlignment = Alignment.Center
     ) {
         val density = LocalDensity.current
@@ -46,6 +46,15 @@ internal fun PageInkSurface(
         val pageHeight = with(density) {
             (page.spec.heightPt * viewport.scale).toDp()
         }
+        val areaDenominator =
+            (constraints.maxWidth.toFloat() * constraints.maxHeight).coerceAtLeast(1f)
+        val pageAreaFraction = (
+            page.spec.widthPt * viewport.scale *
+                page.spec.heightPt * viewport.scale
+            ) / areaDenominator
+        SideEffect {
+            options.onPageAreaFractionChanged?.invoke(pageAreaFraction)
+        }
 
         Box(
             modifier = Modifier
@@ -59,8 +68,8 @@ internal fun PageInkSurface(
                 pageScale = viewport.scale,
                 toolConfig = toolConfig,
                 callbacks = callbacks,
-                liveInkEnabled = liveInkEnabled,
-                laserActive = laserActive
+                liveInkEnabled = options.liveInkEnabled,
+                laserActive = options.laserActive
             )
         }
     }

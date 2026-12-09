@@ -16,6 +16,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -28,6 +29,9 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.mnote.app.R
+import dev.mnote.app.settings.NotebookChipMode
+import dev.mnote.app.settings.PaletteMode
+import dev.mnote.app.settings.PaletteSide
 import dev.mnote.app.settings.SettingsRepository
 import dev.mnote.core.model.PageFormat
 import dev.mnote.core.model.PageOrientation
@@ -56,8 +60,7 @@ fun SettingsScreen(repository: SettingsRepository, onBack: () -> Unit) {
     ) { padding ->
         SettingsContent(
             state = state,
-            onOrientation = viewModel::setOrientation,
-            onPageFormat = viewModel::setPageFormat,
+            viewModel = viewModel,
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
@@ -66,53 +69,133 @@ fun SettingsScreen(repository: SettingsRepository, onBack: () -> Unit) {
 }
 
 @Composable
-private fun SettingsContent(
-    state: SettingsUiState,
-    onOrientation: (PageOrientation) -> Unit,
-    onPageFormat: (PageFormat) -> Unit,
-    modifier: Modifier = Modifier
-) {
+private fun SettingsContent(state: SettingsUiState, viewModel: SettingsViewModel, modifier: Modifier = Modifier) {
     Column(
         modifier = modifier
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 24.dp, vertical = 16.dp)
     ) {
-        SettingsSection(title = stringResource(R.string.page_orientation)) {
-            PageOrientation.entries.forEach { orientation ->
-                SettingsOption(
-                    label = stringResource(orientation.labelRes()),
-                    selected = state.pageSetup.orientation == orientation,
-                    onClick = { onOrientation(orientation) }
-                )
-            }
-        }
-
+        PageSetupSettings(state = state, viewModel = viewModel)
         Spacer(modifier = Modifier.height(24.dp))
         HorizontalDivider()
         Spacer(modifier = Modifier.height(24.dp))
+        ChromeSettings(state = state, viewModel = viewModel)
+    }
+}
 
-        SettingsSection(title = stringResource(R.string.page_size)) {
-            PageFormat.entries.forEach { format ->
-                SettingsOption(
-                    label = stringResource(format.labelRes()),
-                    selected = state.pageSetup.format == format,
-                    onClick = { onPageFormat(format) }
-                )
-            }
+@Composable
+private fun PageSetupSettings(state: SettingsUiState, viewModel: SettingsViewModel) {
+    SettingsSection(title = stringResource(R.string.page_orientation)) {
+        PageOrientation.entries.forEach { orientation ->
+            SettingsOption(
+                label = stringResource(orientation.labelRes()),
+                selected = state.pageSetup.orientation == orientation,
+                onClick = { viewModel.setOrientation(orientation) }
+            )
         }
+    }
 
-        Spacer(modifier = Modifier.height(24.dp))
+    Spacer(modifier = Modifier.height(24.dp))
 
+    SettingsSection(title = stringResource(R.string.page_size)) {
+        PageFormat.entries.forEach { format ->
+            SettingsOption(
+                label = stringResource(format.labelRes()),
+                selected = state.pageSetup.format == format,
+                onClick = { viewModel.setPageFormat(format) }
+            )
+        }
+    }
+
+    Spacer(modifier = Modifier.height(24.dp))
+
+    Text(
+        text = stringResource(R.string.settings_applies_new),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant
+    )
+    Spacer(modifier = Modifier.height(8.dp))
+    Text(
+        text = stringResource(R.string.settings_existing_notes),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant
+    )
+}
+
+@Composable
+private fun ChromeSettings(state: SettingsUiState, viewModel: SettingsViewModel) {
+    SettingsSection(title = stringResource(R.string.settings_chrome_title)) {
         Text(
-            text = stringResource(R.string.settings_applies_new),
+            text = stringResource(R.string.settings_chrome_body),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-        Spacer(modifier = Modifier.height(8.dp))
-        Text(
-            text = stringResource(R.string.settings_existing_notes),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+
+        Spacer(modifier = Modifier.height(16.dp))
+        ChromeChoiceSettings(state = state, viewModel = viewModel)
+
+        Spacer(modifier = Modifier.height(16.dp))
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable { viewModel.setHideSystemBars(!state.chrome.hideSystemBars) }
+                .padding(vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = stringResource(R.string.settings_hide_system_bars),
+                style = MaterialTheme.typography.bodyLarge,
+                modifier = Modifier.weight(1f)
+            )
+            Switch(
+                checked = state.chrome.hideSystemBars,
+                onCheckedChange = viewModel::setHideSystemBars
+            )
+        }
+
+        TextButton(onClick = viewModel::resetPalettePosition) {
+            Text(stringResource(R.string.reset_palette_position))
+        }
+    }
+}
+
+@Composable
+private fun ChromeChoiceSettings(state: SettingsUiState, viewModel: SettingsViewModel) {
+    Text(
+        text = stringResource(R.string.palette_placement_title),
+        style = MaterialTheme.typography.titleSmall
+    )
+    PaletteMode.entries.forEach { mode ->
+        SettingsOption(
+            label = stringResource(mode.labelRes()),
+            selected = state.chrome.paletteMode == mode,
+            onClick = { viewModel.setPaletteMode(mode) }
+        )
+    }
+
+    Spacer(modifier = Modifier.height(16.dp))
+    Text(
+        text = stringResource(R.string.palette_side_title),
+        style = MaterialTheme.typography.titleSmall
+    )
+    PaletteSide.entries.forEach { side ->
+        SettingsOption(
+            label = stringResource(side.labelRes()),
+            selected = state.chrome.paletteSide == side,
+            onClick = { viewModel.setPaletteSide(side) }
+        )
+    }
+
+    Spacer(modifier = Modifier.height(16.dp))
+    Text(
+        text = stringResource(R.string.notebook_chip_title),
+        style = MaterialTheme.typography.titleSmall
+    )
+    NotebookChipMode.entries.forEach { mode ->
+        SettingsOption(
+            label = stringResource(mode.labelRes()),
+            selected = state.chrome.notebookChipMode == mode,
+            onClick = { viewModel.setNotebookChipMode(mode) }
         )
     }
 }
@@ -157,4 +240,20 @@ private fun PageFormat.labelRes(): Int = when (this) {
     PageFormat.A4 -> R.string.page_size_a4
     PageFormat.SLIDE_16_10 -> R.string.page_size_16_10
     PageFormat.SLIDE_16_9 -> R.string.page_size_16_9
+}
+
+private fun PaletteMode.labelRes(): Int = when (this) {
+    PaletteMode.EDGE_SNAP -> R.string.palette_mode_edge
+    PaletteMode.FLOATING -> R.string.palette_mode_floating
+    PaletteMode.DOCKED -> R.string.palette_mode_docked
+}
+
+private fun PaletteSide.labelRes(): Int = when (this) {
+    PaletteSide.LEFT -> R.string.palette_side_left
+    PaletteSide.RIGHT -> R.string.palette_side_right
+}
+
+private fun NotebookChipMode.labelRes(): Int = when (this) {
+    NotebookChipMode.EXPANDED -> R.string.notebook_chip_expanded
+    NotebookChipMode.COMPACT -> R.string.notebook_chip_compact
 }

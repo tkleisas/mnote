@@ -1,45 +1,67 @@
 package dev.mnote.app.ui.editor
 
+import android.content.pm.ApplicationInfo
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.mnote.app.R
 import dev.mnote.app.export.NotebookPdfExporter
+import dev.mnote.app.settings.ChromePreferences
+import dev.mnote.app.settings.PaletteMode
+import dev.mnote.app.settings.PaletteSide
+import dev.mnote.app.settings.SettingsRepository
+import dev.mnote.app.ui.editor.chrome.ImmersiveSystemBars
 import dev.mnote.app.ui.editor.ink.InkCallbacks
 import dev.mnote.app.ui.editor.ink.PageInkSurface
+import dev.mnote.app.ui.editor.ink.PageSurfaceOptions
 import dev.mnote.core.model.NotebookId
 import dev.mnote.core.model.NotebookRepository
 import dev.mnote.core.model.PageId
 import dev.mnote.core.model.PageSummary
+import kotlin.math.roundToInt
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 
 @Composable
 fun EditorScreen(
     notebookId: NotebookId,
     repository: NotebookRepository,
     pdfExporter: NotebookPdfExporter,
+    settingsRepository: SettingsRepository,
     onBack: () -> Unit
 ) {
     val viewModel: EditorViewModel = viewModel(
@@ -47,9 +69,14 @@ fun EditorScreen(
         factory = EditorViewModel.factory(notebookId, repository, pdfExporter)
     )
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val preferences by settingsRepository.chromePreferences.collectAsStateWithLifecycle(
+        initialValue = ChromePreferences()
+    )
     var showPages by rememberSaveable { mutableStateOf(false) }
     var showPresentation by rememberSaveable { mutableStateOf(false) }
+    var focusMode by rememberSaveable { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
     val exportLauncher = rememberPdfExportLauncher(viewModel::exportPdf)
     PdfExportSnackbarEffect(
         status = state.exportStatus,
@@ -61,48 +88,74 @@ fun EditorScreen(
         viewModel.presentation.stop()
         onBack()
     }
-    BackHandler(onBack = stopAndBack)
+    BackHandler {
+        if (focusMode) focusMode = false else stopAndBack()
+    }
 
     EditorContent(
         state = state,
         snackbarHostState = snackbarHostState,
         viewModel = viewModel,
         chrome = EditorChrome(
-            onBack = stopAndBack,
-            onPages = { showPages = true },
-            onPresent = { showPresentation = true },
-            onExport = { exportLauncher.launch(suggestedPdfName(state.notebookTitle)) }
+            preferences = preferences,
+            focusMode = focusMode,
+            actions = EditorActions(
+                onBack = stopAndBack,
+                onPages = { showPages = true },
+                onPresent = { showPresentation = true },
+                onExport = { exportLauncher.launch(suggestedPdfName(state.notebookTitle)) }
+            ),
+            callbacks = chromeCallbacks(scope, settingsRepository) { focusMode = it }
         )
     )
 
-    PageManagerHost(
-        show = showPages,
-        pages = state.pages,
-        currentPageId = state.page?.id,
+    EditorDialogs(
+        showPages = showPages,
+        showPresentation = showPresentation,
+        state = state,
         viewModel = viewModel,
-        onDismiss = { showPages = false }
+        onDismissPages = { showPages = false },
+        onDismissPresentation = { showPresentation = false }
     )
-
-    PresentationHost(
-        show = showPresentation,
-        state = state.presentation,
-        viewModel = viewModel,
-        onDismiss = { showPresentation = false }
-    )
-
-    if (state.presentationAccessPending) {
-        PresentationAccessDialog(
-            onAllow = { viewModel.presentation.respondToAccess(true) },
-            onDeny = { viewModel.presentation.respondToAccess(false) }
-        )
-    }
 }
 
-private data class EditorChrome(
+private data class EditorActions(
     val onBack: () -> Unit,
     val onPages: () -> Unit,
     val onPresent: () -> Unit,
     val onExport: () -> Unit
+)
+
+private fun chromeCallbacks(
+    scope: CoroutineScope,
+    settingsRepository: SettingsRepository,
+    onFocusModeChange: (Boolean) -> Unit
+): ChromeCallbacks = ChromeCallbacks(
+    onFocusModeChange = onFocusModeChange,
+    onPaletteEdgePlacement = { side, verticalFraction ->
+        scope.launch {
+            settingsRepository.setPaletteSide(side)
+            settingsRepository.setEdgePaletteY(verticalFraction)
+        }
+    },
+    onPaletteFreePlacement = { horizontalFraction, verticalFraction ->
+        scope.launch {
+            settingsRepository.setFreePalettePosition(horizontalFraction, verticalFraction)
+        }
+    }
+)
+
+private data class ChromeCallbacks(
+    val onFocusModeChange: (Boolean) -> Unit,
+    val onPaletteEdgePlacement: (PaletteSide, Float) -> Unit,
+    val onPaletteFreePlacement: (Float, Float) -> Unit
+)
+
+private data class EditorChrome(
+    val preferences: ChromePreferences,
+    val focusMode: Boolean,
+    val actions: EditorActions,
+    val callbacks: ChromeCallbacks
 )
 
 @Composable
@@ -112,113 +165,217 @@ private fun EditorContent(
     viewModel: EditorViewModel,
     chrome: EditorChrome
 ) {
-    // Keep the editor chrome height constant. Resizing the Ink authoring
-    // surface (for example, with a save progress bar in the top bar) cancels
-    // in-progress strokes and can silently lose subsequent input.
-    Scaffold(
-        topBar = {
-            EditorTopBar(
-                title = state.notebookTitle,
-                chrome = chrome
-            )
-        },
-        snackbarHost = { SnackbarHost(snackbarHostState) },
-        bottomBar = {
-            EditorToolbar(
-                toolConfig = state.toolConfig,
-                onToolSelected = viewModel::selectTool,
-                onColorSelected = viewModel::selectColor,
-                onSizeSelected = viewModel::selectSize
+    var pageAreaPercent by remember { mutableIntStateOf(0) }
+    val context = LocalContext.current
+    val debuggable = remember(context) {
+        context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
+    }
+    val reservedRail = if (chrome.preferences.paletteMode == PaletteMode.DOCKED &&
+        !chrome.focusMode
+    ) {
+        60.dp
+    } else {
+        0.dp
+    }
+    val contentPadding = when {
+        reservedRail == 0.dp -> PaddingValues(0.dp)
+        chrome.preferences.paletteSide == PaletteSide.LEFT -> PaddingValues(start = reservedRail)
+        else -> PaddingValues(end = reservedRail)
+    }
+    val pageModifier = pageModifier(chrome.preferences.hideSystemBars)
+
+    ImmersiveSystemBars(enabled = chrome.preferences.hideSystemBars)
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        EditorBody(
+            state = state,
+            viewModel = viewModel,
+            contentPadding = contentPadding,
+            onPageAreaFractionChanged = { fraction ->
+                pageAreaPercent = (fraction * 100f).roundToInt()
+            },
+            modifier = pageModifier
+        )
+        EditorChromeOverlay(state = state, viewModel = viewModel, chrome = chrome)
+        if (debuggable) {
+            PageAreaBadge(
+                percent = pageAreaPercent,
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .safeDrawingPadding()
+                    .padding(12.dp)
             )
         }
-    ) { padding ->
-        Column(
+        if (chrome.focusMode) {
+            FocusRevealHandle(
+                side = chrome.preferences.paletteSide,
+                onClick = { chrome.callbacks.onFocusModeChange(false) }
+            )
+        }
+        SnackbarHost(
+            hostState = snackbarHostState,
             modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-        ) {
-            if (state.presentation is PresentationUiState.Running) {
-                PresenterBar(state = state, viewModel = viewModel)
-            }
-            EditorBody(
+                .align(Alignment.BottomCenter)
+                .safeDrawingPadding()
+                .padding(16.dp)
+        )
+    }
+}
+
+private fun pageModifier(hideSystemBars: Boolean): Modifier = if (hideSystemBars) {
+    Modifier.fillMaxSize()
+} else {
+    Modifier
+        .fillMaxSize()
+        .safeDrawingPadding()
+}
+
+@Composable
+private fun EditorChromeOverlay(state: EditorUiState, viewModel: EditorViewModel, chrome: EditorChrome) {
+    var paletteExpanded by rememberSaveable { mutableStateOf(false) }
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .safeDrawingPadding()
+            .padding(12.dp)
+    ) {
+        if (chrome.focusMode) return@Box
+        NotebookChip(
+            title = state.notebookTitle,
+            mode = chrome.preferences.notebookChipMode,
+            actions = NotebookChipActions(
+                onBack = chrome.actions.onBack,
+                onPages = chrome.actions.onPages,
+                onPresent = chrome.actions.onPresent,
+                onExport = chrome.actions.onExport,
+                onFocus = { chrome.callbacks.onFocusModeChange(true) }
+            ),
+            modifier = Modifier.align(Alignment.TopStart)
+        )
+        if (state.presentation is PresentationUiState.Running) {
+            PresenterBar(
                 state = state,
                 viewModel = viewModel,
+                onFocus = { chrome.callbacks.onFocusModeChange(true) },
                 modifier = Modifier
-                    .fillMaxSize()
-                    .weight(1f)
+                    .align(Alignment.BottomCenter)
+                    .widthIn(max = 1000.dp)
             )
+        }
+        ToolPaletteHost(
+            state = state,
+            preferences = chrome.preferences,
+            expanded = paletteExpanded,
+            actions = PaletteActions(
+                onExpandedChange = { paletteExpanded = it },
+                onToolSelected = viewModel::selectTool,
+                onColorSelected = viewModel::selectColor,
+                onSizeSelected = viewModel::selectSize,
+                onEdgePlacement = chrome.callbacks.onPaletteEdgePlacement,
+                onFreePlacement = chrome.callbacks.onPaletteFreePlacement
+            )
+        )
+    }
+}
+
+@Composable
+private fun EditorDialogs(
+    showPages: Boolean,
+    showPresentation: Boolean,
+    state: EditorUiState,
+    viewModel: EditorViewModel,
+    onDismissPages: () -> Unit,
+    onDismissPresentation: () -> Unit
+) {
+    if (showPages) {
+        PageManagerDialog(
+            pages = state.pages,
+            currentPageId = state.page?.id,
+            onSelect = { pageId ->
+                viewModel.selectPage(pageId)
+                onDismissPages()
+            },
+            onMove = viewModel::movePage,
+            onAdd = viewModel::addPage,
+            onDismiss = onDismissPages
+        )
+    }
+    if (showPresentation) {
+        PresentationDialog(
+            state = state.presentation,
+            onStart = viewModel.presentation::start,
+            onStop = viewModel.presentation::stop,
+            onDismiss = onDismissPresentation
+        )
+    }
+    if (state.presentationAccessPending) {
+        PresentationAccessDialog(
+            onAllow = { viewModel.presentation.respondToAccess(true) },
+            onDeny = { viewModel.presentation.respondToAccess(false) }
+        )
+    }
+}
+
+@Composable
+private fun PageAreaBadge(percent: Int, modifier: Modifier = Modifier) {
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f),
+        tonalElevation = 2.dp
+    ) {
+        Text(
+            text = stringResource(R.string.debug_page_area, percent),
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+@Composable
+private fun FocusRevealHandle(side: PaletteSide, onClick: () -> Unit) {
+    val description = stringResource(R.string.focus_show_controls)
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .safeDrawingPadding()
+            .padding(horizontal = 4.dp),
+        contentAlignment = if (side == PaletteSide.LEFT) {
+            Alignment.CenterStart
+        } else {
+            Alignment.CenterEnd
+        }
+    ) {
+        Surface(
+            modifier = Modifier
+                .width(32.dp)
+                .height(112.dp)
+                .clickable(onClick = onClick)
+                .semantics { contentDescription = description },
+            shape = RoundedCornerShape(12.dp),
+            color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.95f),
+            tonalElevation = 2.dp,
+            border = BorderStroke(
+                1.dp,
+                MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)
+            )
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Text(if (side == PaletteSide.LEFT) "›" else "‹")
+            }
         }
     }
 }
 
 @Composable
-private fun PageManagerHost(
-    show: Boolean,
-    pages: List<PageSummary>,
-    currentPageId: PageId?,
+private fun EditorBody(
+    state: EditorUiState,
     viewModel: EditorViewModel,
-    onDismiss: () -> Unit
+    contentPadding: PaddingValues,
+    onPageAreaFractionChanged: (Float) -> Unit,
+    modifier: Modifier = Modifier
 ) {
-    if (!show) return
-    PageManagerDialog(
-        pages = pages,
-        currentPageId = currentPageId,
-        onSelect = { pageId ->
-            viewModel.selectPage(pageId)
-            onDismiss()
-        },
-        onMove = viewModel::movePage,
-        onAdd = viewModel::addPage,
-        onDismiss = onDismiss
-    )
-}
-
-@Composable
-private fun PresentationHost(
-    show: Boolean,
-    state: PresentationUiState,
-    viewModel: EditorViewModel,
-    onDismiss: () -> Unit
-) {
-    if (!show) return
-    PresentationDialog(
-        state = state,
-        onStart = viewModel.presentation::start,
-        onStop = viewModel.presentation::stop,
-        onDismiss = onDismiss
-    )
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun EditorTopBar(title: String, chrome: EditorChrome) {
-    TopAppBar(
-        title = {
-            Text(
-                text = title.ifBlank { stringResource(R.string.app_name) }
-            )
-        },
-        navigationIcon = {
-            TextButton(onClick = chrome.onBack) {
-                Text(stringResource(R.string.back))
-            }
-        },
-        actions = {
-            TextButton(onClick = chrome.onPresent) {
-                Text(stringResource(R.string.present))
-            }
-            TextButton(onClick = chrome.onPages) {
-                Text(stringResource(R.string.pages_title))
-            }
-            TextButton(onClick = chrome.onExport) {
-                Text(stringResource(R.string.export_pdf))
-            }
-        }
-    )
-}
-
-@Composable
-private fun EditorBody(state: EditorUiState, viewModel: EditorViewModel, modifier: Modifier = Modifier) {
     Box(modifier = modifier) {
         val page = state.page
         when {
@@ -240,8 +397,12 @@ private fun EditorBody(state: EditorUiState, viewModel: EditorViewModel, modifie
                     onLiveInk = viewModel.presentation::sendLiveInk,
                     onLaser = viewModel.presentation::sendLaser
                 ),
-                liveInkEnabled = state.presentation is PresentationUiState.Running,
-                laserActive = state.laserActive,
+                options = PageSurfaceOptions(
+                    contentPadding = contentPadding,
+                    liveInkEnabled = state.presentation is PresentationUiState.Running,
+                    laserActive = state.laserActive,
+                    onPageAreaFractionChanged = onPageAreaFractionChanged
+                ),
                 modifier = Modifier.fillMaxSize()
             )
         }

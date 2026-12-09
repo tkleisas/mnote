@@ -45,4 +45,57 @@ class DataStoreSettingsRepositoryTest {
             scope.cancel()
         }
     }
+
+    @Test
+    fun `chrome preferences are persisted and reset`() = runTest {
+        val file = File(tempFolder.root, "chrome.preferences_pb")
+        val scope = CoroutineScope(UnconfinedTestDispatcher(testScheduler))
+        val dataStore = PreferenceDataStoreFactory.create(
+            scope = scope,
+            produceFile = { file }
+        )
+
+        try {
+            val repository = DataStoreSettingsRepository(dataStore)
+
+            assertEquals(ChromePreferences(), repository.currentChromePreferences())
+
+            repository.setPaletteMode(PaletteMode.DOCKED)
+            repository.setPaletteSide(PaletteSide.LEFT)
+            repository.setNotebookChipMode(NotebookChipMode.EXPANDED)
+            repository.setHideSystemBars(false)
+            repository.setFreePalettePosition(0.2f, 0.3f)
+            repository.setEdgePaletteY(0.4f)
+
+            assertEquals(
+                ChromePreferences(
+                    paletteMode = PaletteMode.DOCKED,
+                    paletteSide = PaletteSide.LEFT,
+                    notebookChipMode = NotebookChipMode.EXPANDED,
+                    hideSystemBars = false,
+                    paletteX = 0.2f,
+                    paletteY = 0.3f,
+                    edgeY = 0.4f
+                ),
+                repository.currentChromePreferences()
+            )
+
+            repository.resetPalettePosition()
+
+            assertEquals(
+                ChromePreferences.DEFAULT_PALETTE_X,
+                repository.currentChromePreferences().paletteX
+            )
+            assertEquals(
+                ChromePreferences.DEFAULT_PALETTE_Y,
+                repository.currentChromePreferences().paletteY
+            )
+            assertEquals(
+                ChromePreferences.DEFAULT_EDGE_Y,
+                repository.currentChromePreferences().edgeY
+            )
+        } finally {
+            scope.cancel()
+        }
+    }
 }

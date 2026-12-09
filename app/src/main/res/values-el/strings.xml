@@ -29,6 +29,29 @@
     <string name="page_size_16_9">Οθόνη 16:9</string>
     <string name="settings_applies_new">Ισχύει για νέα σημειωματάρια.</string>
     <string name="settings_existing_notes">Τα υπάρχοντα σημειωματάρια διατηρούν τις ρυθμίσεις σελίδας τους.</string>
+    <string name="settings_chrome_title">Στοιχεία επεξεργαστή (πειραματικά)</string>
+    <string name="settings_chrome_body">Δοκιμάστε διαφορετικές διατάξεις. Οι επιλογές μπορεί να απλοποιηθούν μετά τη δοκιμή.</string>
+    <string name="palette_placement_title">Θέση παλέτας εργαλείων</string>
+    <string name="palette_mode_edge">Προσκόλληση στην άκρη</string>
+    <string name="palette_mode_floating">Ελεύθερη μετακίνηση</string>
+    <string name="palette_mode_docked">Σταθερή πλαϊνή ράγα</string>
+    <string name="palette_side_title">Πλευρά παλέτας</string>
+    <string name="palette_side_left">Αριστερά</string>
+    <string name="palette_side_right">Δεξιά</string>
+    <string name="notebook_chip_title">Πλακίδιο σημειωματάριου</string>
+    <string name="notebook_chip_expanded">Αναπτυγμένο</string>
+    <string name="notebook_chip_compact">Συμπαγές</string>
+    <string name="settings_hide_system_bars">Απόκρυψη γραμμών συστήματος κατά την επεξεργασία</string>
+    <string name="reset_palette_position">Επαναφορά θέσης παλέτας</string>
+    <string name="palette_title">Εργαλεία</string>
+    <string name="palette_expand">Ανάπτυξη εργαλείων</string>
+    <string name="palette_collapse">Σύμπτυξη εργαλείων</string>
+    <string name="palette_drag_handle">Μετακίνηση εργαλείων</string>
+    <string name="palette_rail_description">%1$s, %2$s, %3$s. Πατήστε για άνοιγμα εργαλείων.</string>
+    <string name="notebook_collapse">Σύμπτυξη μενού σημειωματάριου</string>
+    <string name="focus_mode">Εστίαση</string>
+    <string name="focus_show_controls">Εμφάνιση στοιχείων</string>
+    <string name="debug_page_area">Σελίδα %1$d%%</string>
     <string name="notebook_menu">Μενού σημειωματάριου</string>
     <string name="delete">Διαγραφή</string>
     <string name="delete_notebook_title">Διαγραφή σημειωματάριου;</string>
@@ -76,4 +99,7 @@
     <string name="size_small">Μικρό</string>
     <string name="size_medium">Μεσαίο</string>
     <string name="size_large">Μεγάλο</string>
+    <string name="size_short_small">S</string>
+    <string name="size_short_medium">M</string>
+    <string name="size_short_large">L</string>
 </resources>

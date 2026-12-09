@@ -38,6 +38,7 @@ fun MnoteApp() {
             notebookId = NotebookId(notebookId),
             repository = repository,
             pdfExporter = application.container.pdfExporter,
+            settingsRepository = settingsRepository,
             onBack = { openNotebookId = null }
         )
     }

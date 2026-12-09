@@ -11,7 +11,10 @@ math bake-off selected `huarangmeng/latex` 1.7.6. A token-protected browser
 viewer now serves live page snapshots, vector live ink, a laser pointer, QR
 pairing, explicit tablet approval, and reconnect/resync from the tablet, with a
 presenter bar for timing, navigation, and blank/black screens; next-page
-preload, speaker notes, and venue fallbacks remain.
+preload, speaker notes, and venue fallbacks remain. The editor now uses a
+full-bleed page with floating, movable chrome: a compact notebook chip and a
+collapsible tool palette with experimental edge-snap, free-floating, and docked
+placements, plus focus mode and optional immersive system bars.
 
 ## Stack
 

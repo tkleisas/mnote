@@ -25,11 +25,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   viewer reloads the current page when the socket returns.
 - Presenter bar with an elapsed timer, previous/next page navigation, laser
   toggle, and Show/Blank/Black audience screen modes.
+- Full-bleed editor with a floating notebook chip and collapsible tool palette.
+  The palette supports edge-snapping, free-floating, and docked-rail placements,
+  with a configurable side, compact or expanded chip, and persisted position.
+- Focus mode that hides all editor chrome behind a side reveal handle, and an
+  option to hide the system bars while editing.
+- Debug-only page-area readout for comparing the chrome layouts.
 
 ### Changed
 
 - PDF export and presentation snapshots share one `PageCanvasPainter`; the
   painter now accepts an output scale.
+- The presenter bar overlays the page instead of consuming editor height, and
+  the editor page now fits the whole window rather than a padded content area.
 
 ## [0.1.1] - 2026-12-09
 

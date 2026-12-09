@@ -5,10 +5,10 @@ package dev.mnote.app.ui.editor
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -29,11 +29,16 @@ import dev.mnote.present.server.PresentationScreenMode
 import kotlinx.coroutines.delay
 
 @Composable
-fun PresenterBar(state: EditorUiState, viewModel: EditorViewModel, modifier: Modifier = Modifier) {
-    Surface(modifier = modifier.fillMaxWidth(), tonalElevation = 2.dp) {
+fun PresenterBar(state: EditorUiState, viewModel: EditorViewModel, onFocus: () -> Unit, modifier: Modifier = Modifier) {
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(18.dp),
+        color = MaterialTheme.colorScheme.surface,
+        tonalElevation = 4.dp,
+        shadowElevation = 8.dp
+    ) {
         Row(
             modifier = Modifier
-                .fillMaxWidth()
                 .height(56.dp)
                 .horizontalScroll(rememberScrollState())
                 .padding(horizontal = 12.dp),
@@ -42,7 +47,7 @@ fun PresenterBar(state: EditorUiState, viewModel: EditorViewModel, modifier: Mod
         ) {
             PresentationTimer(startedAtMillis = state.presentationStartedAtMillis)
             PresenterPageControls(state = state, viewModel = viewModel)
-            PresenterAudienceControls(state = state, viewModel = viewModel)
+            PresenterAudienceControls(state = state, viewModel = viewModel, onFocus = onFocus)
         }
     }
 }
@@ -100,7 +105,7 @@ private fun PresenterPageControls(state: EditorUiState, viewModel: EditorViewMod
 }
 
 @Composable
-private fun PresenterAudienceControls(state: EditorUiState, viewModel: EditorViewModel) {
+private fun PresenterAudienceControls(state: EditorUiState, viewModel: EditorViewModel, onFocus: () -> Unit) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp)
@@ -132,6 +137,9 @@ private fun PresenterAudienceControls(state: EditorUiState, viewModel: EditorVie
             selected = state.screenMode == PresentationScreenMode.BLACK,
             onClick = { viewModel.presentation.setScreenMode(PresentationScreenMode.BLACK) }
         )
+        TextButton(onClick = onFocus) {
+            Text(stringResource(R.string.focus_mode))
+        }
         TextButton(onClick = viewModel.presentation::stop) {
             Text(stringResource(R.string.presentation_stop))
         }
