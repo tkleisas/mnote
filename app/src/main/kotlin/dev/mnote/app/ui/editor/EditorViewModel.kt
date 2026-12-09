@@ -109,7 +109,7 @@ class EditorViewModel(
     private val thumbnailRenderer = PageSnapshotRenderer(scale = THUMBNAIL_SCALE)
     private var previewJob: Job? = null
     private var thumbnailJob: Job? = null
-    private var pageRequestId = 0
+    private val pageCommandMutex = Mutex()
     internal val history = PageHistory()
     private val pageEditApplier = PageEditApplier(repository)
     internal val historyMutex = Mutex()
@@ -145,31 +145,32 @@ class EditorViewModel(
     }
 
     fun load() {
-        pageRequestId++
         viewModelScope.launch {
-            _state.update { it.copy(isLoading = true, error = null) }
-            runCatching {
-                val notebook = repository.getNotebook(notebookId)
-                checkNotNull(notebook) { "Notebook ${notebookId.value} does not exist" }
-                val summaries = repository.listPageSummaries(notebookId).ifEmpty {
-                    listOf(PageSummary(repository.addPage(notebookId).id, 0))
-                }
-                val page = repository.getPage(summaries.first().id)
-                checkNotNull(page) { "Notebook ${notebookId.value} has no page" }
-                Triple(notebook, summaries, page)
-            }.onSuccess { (notebook, summaries, page) ->
-                _state.update {
-                    it.copy(
-                        isLoading = false,
-                        notebookTitle = notebook.title,
-                        pages = summaries,
-                        page = page
-                    )
-                }
-                resetHistory()
-            }.onFailure {
-                _state.update {
-                    it.copy(isLoading = false, error = EditorError.LOAD_FAILED)
+            pageCommandMutex.withLock {
+                _state.update { it.copy(isLoading = true, error = null) }
+                runCatching {
+                    val notebook = repository.getNotebook(notebookId)
+                    checkNotNull(notebook) { "Notebook ${notebookId.value} does not exist" }
+                    val summaries = repository.listPageSummaries(notebookId).ifEmpty {
+                        listOf(PageSummary(repository.addPage(notebookId).id, 0))
+                    }
+                    val page = repository.getPage(summaries.first().id)
+                    checkNotNull(page) { "Notebook ${notebookId.value} has no page" }
+                    Triple(notebook, summaries, page)
+                }.onSuccess { (notebook, summaries, page) ->
+                    _state.update {
+                        it.copy(
+                            isLoading = false,
+                            notebookTitle = notebook.title,
+                            pages = summaries,
+                            page = page
+                        )
+                    }
+                    resetHistory()
+                }.onFailure {
+                    _state.update {
+                        it.copy(isLoading = false, error = EditorError.LOAD_FAILED)
+                    }
                 }
             }
         }
@@ -177,129 +178,132 @@ class EditorViewModel(
 
     fun selectPage(pageId: PageId) {
         if (_state.value.page?.id == pageId) return
-        val requestId = ++pageRequestId
 
         viewModelScope.launch {
-            runCatching { repository.getPage(pageId) }
-                .onSuccess { page ->
-                    if (requestId != pageRequestId) return@onSuccess
-                    if (page != null) {
-                        _state.update { it.copy(page = page, error = null) }
-                        resetHistory()
-                        notifyPageChanged()
+            pageCommandMutex.withLock {
+                if (_state.value.page?.id == pageId) return@withLock
+                runCatching { repository.getPage(pageId) }
+                    .onSuccess { page ->
+                        if (page != null) {
+                            _state.update { it.copy(page = page, error = null) }
+                            resetHistory()
+                            notifyPageChanged()
+                        }
                     }
-                }
-                .onFailure {
-                    if (requestId == pageRequestId) {
+                    .onFailure {
                         _state.update { it.copy(error = EditorError.PAGE_FAILED) }
                     }
-                }
+            }
         }
     }
 
     fun addPage() {
-        pageRequestId++
         viewModelScope.launch {
-            runCatching {
-                val page = repository.addPage(notebookId)
-                page to repository.listPageSummaries(notebookId)
-            }.onSuccess { (page, summaries) ->
-                _state.update { it.copy(page = page, pages = summaries, error = null) }
-                resetHistory()
-                notifyPageChanged()
-            }.onFailure {
-                _state.update { it.copy(error = EditorError.PAGE_FAILED) }
+            pageCommandMutex.withLock {
+                runCatching {
+                    val page = repository.addPage(notebookId)
+                    page to repository.listPageSummaries(notebookId)
+                }.onSuccess { (page, summaries) ->
+                    _state.update { it.copy(page = page, pages = summaries, error = null) }
+                    resetHistory()
+                    notifyPageChanged()
+                }.onFailure {
+                    _state.update { it.copy(error = EditorError.PAGE_FAILED) }
+                }
             }
         }
     }
 
     fun deletePage(pageId: PageId) {
-        pageRequestId++
-        val pages = _state.value.pages
-        if (pages.size <= 1) {
-            _state.update { it.copy(error = EditorError.PAGE_FAILED) }
-            return
-        }
-        val index = pages.indexOfFirst { it.id == pageId }
-        if (index < 0) return
-        val current = _state.value.page
-        val fallback = pages.getOrNull(index - 1) ?: pages.getOrNull(index + 1)
-
         viewModelScope.launch {
-            runCatching {
-                repository.deletePage(pageId)
-                repository.listPageSummaries(notebookId)
-            }.onSuccess { summaries ->
-                val nextPage = when {
-                    current == null -> null
+            pageCommandMutex.withLock {
+                val pages = _state.value.pages
+                if (pages.size <= 1) {
+                    _state.update { it.copy(error = EditorError.PAGE_FAILED) }
+                    return@withLock
+                }
+                val index = pages.indexOfFirst { it.id == pageId }
+                if (index < 0) return@withLock
+                val current = _state.value.page
+                val fallback = pages.getOrNull(index - 1) ?: pages.getOrNull(index + 1)
 
-                    current.id == pageId -> fallback?.let { repository.getPage(it.id) }
+                runCatching {
+                    repository.deletePage(pageId)
+                    repository.listPageSummaries(notebookId)
+                }.onSuccess { summaries ->
+                    val nextPage = when {
+                        current == null -> null
 
-                    else -> {
-                        val position = summaries.firstOrNull { it.id == current.id }?.position
-                        if (position != null) current.copy(position = position) else current
+                        current.id == pageId -> fallback?.let { repository.getPage(it.id) }
+
+                        else -> {
+                            val position = summaries.firstOrNull { it.id == current.id }?.position
+                            if (position != null) current.copy(position = position) else current
+                        }
                     }
+                    _state.update {
+                        it.copy(
+                            pages = summaries,
+                            page = nextPage,
+                            pageThumbnails = it.pageThumbnails - pageId,
+                            error = null
+                        )
+                    }
+                    resetHistory()
+                    notifyPageChanged()
+                }.onFailure {
+                    _state.update { it.copy(error = EditorError.PAGE_FAILED) }
                 }
-                _state.update {
-                    it.copy(
-                        pages = summaries,
-                        page = nextPage,
-                        pageThumbnails = it.pageThumbnails - pageId,
-                        error = null
-                    )
-                }
-                resetHistory()
-                notifyPageChanged()
-            }.onFailure {
-                _state.update { it.copy(error = EditorError.PAGE_FAILED) }
             }
         }
     }
 
     fun duplicatePage(pageId: PageId) {
-        pageRequestId++
         viewModelScope.launch {
-            runCatching {
-                val duplicate = repository.duplicatePage(pageId)
-                duplicate to repository.listPageSummaries(notebookId)
-            }.onSuccess { (duplicate, summaries) ->
-                val page = repository.getPage(duplicate.id) ?: duplicate
-                _state.update {
-                    it.copy(pages = summaries, page = page, error = null)
+            pageCommandMutex.withLock {
+                runCatching {
+                    val duplicate = repository.duplicatePage(pageId)
+                    duplicate to repository.listPageSummaries(notebookId)
+                }.onSuccess { (duplicate, summaries) ->
+                    val page = repository.getPage(duplicate.id) ?: duplicate
+                    _state.update {
+                        it.copy(pages = summaries, page = page, error = null)
+                    }
+                    resetHistory()
+                    notifyPageChanged()
+                }.onFailure {
+                    _state.update { it.copy(error = EditorError.PAGE_FAILED) }
                 }
-                resetHistory()
-                notifyPageChanged()
-            }.onFailure {
-                _state.update { it.copy(error = EditorError.PAGE_FAILED) }
             }
         }
     }
 
     fun movePage(pageId: PageId, newPosition: Int) {
-        val pages = _state.value.pages
-        if (newPosition !in pages.indices) return
-
         viewModelScope.launch {
-            runCatching {
-                repository.movePage(pageId, newPosition)
-                repository.listPageSummaries(notebookId)
-            }.onSuccess { summaries ->
-                _state.update { current ->
-                    val page = current.page
-                    val position = summaries.firstOrNull { it.id == page?.id }?.position
-                    current.copy(
-                        pages = summaries,
-                        page = if (page != null && position != null) {
-                            page.copy(position = position)
-                        } else {
-                            page
-                        },
-                        error = null
-                    )
+            pageCommandMutex.withLock {
+                val pages = _state.value.pages
+                if (newPosition !in pages.indices) return@withLock
+                runCatching {
+                    repository.movePage(pageId, newPosition)
+                    repository.listPageSummaries(notebookId)
+                }.onSuccess { summaries ->
+                    _state.update { current ->
+                        val page = current.page
+                        val position = summaries.firstOrNull { it.id == page?.id }?.position
+                        current.copy(
+                            pages = summaries,
+                            page = if (page != null && position != null) {
+                                page.copy(position = position)
+                            } else {
+                                page
+                            },
+                            error = null
+                        )
+                    }
+                    notifyPageChanged()
+                }.onFailure {
+                    _state.update { it.copy(error = EditorError.PAGE_FAILED) }
                 }
-                notifyPageChanged()
-            }.onFailure {
-                _state.update { it.copy(error = EditorError.PAGE_FAILED) }
             }
         }
     }

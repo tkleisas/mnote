@@ -166,6 +166,51 @@ class MnoteArchiveCodecTest {
         }
     }
 
+    @Test
+    fun `unexpected archive entry is rejected`() {
+        val bytes = zip(
+            "manifest.json" to "{}",
+            "extra.txt" to "not part of the format"
+        )
+
+        assertFailsWith<IllegalArgumentException> {
+            MnoteArchiveCodec.decode(bytes)
+        }
+    }
+
+    @Test
+    fun `archive entry expansion limit is enforced`() {
+        val bytes = zip(
+            "manifest.json" to "1234567890",
+            "notebook.json" to "{}"
+        )
+
+        assertFailsWith<IllegalArgumentException> {
+            MnoteArchiveCodec.decode(
+                bytes,
+                MnoteArchiveCodec.ArchiveLimits(maxEntryBytes = 4)
+            )
+        }
+    }
+
+    @Test
+    fun `archive total expansion limit is enforced`() {
+        val bytes = zip(
+            "manifest.json" to "1234",
+            "notebook.json" to "5678"
+        )
+
+        assertFailsWith<IllegalArgumentException> {
+            MnoteArchiveCodec.decode(
+                bytes,
+                MnoteArchiveCodec.ArchiveLimits(
+                    maxEntryBytes = 100,
+                    maxTotalUncompressedBytes = 7
+                )
+            )
+        }
+    }
+
     private fun zip(vararg entries: Pair<String, String>): ByteArray {
         val output = ByteArrayOutputStream()
         ZipOutputStream(output).use { zip ->

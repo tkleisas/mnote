@@ -864,6 +864,54 @@ class SqlDelightNotebookRepositoryTest {
         }
     }
 
+    @Test
+    fun `failed composite replacement rolls back the original page items`() = runTest {
+        inMemoryDatabase().use { testDb ->
+            val repository = repository(
+                database = testDb.database,
+                ids = UuidIdGenerator()
+            )
+            val created = repository.createNotebook(
+                title = "Atomic rollback",
+                spec = PageSpec.A4_PORTRAIT,
+                template = PageTemplate.GRID
+            )
+            val originalStroke = repository.appendInkStrokes(
+                created.firstPage.id,
+                listOf(NewInkStroke(byteArrayOf(1, 2, 3), BrushSpec()))
+            ).single()
+            val originalShape = repository.appendGeometryShape(
+                created.firstPage.id,
+                NewGeometryShape(
+                    kind = GeometryKind.LINE,
+                    points = listOf(ShapePoint(0f, 0f), ShapePoint(10f, 0f)),
+                    style = GeometryStyle(
+                        strokeColorArgb = 0xFF1A1A1A.toInt(),
+                        strokeWidthPt = 2f
+                    )
+                )
+            )
+            val replacementStroke = originalStroke.copy(input = byteArrayOf(9, 9))
+            val replacementShape = originalShape.copy(z = 1)
+
+            shouldThrow<Throwable> {
+                repository.replacePageInkAndShapes(
+                    created.firstPage.id,
+                    listOf(replacementStroke),
+                    listOf(replacementShape, replacementShape)
+                )
+            }
+
+            val page = repository.getPage(created.firstPage.id)
+            assertNotNull(page)
+            assertEquals(1, page.inkStrokes.size)
+            assertContentEquals(byteArrayOf(1, 2, 3), page.inkStrokes.single().input)
+            assertEquals(1, page.shapes.size)
+            assertEquals(originalShape.id, page.shapes.single().id)
+            assertEquals(originalShape.z, page.shapes.single().z)
+        }
+    }
+
     private fun repository(database: MnoteDatabase, ids: IdGenerator): NotebookRepository =
         SqlDelightNotebookRepository(
             database = database,

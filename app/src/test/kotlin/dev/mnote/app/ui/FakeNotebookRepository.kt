@@ -35,6 +35,10 @@ class FakeNotebookRepository : NotebookRepository {
     var lastCreated: NotebookWithFirstPage? = null
     var appendInkGate: kotlinx.coroutines.CompletableDeferred<Unit>? = null
     var deleteInkGate: kotlinx.coroutines.CompletableDeferred<Unit>? = null
+    var getNotebookGate: kotlinx.coroutines.CompletableDeferred<Unit>? = null
+    var addPageGate: kotlinx.coroutines.CompletableDeferred<Unit>? = null
+    var deletePageGate: kotlinx.coroutines.CompletableDeferred<Unit>? = null
+    var duplicatePageGate: kotlinx.coroutines.CompletableDeferred<Unit>? = null
 
     override suspend fun createNotebook(title: String, spec: PageSpec, template: PageTemplate): NotebookWithFirstPage {
         if (failNextCreate) {
@@ -75,7 +79,10 @@ class FakeNotebookRepository : NotebookRepository {
         }
     }
 
-    override suspend fun getNotebook(id: NotebookId): Notebook? = notebooks.firstOrNull { it.id == id }
+    override suspend fun getNotebook(id: NotebookId): Notebook? {
+        getNotebookGate?.await()
+        return notebooks.firstOrNull { it.id == id }
+    }
 
     override suspend fun renameNotebook(id: NotebookId, title: String) {
         val index = notebooks.indexOfFirst { it.id == id }
@@ -94,6 +101,7 @@ class FakeNotebookRepository : NotebookRepository {
     override suspend fun listPages(notebookId: NotebookId): List<Page> = pagesFor(notebookId)
 
     override suspend fun addPage(notebookId: NotebookId): Page {
+        addPageGate?.await()
         val notebook = notebooks.firstOrNull { it.id == notebookId }
             ?: error("Notebook $notebookId does not exist")
         val nextPosition = pages.values
@@ -114,6 +122,7 @@ class FakeNotebookRepository : NotebookRepository {
     }
 
     override suspend fun duplicatePage(pageId: PageId): Page {
+        duplicatePageGate?.await()
         val source = pages[pageId] ?: error("Page $pageId does not exist")
         val ordered = pagesFor(source.notebookId).toList()
         val sourceIndex = ordered.indexOfFirst { it.id == pageId }
@@ -140,6 +149,7 @@ class FakeNotebookRepository : NotebookRepository {
     }
 
     override suspend fun deletePage(pageId: PageId) {
+        deletePageGate?.await()
         val page = pages[pageId] ?: return
         val ordered = pagesFor(page.notebookId)
         check(ordered.size > 1) { "Cannot delete the last page of a notebook" }

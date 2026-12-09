@@ -24,14 +24,22 @@ A review found four correctness risks in the editor:
     when the captured `PageId` is still current.
   - `undo`/`redo` re-check the current page before taking an edit and again
     before updating the UI or history.
-  - Page selection carries a monotonically increasing request id; page changes
-    from add/delete/duplicate/load invalidate older requests.
+  - All page-changing commands (load, select, add, delete, duplicate, move) run
+    through one FIFO page-command mutex. Their results apply in command order,
+    so an add/delete/duplicate completion cannot overwrite a newer selection,
+    and an older load cannot replace a newer page.
 - Apply composite undo/redo through a new repository operation,
   `replacePageInkAndShapes`, inside one SQLDelight transaction. Granular edits
   keep their existing operations.
 - Render page items in one interleaved sequence sorted by the stored global
-  `z`, rather than by item type. The same order is used by the editor layers,
-  thumbnails, PDF export, and presentation snapshots.
+  `z` in the shared page painter used by thumbnails, PDF export, and
+  presentation snapshots.
+- The interactive editor still uses type-layered composables (`DryInkCanvas`
+  and its image/ink layer, then geometry, then math) for wet-ink performance and
+  dry-ink caching. This is a known divergence from the shared painter, not
+  currently fixed. The z-order regression test covers the shared painter only;
+  the editor needs a z-interleaved layer design before it can claim full
+  parity.
 - Add regression coverage with controllable repository gates that suspend a
   save/erase, switch pages, then complete the operation.
 - Bound archive entry reads and PDF import work:

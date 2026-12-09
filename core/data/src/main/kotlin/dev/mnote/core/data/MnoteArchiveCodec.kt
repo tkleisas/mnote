@@ -41,6 +41,12 @@ object MnoteArchiveCodec {
     private const val COPY_BUFFER_BYTES = 64 * 1024
     private const val ZIP_MAGIC_LENGTH = 4
 
+    internal data class ArchiveLimits(
+        val maxArchiveBytes: Long = MAX_ARCHIVE_BYTES,
+        val maxEntryBytes: Long = MAX_ENTRY_BYTES,
+        val maxTotalUncompressedBytes: Long = MAX_TOTAL_UNCOMPRESSED_BYTES
+    )
+
     private val json = Json {
         ignoreUnknownKeys = true
         encodeDefaults = true
@@ -72,14 +78,16 @@ object MnoteArchiveCodec {
         return output.toByteArray()
     }
 
-    fun decode(bytes: ByteArray): NotebookArchive {
-        require(bytes.size <= MAX_ARCHIVE_BYTES) { "Notebook archive is too large" }
+    fun decode(bytes: ByteArray): NotebookArchive = decode(bytes, ArchiveLimits())
+
+    internal fun decode(bytes: ByteArray, limits: ArchiveLimits): NotebookArchive {
+        require(bytes.size <= limits.maxArchiveBytes) { "Notebook archive is too large" }
         require(
             bytes.size >= ZIP_MAGIC_LENGTH &&
                 bytes[0] == 'P'.code.toByte() &&
                 bytes[1] == 'K'.code.toByte()
         ) { "Invalid notebook archive" }
-        val entries = runCatching { readEntries(bytes) }.getOrElse {
+        val entries = runCatching { readEntries(bytes, limits) }.getOrElse {
             throw IllegalArgumentException("Invalid notebook archive", it)
         }
         val manifestBytes = entries[MANIFEST_ENTRY]
@@ -106,7 +114,7 @@ object MnoteArchiveCodec {
         )
     }
 
-    private fun readEntries(bytes: ByteArray): Map<String, ByteArray> {
+    private fun readEntries(bytes: ByteArray, limits: ArchiveLimits): Map<String, ByteArray> {
         val entries = mutableMapOf<String, ByteArray>()
         var totalBytes = 0L
         ZipInputStream(ByteArrayInputStream(bytes)).use { zip ->
@@ -116,9 +124,9 @@ object MnoteArchiveCodec {
                     require(entry.name == MANIFEST_ENTRY || entry.name == NOTEBOOK_ENTRY) {
                         "Unexpected notebook archive entry: ${entry.name}"
                     }
-                    val data = zip.readBounded(MAX_ENTRY_BYTES)
+                    val data = zip.readBounded(limits.maxEntryBytes)
                     totalBytes += data.size
-                    require(totalBytes <= MAX_TOTAL_UNCOMPRESSED_BYTES) {
+                    require(totalBytes <= limits.maxTotalUncompressedBytes) {
                         "Notebook archive expands to too much data"
                     }
                     require(entries.put(entry.name, data) == null) {

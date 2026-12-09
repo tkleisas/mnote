@@ -1,3 +1,5 @@
+@file:Suppress("MagicNumber")
+
 package dev.mnote.app.archive
 
 import android.content.Context
@@ -48,8 +50,7 @@ class AndroidPdfImportStore(
         val title = displayName(source)
         val pages = mutableListOf<Page>()
         val now = Instant.now()
-        var totalPixels = 0L
-        var totalPngBytes = 0L
+        val budget = PdfImportBudget()
         contentResolver.openFileDescriptor(source, "r")?.use { descriptor ->
             PdfRenderer(descriptor).use { renderer ->
                 require(renderer.pageCount > 0) { "The PDF has no pages" }
@@ -59,14 +60,7 @@ class AndroidPdfImportStore(
                 repeat(renderer.pageCount) { index ->
                     renderer.openPage(index).use { pdfPage ->
                         val rendered = renderPage(pdfPage, index, now)
-                        totalPixels += rendered.pixels
-                        totalPngBytes += rendered.pngBytes
-                        require(
-                            totalPixels <= MAX_TOTAL_PIXELS &&
-                                totalPngBytes <= MAX_TOTAL_PNG_BYTES
-                        ) {
-                            "The PDF is too large to import safely; split it into smaller files"
-                        }
+                        budget.record(rendered.pixels, rendered.pngBytes)
                         pages += rendered.page
                     }
                 }
@@ -166,8 +160,23 @@ class AndroidPdfImportStore(
         const val RENDER_SCALE = 2f
         const val MAX_BITMAP_DIMENSION = 4096f
         const val MAX_PDF_PAGES = 100
-        const val MAX_TOTAL_PIXELS = 80_000_000L
-        const val MAX_TOTAL_PNG_BYTES = 128L * 1024 * 1024
         const val PNG_QUALITY = 100
+    }
+}
+
+internal class PdfImportBudget(
+    private val maxPixels: Long = 80_000_000L,
+    private val maxPngBytes: Long = 128L * 1024 * 1024
+) {
+    private var totalPixels = 0L
+    private var totalPngBytes = 0L
+
+    fun record(pixels: Long, pngBytes: Long) {
+        require(pixels >= 0 && pngBytes >= 0) { "PDF import budget inputs must be non-negative" }
+        totalPixels += pixels
+        totalPngBytes += pngBytes
+        require(totalPixels <= maxPixels && totalPngBytes <= maxPngBytes) {
+            "The PDF is too large to import safely; split it into smaller files"
+        }
     }
 }

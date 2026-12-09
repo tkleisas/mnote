@@ -11,10 +11,6 @@ import androidx.ink.rendering.android.canvas.CanvasStrokeRenderer
 import dev.mnote.app.geometry.GeometryRenderer
 import dev.mnote.app.math.MathBlockRenderer
 import dev.mnote.app.ui.editor.ink.toInkStroke
-import dev.mnote.core.model.GeometryShape
-import dev.mnote.core.model.ImageBlock
-import dev.mnote.core.model.InkStroke
-import dev.mnote.core.model.MathBlock
 import dev.mnote.core.model.Page
 import dev.mnote.core.model.PageTemplate
 
@@ -35,16 +31,7 @@ internal object PageCanvasPainter {
         drawBackground(canvas, page, scale)
         val inkMatrix = Matrix().apply { setScale(scale, scale) }
         val inkRenderer = CanvasStrokeRenderer.create()
-        // z is global across item kinds; preserve one interleaved order so the
-        // page painter matches the stored document and the editor layers.
-        val items = buildList<PageRenderItem> {
-            page.images.forEach { add(PageRenderItem.Image(it.z, it)) }
-            page.inkStrokes.forEach { add(PageRenderItem.Ink(it.z, it)) }
-            page.shapes.forEach { add(PageRenderItem.Shape(it.z, it)) }
-            page.mathBlocks.forEach { add(PageRenderItem.Math(it.z, it)) }
-        }.sortedBy { it.z }
-
-        items.forEach { item ->
+        pageRenderItems(page).forEach { item ->
             when (item) {
                 is PageRenderItem.Image ->
                     ImageBlockRenderer.draw(canvas, listOf(item.block), scale)
@@ -62,18 +49,6 @@ internal object PageCanvasPainter {
                     MathBlockRenderer.draw(canvas, item.block, scale)
             }
         }
-    }
-
-    private sealed interface PageRenderItem {
-        val z: Int
-
-        data class Image(override val z: Int, val block: ImageBlock) : PageRenderItem
-
-        data class Ink(override val z: Int, val stroke: InkStroke) : PageRenderItem
-
-        data class Shape(override val z: Int, val shape: GeometryShape) : PageRenderItem
-
-        data class Math(override val z: Int, val block: MathBlock) : PageRenderItem
     }
 
     fun drawBackground(canvas: Canvas, page: Page, scale: Float = 1f) {
