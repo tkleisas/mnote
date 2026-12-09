@@ -216,6 +216,15 @@ category switch.
 - [x] Numeric insertion at the current visual-editor slot.
 - [x] Instrumented numeric-entry coverage.
 
+### 0.9.2 — common variables
+
+Completed. A second quick-entry row adds `x`, `y`, `a`, `b`, and `n` to the
+visual editor so basic expressions do not require the Android keyboard.
+
+- [x] Common-variable quick-entry row.
+- [x] Insertion at the current visual-editor slot.
+- [x] Instrumented variable-entry coverage.
+
 ### 0.10.0 — handwriting recognition
 
 Target: after `0.9.0`, subject to benchmark results.

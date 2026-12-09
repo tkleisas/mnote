@@ -5,7 +5,7 @@ mathematical and geometric notes. It is stylus-first, supports typed LaTeX math
 authoring, and is designed to present notes to a Windows or Linux PC through a
 browser on the local network — no cloud account and no companion app required.
 
-**Status:** math-authoring beta (`0.9.1`). Notebooks, pages,
+**Status:** math-authoring beta (`0.9.2`). Notebooks, pages,
 pen/highlighter/eraser, lasso selection with move/delete, undo/redo, page
 zoom/pan, page add/duplicate/delete/reorder with thumbnails, notebook
 rename/delete, page-background templates, a first-run welcome state, a fit-scale
@@ -14,7 +14,8 @@ in place. Math blocks have a native visual editor — fractions, roots, scripts,
 sums/products/integrals/limits, delimiters, accents, matrices, cases, aligned
 environments, `\text{}`, Greek letters, operators, relations, arrows, sets,
 logic, and functions — plus a LaTeX tab and a Settings default. An always-visible
-number strip keeps numeric entry off the Android keyboard. The visual editor
+number strip and common-variable row keep numeric and basic variable entry off
+the Android keyboard. The visual editor
 shares a half-screen dialog with a live preview: side-by-side in landscape,
 stacked in portrait, and keyboard-aware. LaTeX remains the stored source of
 truth, with vector rendering in the editor, PDF, and presentation, using

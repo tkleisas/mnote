@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.9.2] - 2026-12-09
+
+### Added
+
+- Common-variable row in the visual math editor: `x`, `y`, `a`, `b`, and `n`
+  insert at the current slot without opening the Android keyboard. Together
+  with the number strip this covers most coefficients, exponents, and simple
+  expressions.
+- Instrumented coverage for variable insertion without the keyboard.
+
 ## [0.9.1] - 2026-12-09
 
 ### Added
