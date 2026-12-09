@@ -5,10 +5,14 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Matrix
 import androidx.compose.ui.graphics.nativeCanvas
@@ -27,6 +31,7 @@ import dev.mnote.app.ui.editor.InkToolConfig
 import dev.mnote.core.model.NewInkStroke
 import dev.mnote.core.model.Page
 
+@Suppress("LongMethod")
 @Composable
 internal fun InkPage(
     page: Page,
@@ -40,10 +45,17 @@ internal fun InkPage(
             addAll(page.inkStrokes.mapNotNull { it.toInkStroke() })
         }
     }
+    var lassoState by remember(page.id) { mutableStateOf(LassoState()) }
     LaunchedEffect(options.historyRevision) {
         if (options.historyRevision == 0) return@LaunchedEffect
         finishedStrokes.clear()
         finishedStrokes.addAll(page.inkStrokes.mapNotNull { it.toInkStroke() })
+        lassoState = LassoState()
+    }
+    LaunchedEffect(toolConfig.tool) {
+        if (toolConfig.tool != DrawingTool.LASSO) {
+            lassoState = LassoState()
+        }
     }
     val brush = remember(toolConfig) {
         createBrush(
@@ -57,7 +69,7 @@ internal fun InkPage(
     val observer = if (
         options.liveInkEnabled &&
         !options.laserActive &&
-        toolConfig.tool != DrawingTool.ERASER
+        isLiveInkTool(toolConfig.tool)
     ) {
         Modifier.liveInkObserver(page.spec.widthPt, toolConfig) { event ->
             liveInkCallback.value(event)
@@ -70,7 +82,9 @@ internal fun InkPage(
         DryInkCanvas(
             page = page,
             pageScale = pageScale,
-            strokes = finishedStrokes
+            strokes = finishedStrokes,
+            selection = lassoState.selection,
+            dragOffset = lassoState.dragOffset
         )
 
         when {
@@ -84,6 +98,15 @@ internal fun InkPage(
                 onErase = callbacks.onErase
             )
 
+            toolConfig.tool == DrawingTool.LASSO -> LassoLayer(
+                page = page,
+                pageScale = pageScale,
+                strokes = finishedStrokes,
+                state = lassoState,
+                callbacks = callbacks,
+                onStateChange = { lassoState = it }
+            )
+
             else -> InkAuthoringLayer(
                 pageScale = pageScale,
                 brush = brush,
@@ -94,8 +117,62 @@ internal fun InkPage(
     }
 }
 
+private fun isLiveInkTool(tool: DrawingTool): Boolean = tool == DrawingTool.PEN || tool == DrawingTool.HIGHLIGHTER
+
 @Composable
-private fun DryInkCanvas(page: Page, pageScale: Float, strokes: List<Stroke>) {
+private fun LassoLayer(
+    page: Page,
+    pageScale: Float,
+    strokes: androidx.compose.runtime.snapshots.SnapshotStateList<Stroke>,
+    state: LassoState,
+    callbacks: InkCallbacks,
+    onStateChange: (LassoState) -> Unit
+) {
+    LassoOverlay(
+        pageScale = pageScale,
+        strokes = strokes,
+        selectableCount = minOf(strokes.size, page.inkStrokes.size),
+        state = state,
+        actions = LassoActions(
+            onSelectionChange = {
+                onStateChange(state.copy(selection = it, dragOffset = Offset.Zero))
+            },
+            onDragOffsetChange = { onStateChange(state.copy(dragOffset = it)) },
+            onMove = { indices, offset ->
+                val updates = indices.mapNotNull { index ->
+                    page.inkStrokes.getOrNull(index)?.let { stroke ->
+                        translateEncodedInput(stroke.input, offset.x, offset.y)
+                            ?.let { stroke.id to it }
+                    }
+                }.toMap()
+                if (updates.isNotEmpty()) {
+                    callbacks.onMoveStrokes(updates)
+                }
+                indices.forEach { index ->
+                    strokes.getOrNull(index)
+                        ?.translated(offset.x, offset.y)
+                        ?.let { strokes[index] = it }
+                }
+                onStateChange(LassoState())
+            },
+            onDelete = { indices ->
+                val inputs = indices.mapNotNull { page.inkStrokes.getOrNull(it)?.input }
+                indices.sortedDescending().forEach { strokes.removeAt(it) }
+                callbacks.onErase(inputs)
+                onStateChange(LassoState())
+            }
+        )
+    )
+}
+
+@Composable
+private fun DryInkCanvas(
+    page: Page,
+    pageScale: Float,
+    strokes: List<Stroke>,
+    selection: LassoSelection?,
+    dragOffset: Offset
+) {
     val renderer = remember { CanvasStrokeRenderer.create() }
     val dryInkMatrix = remember(pageScale) {
         android.graphics.Matrix().apply {
@@ -109,9 +186,20 @@ private fun DryInkCanvas(page: Page, pageScale: Float, strokes: List<Stroke>) {
         // the page-to-screen transform as well as the renderer; otherwise
         // finished strokes draw at page-unit size and collapse toward the origin.
         val nativeCanvas = drawContext.canvas.nativeCanvas
-        strokes.forEach { stroke ->
-            nativeCanvas.withMatrix(dryInkMatrix) {
-                renderer.draw(this, stroke, dryInkMatrix)
+        val selected = selection?.indices.orEmpty()
+        strokes.forEachIndexed { index, stroke ->
+            val matrix = if (index in selected && dragOffset != Offset.Zero) {
+                android.graphics.Matrix(dryInkMatrix).apply {
+                    postTranslate(
+                        dragOffset.x * pageScale,
+                        dragOffset.y * pageScale
+                    )
+                }
+            } else {
+                dryInkMatrix
+            }
+            nativeCanvas.withMatrix(matrix) {
+                renderer.draw(this, stroke, matrix)
             }
         }
     }

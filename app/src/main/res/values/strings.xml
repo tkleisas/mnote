@@ -106,6 +106,8 @@
     <string name="tool_pen">Pen</string>
     <string name="tool_highlighter">Highlighter</string>
     <string name="tool_eraser">Eraser</string>
+    <string name="tool_lasso">Lasso</string>
+    <string name="delete_selection">Delete selection</string>
     <string name="color_black">Black</string>
     <string name="color_red">Red</string>
     <string name="color_blue">Blue</string>

@@ -389,6 +389,7 @@ private fun ToolGlyph(tool: DrawingTool, tint: Color) {
             DrawingTool.PEN -> drawPenGlyph(tint)
             DrawingTool.HIGHLIGHTER -> drawHighlighterGlyph(tint)
             DrawingTool.ERASER -> drawEraserGlyph(tint)
+            DrawingTool.LASSO -> drawLassoGlyph(tint)
         }
     }
 }
@@ -439,6 +440,22 @@ private fun DrawScope.drawHighlighterGlyph(tint: Color) {
         start = Offset(width * 0.12f, height * 0.86f),
         end = Offset(width * 0.52f, height * 0.86f),
         strokeWidth = 4.dp.toPx(),
+        cap = StrokeCap.Round
+    )
+}
+
+private fun DrawScope.drawLassoGlyph(tint: Color) {
+    drawOval(
+        color = tint,
+        topLeft = Offset(size.width * 0.16f, size.height * 0.18f),
+        size = Size(size.width * 0.56f, size.height * 0.48f),
+        style = Stroke(width = 2.4.dp.toPx())
+    )
+    drawLine(
+        color = tint,
+        start = Offset(size.width * 0.58f, size.height * 0.62f),
+        end = Offset(size.width * 0.82f, size.height * 0.86f),
+        strokeWidth = 2.4.dp.toPx(),
         cap = StrokeCap.Round
     )
 }

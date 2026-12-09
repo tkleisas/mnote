@@ -108,3 +108,6 @@ SELECT COALESCE(MAX(z) + 1, 0) FROM pageItem WHERE pageId = ?;
 
 deletePageItem:
 DELETE FROM pageItem WHERE pageId = ? AND id = ?;
+
+updatePageItemPayload:
+UPDATE pageItem SET payload = ? WHERE pageId = ? AND id = ?;

@@ -133,6 +133,12 @@ class FakeNotebookRepository : NotebookRepository {
         pageStrokes.sortBy { it.z }
     }
 
+    override suspend fun updateInkStrokes(pageId: PageId, strokes: List<InkStroke>) {
+        val pageStrokes = this.strokes[pageId] ?: return
+        val updated = strokes.associateBy { it.id }
+        pageStrokes.replaceAll { updated[it.id] ?: it }
+    }
+
     override suspend fun deleteInkStrokes(pageId: PageId, strokeIds: Set<ItemId>) {
         val pageStrokes = strokes[pageId] ?: return
         pageStrokes.removeAll { it.id in strokeIds }

@@ -63,7 +63,7 @@ internal fun EraserOverlay(pageScale: Float, strokes: SnapshotStateList<Stroke>,
     )
 }
 
-private fun Stroke.pagePoints(): List<Point> = List(inputs.size) { index ->
+internal fun Stroke.pagePoints(): List<Point> = List(inputs.size) { index ->
     val input = inputs[index]
     Point(x = input.x, y = input.y)
 }

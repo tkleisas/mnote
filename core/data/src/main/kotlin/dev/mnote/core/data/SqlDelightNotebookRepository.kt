@@ -26,6 +26,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
+@Suppress("TooManyFunctions")
 class SqlDelightNotebookRepository(
     private val database: MnoteDatabase,
     private val idGenerator: IdGenerator,
@@ -276,6 +277,27 @@ class SqlDelightNotebookRepository(
                         null,
                         null,
                         stroke.createdAt.toEpochMilli()
+                    )
+                }
+                queries.touchPage(now, pageId.value)
+                queries.touchNotebook(now, page.notebookId)
+            }
+        }
+    }
+
+    override suspend fun updateInkStrokes(pageId: PageId, strokes: List<InkStroke>) {
+        if (strokes.isEmpty()) return
+        write {
+            val page = queries.selectPageById(pageId.value).executeAsOneOrNull() ?: return@write
+            val now = clock.instant().toEpochMilli()
+            database.transaction {
+                strokes.forEach { stroke ->
+                    queries.updatePageItemPayload(
+                        InkPayloadCodec.encode(
+                            NewInkStroke(input = stroke.input, brush = stroke.brush)
+                        ),
+                        pageId.value,
+                        stroke.id.value
                     )
                 }
                 queries.touchPage(now, pageId.value)

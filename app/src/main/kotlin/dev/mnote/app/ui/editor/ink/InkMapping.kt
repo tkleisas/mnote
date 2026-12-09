@@ -5,6 +5,7 @@ import androidx.ink.brush.BrushFamily
 import androidx.ink.brush.StockBrushes
 import androidx.ink.storage.decode
 import androidx.ink.storage.encode
+import androidx.ink.strokes.MutableStrokeInputBatch
 import androidx.ink.strokes.Stroke
 import androidx.ink.strokes.StrokeInputBatch
 import dev.mnote.core.model.BrushFamilyId
@@ -47,6 +48,33 @@ internal fun Stroke.encodedInput(): ByteArray {
     inputs.encode(output)
     return output.toByteArray()
 }
+
+internal fun translateEncodedInput(input: ByteArray, dx: Float, dy: Float): ByteArray? = runCatching {
+    val batch = StrokeInputBatch.decode(ByteArrayInputStream(input))
+    val translated = MutableStrokeInputBatch()
+    for (index in 0 until batch.size) {
+        val point = batch[index]
+        translated.add(
+            point.toolType,
+            point.x + dx,
+            point.y + dy,
+            point.elapsedTimeMillis,
+            point.strokeUnitLengthCm,
+            point.pressure,
+            point.tiltRadians,
+            point.orientationRadians
+        )
+    }
+    val output = ByteArrayOutputStream()
+    translated.encode(output)
+    output.toByteArray()
+}.getOrNull()
+
+internal fun Stroke.translated(dx: Float, dy: Float): Stroke? = runCatching {
+    val movedInput = translateEncodedInput(encodedInput(), dx, dy) ?: return null
+    val inputs = StrokeInputBatch.decode(ByteArrayInputStream(movedInput))
+    Stroke(brush = brush, inputs = inputs)
+}.getOrNull()
 
 private fun BrushFamilyId.toInkFamily(): BrushFamily = when (this) {
     BrushFamilyId.PRESSURE_PEN -> StockBrushes.pressurePen()

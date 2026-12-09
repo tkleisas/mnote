@@ -3,7 +3,8 @@ package dev.mnote.app.ui.editor
 enum class DrawingTool {
     PEN,
     HIGHLIGHTER,
-    ERASER
+    ERASER,
+    LASSO
 }
 
 data class InkToolConfig(val tool: DrawingTool, val colorArgb: Int, val sizePt: Float)

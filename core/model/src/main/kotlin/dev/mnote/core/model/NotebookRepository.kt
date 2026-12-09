@@ -1,5 +1,6 @@
 package dev.mnote.core.model
 
+@Suppress("TooManyFunctions")
 interface NotebookRepository {
     suspend fun createNotebook(title: String, spec: PageSpec, template: PageTemplate): NotebookWithFirstPage
 
@@ -22,6 +23,8 @@ interface NotebookRepository {
     suspend fun appendInkStrokes(pageId: PageId, strokes: List<NewInkStroke>): List<InkStroke>
 
     suspend fun restoreInkStrokes(pageId: PageId, strokes: List<InkStroke>)
+
+    suspend fun updateInkStrokes(pageId: PageId, strokes: List<InkStroke>)
 
     suspend fun deleteInkStrokes(pageId: PageId, strokeIds: Set<ItemId>)
 

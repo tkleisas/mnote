@@ -154,6 +154,47 @@ class EditorViewModelTest {
     }
 
     @Test
+    fun `moved strokes can be undone and redone`() = runTest {
+        val repository = FakeNotebookRepository()
+        val created = repository.createNotebook(
+            "Move undo",
+            PageSpec.A4_PORTRAIT,
+            PageTemplate.BLANK
+        )
+        val viewModel = EditorViewModel(created.notebook.id, repository)
+        val originalInput = byteArrayOf(1, 2, 3)
+        viewModel.saveStrokes(listOf(NewInkStroke(originalInput, BrushSpec())))
+        val saved = repository.getPage(created.firstPage.id)?.inkStrokes?.single()
+        assertNotNull(saved)
+
+        viewModel.moveStrokes(mapOf(saved.id to byteArrayOf(9, 8, 7)))
+
+        assertEquals(
+            listOf<Byte>(9, 8, 7),
+            viewModel.state.value.page?.inkStrokes?.single()?.input?.toList()
+        )
+        assertEquals(
+            listOf<Byte>(9, 8, 7),
+            repository.getPage(created.firstPage.id)?.inkStrokes?.single()?.input?.toList()
+        )
+        assertTrue(viewModel.state.value.canUndo)
+
+        viewModel.undo()
+
+        assertEquals(
+            originalInput.toList(),
+            viewModel.state.value.page?.inkStrokes?.single()?.input?.toList()
+        )
+
+        viewModel.redo()
+
+        assertEquals(
+            listOf<Byte>(9, 8, 7),
+            viewModel.state.value.page?.inkStrokes?.single()?.input?.toList()
+        )
+    }
+
+    @Test
     fun `erasing can be undone`() = runTest {
         val repository = FakeNotebookRepository()
         val created = repository.createNotebook(

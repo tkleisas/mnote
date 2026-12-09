@@ -1,11 +1,13 @@
 package dev.mnote.app.ui.editor.ink
 
+import dev.mnote.core.model.ItemId
 import dev.mnote.core.model.NewInkStroke
 import dev.mnote.present.server.LiveInkEvent
 
 internal data class InkCallbacks(
     val onStrokesFinished: (List<NewInkStroke>) -> Unit,
     val onErase: (List<ByteArray>) -> Unit,
+    val onMoveStrokes: (Map<ItemId, ByteArray>) -> Unit,
     val onLiveInk: (LiveInkEvent) -> Unit,
     val onLaser: (Float, Float, Boolean) -> Unit
 )

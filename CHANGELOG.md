@@ -13,6 +13,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   history, a 50-step limit, and undo/redo controls in the floating tool palette.
   Saved strokes are restored with their original IDs, z-order, brush, and
   timestamp.
+- Lasso selection with drag-to-move and delete, including undo/redo for moves.
+  Moved strokes are re-encoded in place and preserve their brush, z-order, and
+  identity.
 
 ## [0.2.0] - 2026-12-09
 

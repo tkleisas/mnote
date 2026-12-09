@@ -495,6 +495,7 @@ private fun EditorBody(
                 callbacks = InkCallbacks(
                     onStrokesFinished = viewModel::saveStrokes,
                     onErase = viewModel::eraseStrokes,
+                    onMoveStrokes = viewModel::moveStrokes,
                     onLiveInk = viewModel.presentation::sendLiveInk,
                     onLaser = viewModel.presentation::sendLaser
                 ),

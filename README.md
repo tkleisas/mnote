@@ -6,8 +6,8 @@ authoring, and is designed to present notes to a Windows or Linux PC through a
 browser on the local network — no cloud account and no companion app required.
 
 **Status:** editor and presentation beta. Notebooks, pages,
-pen/highlighter/eraser with undo/redo, page add/reorder, notebook deletion, and
-vector PDF export are in place. The M0
+pen/highlighter/eraser, lasso selection with move/delete, undo/redo, page
+add/reorder, notebook deletion, and vector PDF export are in place. The M0
 math bake-off selected `huarangmeng/latex` 1.7.6. A token-protected browser
 viewer now serves live page snapshots, vector live ink, a laser pointer, QR
 pairing, explicit tablet approval, and reconnect/resync from the tablet, with a

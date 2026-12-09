@@ -146,6 +146,42 @@ class SqlDelightNotebookRepositoryTest {
     }
 
     @Test
+    fun `stroke inputs can be updated without changing identity`() = runTest {
+        inMemoryDatabase().use { testDb ->
+            val repository = repository(
+                database = testDb.database,
+                ids = SequenceIdGenerator("notebook-1", "page-1", "stroke-1")
+            )
+            val created = repository.createNotebook(
+                title = "Move",
+                spec = PageSpec.A4_PORTRAIT,
+                template = PageTemplate.BLANK
+            )
+            val saved = repository.appendInkStrokes(
+                created.firstPage.id,
+                listOf(
+                    NewInkStroke(
+                        input = byteArrayOf(1, 2, 3),
+                        brush = BrushSpec(sizePt = 4f)
+                    )
+                )
+            ).single()
+
+            repository.updateInkStrokes(
+                created.firstPage.id,
+                listOf(saved.copy(input = byteArrayOf(9, 8, 7)))
+            )
+
+            val reloaded = repository.getPage(created.firstPage.id)?.inkStrokes?.single()
+            assertNotNull(reloaded)
+            assertEquals(saved.id, reloaded.id)
+            assertEquals(saved.z, reloaded.z)
+            assertEquals(4f, reloaded.brush.sizePt)
+            assertContentEquals(byteArrayOf(9, 8, 7), reloaded.input)
+        }
+    }
+
+    @Test
     fun `deleted strokes can be restored with their identity and order`() = runTest {
         inMemoryDatabase().use { testDb ->
             val repository = repository(

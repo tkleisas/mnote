@@ -73,7 +73,8 @@ Target: 3–4 weeks. In progress: undo/redo is implemented.
 
 - [x] Undo/redo for drawing and erasing, with a per-page session history and
   50-step limit.
-- Lasso selection: move and delete first; copy later.
+- [x] Lasso selection with drag-to-move and delete; undo/redo covers moves.
+  Copy comes later.
 - Pan/zoom with a page-fit control.
 - Page cache and thumbnails; benchmark page opening with 1,000 strokes.
 - Delete and duplicate pages, jump-to-page, notebook rename.

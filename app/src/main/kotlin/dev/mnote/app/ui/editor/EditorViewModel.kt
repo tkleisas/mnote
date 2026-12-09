@@ -9,6 +9,8 @@ import dev.mnote.app.export.NotebookPdfExporter
 import dev.mnote.app.logging.AndroidAppLogger
 import dev.mnote.app.logging.AppLogger
 import dev.mnote.app.presentation.PageSnapshotRenderer
+import dev.mnote.core.model.InkStroke
+import dev.mnote.core.model.ItemId
 import dev.mnote.core.model.NewInkStroke
 import dev.mnote.core.model.NotebookId
 import dev.mnote.core.model.NotebookRepository
@@ -287,6 +289,46 @@ class EditorViewModel(
         }
     }
 
+    fun moveStrokes(translatedInputs: Map<ItemId, ByteArray>) {
+        val page = _state.value.page
+        if (page == null || translatedInputs.isEmpty()) return
+        val before = page.inkStrokes.filter { it.id in translatedInputs }
+        if (before.isEmpty()) return
+        val after = before.map { stroke ->
+            stroke.copy(input = translatedInputs.getValue(stroke.id))
+        }
+
+        viewModelScope.launch {
+            runCatching { repository.updateInkStrokes(page.id, after) }
+                .onSuccess {
+                    _state.update { current ->
+                        if (current.page?.id != page.id) return@update current
+                        val updated = after.associateBy { it.id }
+                        current.copy(
+                            page = current.page.copy(
+                                inkStrokes = current.page.inkStrokes.map {
+                                    updated[it.id] ?: it
+                                }
+                            ),
+                            inkHistoryRevision = current.inkHistoryRevision + 1,
+                            error = null
+                        )
+                    }
+                    historyMutex.withLock {
+                        if (_state.value.page?.id == page.id) {
+                            history.record(StrokeEdit.Translated(before, after))
+                            syncHistoryState()
+                        }
+                    }
+                    presentation.notifyContentChanged()
+                }
+                .onFailure { error ->
+                    logger.error("Failed to move strokes", error)
+                    _state.update { it.copy(error = EditorError.HISTORY_FAILED) }
+                }
+        }
+    }
+
     fun undo() = applyHistory(undo = true)
 
     fun redo() = applyHistory(undo = false)
@@ -305,15 +347,7 @@ class EditorViewModel(
                         if (_state.value.page?.id == page.id) {
                             _state.update { current ->
                                 val currentPage = current.page ?: return@update current
-                                val ids = edit.strokes.map { it.id }.toSet()
-                                val restoring = !removesStrokes(edit, undo)
-                                val strokes = if (restoring) {
-                                    (currentPage.inkStrokes + edit.strokes)
-                                        .distinctBy { it.id }
-                                        .sortedBy { it.z }
-                                } else {
-                                    currentPage.inkStrokes.filterNot { it.id in ids }
-                                }
+                                val strokes = applyEditToStrokes(currentPage.inkStrokes, edit, undo)
                                 current.copy(
                                     page = currentPage.copy(inkStrokes = strokes),
                                     inkHistoryRevision = current.inkHistoryRevision + 1,
@@ -338,15 +372,47 @@ class EditorViewModel(
 
     private suspend fun applyStrokeEdit(pageId: PageId, edit: StrokeEdit, undo: Boolean) {
         val ids = edit.strokes.map { it.id }.toSet()
-        if (removesStrokes(edit, undo)) {
-            repository.deleteInkStrokes(pageId, ids)
-        } else {
-            repository.restoreInkStrokes(pageId, edit.strokes)
+        when (edit) {
+            is StrokeEdit.Added -> if (undo) {
+                repository.deleteInkStrokes(pageId, ids)
+            } else {
+                repository.restoreInkStrokes(pageId, edit.strokes)
+            }
+
+            is StrokeEdit.Removed -> if (undo) {
+                repository.restoreInkStrokes(pageId, edit.strokes)
+            } else {
+                repository.deleteInkStrokes(pageId, ids)
+            }
+
+            is StrokeEdit.Translated -> repository.updateInkStrokes(
+                pageId,
+                if (undo) edit.before else edit.after
+            )
         }
     }
 
-    private fun removesStrokes(edit: StrokeEdit, undo: Boolean): Boolean =
-        (edit is StrokeEdit.Added && undo) || (edit is StrokeEdit.Removed && !undo)
+    private fun applyEditToStrokes(strokes: List<InkStroke>, edit: StrokeEdit, undo: Boolean): List<InkStroke> {
+        val ids = edit.strokes.map { it.id }.toSet()
+        return when (edit) {
+            is StrokeEdit.Added -> if (undo) {
+                strokes.filterNot { it.id in ids }
+            } else {
+                (strokes + edit.strokes).distinctBy { it.id }.sortedBy { it.z }
+            }
+
+            is StrokeEdit.Removed -> if (undo) {
+                (strokes + edit.strokes).distinctBy { it.id }.sortedBy { it.z }
+            } else {
+                strokes.filterNot { it.id in ids }
+            }
+
+            is StrokeEdit.Translated -> {
+                val target = (if (undo) edit.before else edit.after).associateBy { it.id }
+                strokes.map { target[it.id] ?: it }.sortedBy { it.z }
+            }
+        }
+    }
 
     private fun syncHistoryState() {
         _state.update { it.copy(canUndo = history.canUndo, canRedo = history.canRedo) }
@@ -380,7 +446,7 @@ class EditorViewModel(
     }
 
     fun selectTool(tool: DrawingTool) {
-        if (tool != DrawingTool.ERASER) {
+        if (tool == DrawingTool.PEN || tool == DrawingTool.HIGHLIGHTER) {
             lastDrawingTool = tool
         }
         presentation.deactivateLaser()
@@ -392,9 +458,15 @@ class EditorViewModel(
         _state.update { current ->
             current.copy(
                 inkColorArgb = colorArgb,
-                // A colour has no effect on the eraser. Selecting one is an
-                // intent to draw again, so restore the last drawing tool.
-                tool = if (current.tool == DrawingTool.ERASER) lastDrawingTool else current.tool,
+                // A colour has no effect on the eraser or lasso. Selecting one
+                // is an intent to draw again, so restore the last drawing tool.
+                tool = if (current.tool == DrawingTool.ERASER ||
+                    current.tool == DrawingTool.LASSO
+                ) {
+                    lastDrawingTool
+                } else {
+                    current.tool
+                },
                 laserActive = false
             )
         }
@@ -405,7 +477,13 @@ class EditorViewModel(
         _state.update { current ->
             current.copy(
                 inkSizePt = sizePt,
-                tool = if (current.tool == DrawingTool.ERASER) lastDrawingTool else current.tool,
+                tool = if (current.tool == DrawingTool.ERASER ||
+                    current.tool == DrawingTool.LASSO
+                ) {
+                    lastDrawingTool
+                } else {
+                    current.tool
+                },
                 laserActive = false
             )
         }
