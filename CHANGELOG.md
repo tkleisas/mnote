@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-09
+
 ### Added
 
 - Undo and redo for ink strokes and eraser actions, with a per-page session

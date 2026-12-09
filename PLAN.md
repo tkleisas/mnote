@@ -69,7 +69,10 @@ presentation dialog carries the manual guidance in the meantime.
 
 ### 0.3.0 — editor core
 
-Target: 3–4 weeks. In progress: undo/redo is implemented.
+Completed. Undo/redo, lasso move/delete, zoom/pan, page management with
+thumbnails, notebook rename, page templates, first-run welcome, the fit-scale
+dry-ink cache, a 1,000-stroke benchmark, and initial Compose instrumentation
+tests are in place. Chrome-mode review is deferred until after longer use.
 
 - [x] Undo/redo for drawing and erasing, with a per-page session history and
   50-step limit.
@@ -88,8 +91,8 @@ Target: 3–4 weeks. In progress: undo/redo is implemented.
 - [x] First-run welcome state with a direct create-notebook action.
 - [x] Initial Compose instrumentation tests for the page manager and notebook
   chip. Full navigation/drawing flow tests remain follow-up work.
-- Review the experimental chrome after real use and keep or simplify the palette
-  modes.
+- [ ] Chrome experiment review deferred until after a longer real-use period;
+  keep the three palette modes for now.
 
 ### 0.4.0 — math
 
