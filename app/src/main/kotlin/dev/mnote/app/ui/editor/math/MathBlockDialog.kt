@@ -137,6 +137,14 @@ fun MathBlockDialog(
         )
     }
 
+    fun insertRawText(text: String) {
+        val start = editorState.cursorOffset
+        editorState.insert(text)
+        editorState.moveCursorTo(
+            (start + text.length).coerceIn(0, editorState.text.length)
+        )
+    }
+
     fun submit() {
         if (latex.isBlank() || exporting) return
         exporting = true
@@ -213,6 +221,7 @@ fun MathBlockDialog(
                             cursor = value.selection.start
                         },
                         onModeChange = ::switchMode,
+                        onNumberInsert = ::insertRawText,
                         onPaletteInsert = ::insertPaletteItem,
                         onVisualStateChange = { text, newCursor ->
                             latex = text
@@ -262,6 +271,7 @@ fun MathBlockDialog(
                             cursor = value.selection.start
                         },
                         onModeChange = ::switchMode,
+                        onNumberInsert = ::insertRawText,
                         onPaletteInsert = ::insertPaletteItem,
                         onVisualStateChange = { text, newCursor ->
                             latex = text
@@ -295,6 +305,7 @@ private fun MathEditorPanel(
     landscape: Boolean,
     onSourceValueChange: (TextFieldValue) -> Unit,
     onModeChange: (MathEditorMode) -> Unit,
+    onNumberInsert: (String) -> Unit,
     onPaletteInsert: (MathPaletteItem) -> Unit,
     onVisualStateChange: (String, Int) -> Unit,
     onShowSource: () -> Unit,
@@ -335,6 +346,10 @@ private fun MathEditorPanel(
                     },
                     onStateChange = onVisualStateChange,
                     onShowSource = onShowSource
+                )
+                MathNumberRow(
+                    onInsert = onNumberInsert,
+                    modifier = Modifier.testTag("math-number-row")
                 )
                 MathPalette(
                     onInsert = onPaletteInsert,

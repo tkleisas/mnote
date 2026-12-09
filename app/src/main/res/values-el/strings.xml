@@ -98,6 +98,9 @@
     <string name="math_editor_preview_empty">Ξεκινήστε έναν τύπο για να εμφανιστεί εδώ.</string>
     <string name="math_editor_placeholder">Πατήστε μια δομή ή πατήστε εδώ για πληκτρολόγηση</string>
     <string name="math_editor_input">Είσοδος μαθηματικών</string>
+    <string name="math_editor_decimal_point">Υποδιαστολή</string>
+    <string name="math_editor_decimal_comma">Υποδιαστολή με κόμμα</string>
+    <string name="math_editor_minus">Μείον</string>
     <string name="math_editor_keyboard">Εμφάνιση πληκτρολογίου</string>
     <string name="math_editor_backspace">Διαγραφή χαρακτήρα</string>
     <string name="math_editor_next_slot">Επόμενη θέση</string>

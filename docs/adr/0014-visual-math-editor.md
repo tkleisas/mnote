@@ -40,6 +40,8 @@ is not adopted as-is, but those primitives fit the required architecture.
 - Palette insertion places the caret in the first empty slot. Enter/Tab moves to
   the next slot; backspace and delete work through a hidden native text field;
   tapping the formula places the caret using the rendered layout.
+- A permanent number strip (0–9, decimal point, decimal comma, minus) inserts at
+  the caret without opening the system keyboard or switching palette category.
 - The dialog uses the **B** layout requested by the project owner: the editor
   occupies roughly half of the display and the live formula preview stays
   visible in the other half for context.

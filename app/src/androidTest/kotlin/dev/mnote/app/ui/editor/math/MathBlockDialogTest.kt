@@ -57,6 +57,32 @@ class MathBlockDialogTest {
     }
 
     @Test
+    fun numberRowInsertsDigitsAndSignsWithoutTheKeyboard() {
+        composeTestRule.setContent {
+            MathBlockDialog(
+                initialLatex = "",
+                editing = false,
+                initialMode = MathEditorMode.VISUAL,
+                onConfirm = {},
+                onDelete = null,
+                onDismiss = {}
+            )
+        }
+
+        composeTestRule.onNodeWithTag("math-number-1").performClick()
+        composeTestRule.onNodeWithTag("math-number-2").performClick()
+        composeTestRule.onNodeWithTag("math-number-decimal-point").performClick()
+        composeTestRule.onNodeWithTag("math-number-5").performClick()
+        composeTestRule.onNodeWithTag("math-number-minus").performClick()
+        composeTestRule.onNodeWithTag("math-number-3").performClick()
+        composeTestRule.onNodeWithTag("math-number-decimal-comma").performClick()
+        composeTestRule.onNodeWithTag("math-number-4").performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithTag("math-input").assertTextEquals("12.5-3,4")
+    }
+
+    @Test
     fun unparsableInitialFormulaOpensInLatexMode() {
         composeTestRule.setContent {
             MathBlockDialog(

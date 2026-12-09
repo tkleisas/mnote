@@ -98,6 +98,9 @@
     <string name="math_editor_preview_empty">Start a formula to see it here.</string>
     <string name="math_editor_placeholder">Tap a structure or tap here to type</string>
     <string name="math_editor_input">Math input</string>
+    <string name="math_editor_decimal_point">Decimal point</string>
+    <string name="math_editor_decimal_comma">Decimal comma</string>
+    <string name="math_editor_minus">Minus</string>
     <string name="math_editor_keyboard">Show keyboard</string>
     <string name="math_editor_backspace">Backspace</string>
     <string name="math_editor_next_slot">Next slot</string>
