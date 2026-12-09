@@ -264,6 +264,23 @@ in the visual editor for correction.
 - [ ] Add a Settings model-management/delete action.
 - [ ] Build a labelled Greek/`\text{}`/matrix evaluation corpus.
 
+### 0.11.0 — editor correctness and page navigation
+
+Completed. Page navigation is now available from a floating bottom control, and
+the editor mutation/history path is page-scoped. Composite undo uses one
+repository transaction. Rendering follows the stored global z-order.
+
+- [x] Previous/next/add page navigator with page position.
+- [x] Page-switch guards for ink save/erase and generation-guarded page loads.
+- [x] Page-race regression tests.
+- [x] Atomic composite undo/redo repository transaction.
+- [x] Interleaved global z-order in the shared page painter.
+- [x] Archive entry bounds and PDF import pixel/PNG budgets.
+- [x] Recognition service injected from `AppContainer`; no service locator.
+- [x] CI release build, SDK/doc consistency pass.
+- [ ] Stream archive import/export and move images to content-addressed assets.
+- [ ] Split the remaining large editor/geometry/repository files further.
+
 ### 1.0.0 — stable release
 
 Field testing, migration checks, documentation, licence/notices, release signing,

@@ -7,6 +7,34 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-09
+
+### Added
+
+- Floating page navigator in the editor with previous/next page and a one-tap
+  add-page action, showing the current page position.
+- Page-switch race regression tests and an atomic composite undo/redo path.
+- Bounded notebook archive entry reads and PDF import pixel/PNG budgets.
+- Global z-order rendering across images, ink, geometry, and math in the shared
+  page painter.
+
+### Fixed
+
+- Late ink save/erase completions can no longer update a different page's UI or
+  enter that page's undo history. Page selection requests are generation-guarded
+  so an older load cannot overwrite a newer page choice.
+- Composite undo/redo now restores ink and geometry in one repository
+  transaction, avoiding partially applied composites.
+- The About/recognition service is injected from `AppContainer` instead of a
+  process-wide service locator.
+
+### Changed
+
+- Extracted undo/redo application from `EditorViewModel` into
+  `PageEditApplier`.
+- CI now assembles the release build; documentation and SDK references were
+  corrected.
+
 ## [0.10.0] - 2026-12-09
 
 ### Added
