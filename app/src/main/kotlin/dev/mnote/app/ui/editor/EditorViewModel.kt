@@ -10,6 +10,7 @@ import dev.mnote.app.logging.AndroidAppLogger
 import dev.mnote.app.logging.AppLogger
 import dev.mnote.app.presentation.PageSnapshotRenderer
 import dev.mnote.app.ui.editor.math.MathBlockDraft
+import dev.mnote.core.model.GeometryShape
 import dev.mnote.core.model.InkStroke
 import dev.mnote.core.model.ItemId
 import dev.mnote.core.model.MathBlock
@@ -55,6 +56,8 @@ data class EditorUiState(
     val canUndo: Boolean = false,
     val canRedo: Boolean = false,
     val inkHistoryRevision: Int = 0,
+    val snapEnabled: Boolean = true,
+    val fillShapes: Boolean = false,
     val pageView: PageViewState = PageViewState(),
     val pageThumbnails: Map<PageId, ByteArray> = emptyMap()
 ) {
@@ -88,7 +91,7 @@ enum class EditorError {
 @Suppress("TooManyFunctions")
 class EditorViewModel(
     private val notebookId: NotebookId,
-    private val repository: NotebookRepository,
+    internal val repository: NotebookRepository,
     private val pdfExporter: NotebookPdfExporter? = null,
     private val logger: AppLogger = AppLogger.None,
     private val snapshotRenderer: PageSnapshotRenderer = PageSnapshotRenderer()
@@ -100,8 +103,8 @@ class EditorViewModel(
     private val thumbnailRenderer = PageSnapshotRenderer(scale = THUMBNAIL_SCALE)
     private var previewJob: Job? = null
     private var thumbnailJob: Job? = null
-    private val history = StrokeHistory()
-    private val historyMutex = Mutex()
+    internal val history = PageHistory()
+    internal val historyMutex = Mutex()
     internal val presentation = PresentationSession(
         scope = viewModelScope,
         snapshotProvider = { snapshotForPresentation() },
@@ -304,7 +307,7 @@ class EditorViewModel(
                 }
                 historyMutex.withLock {
                     if (saved.isNotEmpty()) {
-                        history.record(StrokeEdit.Added(saved))
+                        history.record(PageEdit.Ink(StrokeEdit.Added(saved)))
                     }
                     syncHistoryState()
                 }
@@ -346,7 +349,7 @@ class EditorViewModel(
                     )
                 }
                 historyMutex.withLock {
-                    history.record(StrokeEdit.Removed(removed))
+                    history.record(PageEdit.Ink(StrokeEdit.Removed(removed)))
                     syncHistoryState()
                 }
                 invalidateThumbnail(page.id)
@@ -385,7 +388,7 @@ class EditorViewModel(
                     }
                     historyMutex.withLock {
                         if (_state.value.page?.id == page.id) {
-                            history.record(StrokeEdit.Translated(before, after))
+                            history.record(PageEdit.Ink(StrokeEdit.Translated(before, after)))
                             syncHistoryState()
                         }
                     }
@@ -412,14 +415,32 @@ class EditorViewModel(
                     syncHistoryState()
                     return@withLock
                 }
-                runCatching { applyStrokeEdit(page.id, edit, undo) }
+                runCatching { applyPageEdit(page.id, edit, undo) }
                     .onSuccess {
                         if (_state.value.page?.id == page.id) {
                             _state.update { current ->
                                 val currentPage = current.page ?: return@update current
-                                val strokes = applyEditToStrokes(currentPage.inkStrokes, edit, undo)
+                                val updatedPage = when (edit) {
+                                    is PageEdit.Ink -> currentPage.copy(
+                                        inkStrokes = applyEditToStrokes(
+                                            currentPage.inkStrokes,
+                                            edit.edit,
+                                            undo
+                                        )
+                                    )
+
+                                    is PageEdit.ShapeAdded,
+                                    is PageEdit.ShapeRemoved,
+                                    is PageEdit.ShapeUpdated -> currentPage.copy(
+                                        shapes = applyEditToShapes(
+                                            currentPage.shapes,
+                                            edit,
+                                            undo
+                                        )
+                                    )
+                                }
                                 current.copy(
-                                    page = currentPage.copy(inkStrokes = strokes),
+                                    page = updatedPage,
                                     inkHistoryRevision = current.inkHistoryRevision + 1,
                                     error = null
                                 )
@@ -438,6 +459,29 @@ class EditorViewModel(
                     }
                 syncHistoryState()
             }
+        }
+    }
+
+    private suspend fun applyPageEdit(pageId: PageId, edit: PageEdit, undo: Boolean) {
+        when (edit) {
+            is PageEdit.Ink -> applyStrokeEdit(pageId, edit.edit, undo)
+
+            is PageEdit.ShapeAdded -> if (undo) {
+                repository.deleteGeometryShape(pageId, edit.shape.id)
+            } else {
+                repository.restoreGeometryShapes(pageId, listOf(edit.shape))
+            }
+
+            is PageEdit.ShapeRemoved -> if (undo) {
+                repository.restoreGeometryShapes(pageId, listOf(edit.shape))
+            } else {
+                repository.deleteGeometryShape(pageId, edit.shape.id)
+            }
+
+            is PageEdit.ShapeUpdated -> repository.updateGeometryShape(
+                pageId,
+                if (undo) edit.before else edit.after
+            )
         }
     }
 
@@ -463,6 +507,28 @@ class EditorViewModel(
         }
     }
 
+    private fun applyEditToShapes(shapes: List<GeometryShape>, edit: PageEdit, undo: Boolean): List<GeometryShape> =
+        when (edit) {
+            is PageEdit.ShapeAdded -> if (undo) {
+                shapes.filterNot { it.id == edit.shape.id }
+            } else {
+                (shapes + edit.shape).distinctBy { it.id }.sortedBy { it.z }
+            }
+
+            is PageEdit.ShapeRemoved -> if (undo) {
+                (shapes + edit.shape).distinctBy { it.id }.sortedBy { it.z }
+            } else {
+                shapes.filterNot { it.id == edit.shape.id }
+            }
+
+            is PageEdit.ShapeUpdated -> {
+                val target = if (undo) edit.before else edit.after
+                shapes.map { if (it.id == target.id) target else it }.sortedBy { it.z }
+            }
+
+            is PageEdit.Ink -> shapes
+        }
+
     private fun applyEditToStrokes(strokes: List<InkStroke>, edit: StrokeEdit, undo: Boolean): List<InkStroke> {
         val ids = edit.strokes.map { it.id }.toSet()
         return when (edit) {
@@ -485,7 +551,7 @@ class EditorViewModel(
         }
     }
 
-    private fun invalidateThumbnail(pageId: PageId) {
+    internal fun invalidateThumbnail(pageId: PageId) {
         _state.update { current ->
             if (pageId in current.pageThumbnails) {
                 current.copy(pageThumbnails = current.pageThumbnails - pageId)
@@ -495,7 +561,11 @@ class EditorViewModel(
         }
     }
 
-    private fun syncHistoryState() {
+    internal fun updateState(transform: (EditorUiState) -> EditorUiState) {
+        _state.update(transform)
+    }
+
+    internal fun syncHistoryState() {
         _state.update { it.copy(canUndo = history.canUndo, canRedo = history.canRedo) }
     }
 
@@ -764,9 +834,11 @@ class EditorViewModel(
         return PresentationSnapshot(
             bytes = bytes,
             mimeType = PageSnapshotRenderer.MIME_TYPE,
-            revision = "${page.id.value}:${page.inkStrokes.size}"
+            revision = page.snapshotRevision()
         )
     }
+
+    private fun Page.snapshotRevision(): String = "${id.value}:${inkStrokes.size}:${mathBlocks.size}:${shapes.size}"
 
     private fun notifyPageChanged() {
         if (_state.value.presentation !is PresentationUiState.Running) return
@@ -831,7 +903,7 @@ class EditorViewModel(
         return PresentationSnapshot(
             bytes = bytes,
             mimeType = PageSnapshotRenderer.MIME_TYPE,
-            revision = "${page.id.value}:${page.inkStrokes.size}"
+            revision = page.snapshotRevision()
         )
     }
 

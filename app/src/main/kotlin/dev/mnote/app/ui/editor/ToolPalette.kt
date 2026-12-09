@@ -7,6 +7,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,6 +21,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -68,6 +70,7 @@ import dev.mnote.app.ui.editor.chrome.PlacementBounds
 import kotlin.math.roundToInt
 
 private const val TOOLS_PER_ROW = 3
+private const val GEOMETRY_TOOLS_PER_ROW = 4
 
 @Composable
 internal fun ToolPaletteHost(
@@ -283,6 +286,8 @@ private fun ExpandedPalette(
             canRedo = state.canRedo
         )
         PaletteToolChips(toolConfig = toolConfig, actions = actions)
+        GeometryToolChips(toolConfig = toolConfig, actions = actions)
+        GeometryOptions(state = state, actions = actions.geometry)
         Row(horizontalArrangement = Arrangement.spacedBy(0.dp)) {
             InkColors.forEach { color ->
                 InkColorSwatch(
@@ -384,7 +389,7 @@ private fun PaletteHeader(
 @Composable
 private fun PaletteToolChips(toolConfig: InkToolConfig, actions: PaletteActions) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        DrawingTool.entries.chunked(TOOLS_PER_ROW).forEach { tools ->
+        InkTools.chunked(TOOLS_PER_ROW).forEach { tools ->
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 tools.forEach { tool ->
                     ToolChip(
@@ -396,6 +401,52 @@ private fun PaletteToolChips(toolConfig: InkToolConfig, actions: PaletteActions)
             }
         }
     }
+}
+
+@Composable
+private fun GeometryToolChips(toolConfig: InkToolConfig, actions: PaletteActions) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(
+            text = stringResource(R.string.geometry_tools),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        GeometryTools.chunked(GEOMETRY_TOOLS_PER_ROW).forEach { tools ->
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                tools.forEach { tool ->
+                    ToolChip(
+                        tool = tool,
+                        selected = tool == toolConfig.tool,
+                        onClick = { actions.ink.onToolSelected(tool) }
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun GeometryOptions(state: EditorUiState, actions: GeometryPaletteActions) {
+    Row(
+        modifier = Modifier.horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        FilterChip(
+            selected = state.snapEnabled,
+            onClick = { actions.onSnapEnabledChange(!state.snapEnabled) },
+            label = { Text(stringResource(R.string.geometry_snap)) }
+        )
+        FilterChip(
+            selected = state.fillShapes,
+            onClick = { actions.onFillShapesChange(!state.fillShapes) },
+            label = { Text(stringResource(R.string.geometry_fill)) }
+        )
+    }
+    Text(
+        text = stringResource(R.string.geometry_hint),
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant
+    )
 }
 
 @Composable

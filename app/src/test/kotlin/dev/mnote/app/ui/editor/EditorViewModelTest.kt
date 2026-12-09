@@ -4,10 +4,14 @@ import dev.mnote.app.ui.FakeNotebookRepository
 import dev.mnote.app.ui.MainDispatcherRule
 import dev.mnote.app.ui.editor.math.MathBlockDraft
 import dev.mnote.core.model.BrushSpec
+import dev.mnote.core.model.GeometryKind
+import dev.mnote.core.model.GeometryStyle
+import dev.mnote.core.model.NewGeometryShape
 import dev.mnote.core.model.NewInkStroke
 import dev.mnote.core.model.NotebookId
 import dev.mnote.core.model.PageSpec
 import dev.mnote.core.model.PageTemplate
+import dev.mnote.core.model.ShapePoint
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
@@ -360,6 +364,112 @@ class EditorViewModelTest {
         )
 
         assertTrue(viewModel.state.value.page?.mathBlocks.isNullOrEmpty())
+    }
+
+    @Test
+    fun `geometry shapes and labels can be inserted updated and deleted`() = runTest {
+        val repository = FakeNotebookRepository()
+        val created = repository.createNotebook(
+            "Geometry",
+            PageSpec.A4_PORTRAIT,
+            PageTemplate.GRID
+        )
+        val viewModel = EditorViewModel(created.notebook.id, repository)
+        val style = GeometryStyle(
+            strokeColorArgb = 0xFF1A1A1A.toInt(),
+            strokeWidthPt = 2.5f
+        )
+
+        viewModel.insertGeometryShape(
+            NewGeometryShape(
+                kind = GeometryKind.LINE,
+                points = listOf(ShapePoint(10f, 10f), ShapePoint(100f, 10f)),
+                style = style
+            )
+        )
+        val line = viewModel.state.value.page?.shapes?.single()
+        assertNotNull(line)
+        assertEquals(GeometryKind.LINE, line.kind)
+        assertEquals(1, repository.getPage(created.firstPage.id)?.shapes?.size)
+
+        viewModel.updateGeometryShape(
+            line.copy(points = listOf(ShapePoint(20f, 20f), ShapePoint(120f, 20f)))
+        )
+        assertEquals(20f, viewModel.state.value.page?.shapes?.single()?.points?.first()?.x)
+
+        viewModel.insertGeometryLabel(ShapePoint(50f, 60f), "A")
+        val label = viewModel.state.value.page?.shapes?.last()
+        assertNotNull(label)
+        assertEquals(GeometryKind.LABEL, label.kind)
+        assertEquals("A", label.text)
+        assertEquals(50f, label.points.single().x)
+
+        viewModel.deleteGeometryShape(line)
+        val remaining = viewModel.state.value.page?.shapes.orEmpty()
+        assertEquals(1, remaining.size)
+        assertEquals(GeometryKind.LABEL, remaining.single().kind)
+        assertEquals(1, repository.getPage(created.firstPage.id)?.shapes?.size)
+    }
+
+    @Test
+    fun `geometry edits participate in undo and redo`() = runTest {
+        val repository = FakeNotebookRepository()
+        val created = repository.createNotebook(
+            "Geometry",
+            PageSpec.A4_PORTRAIT,
+            PageTemplate.GRID
+        )
+        val viewModel = EditorViewModel(created.notebook.id, repository)
+        val style = GeometryStyle(
+            strokeColorArgb = 0xFF1A1A1A.toInt(),
+            strokeWidthPt = 2.5f
+        )
+
+        viewModel.insertGeometryShape(
+            NewGeometryShape(
+                kind = GeometryKind.LINE,
+                points = listOf(ShapePoint(10f, 10f), ShapePoint(100f, 10f)),
+                style = style
+            )
+        )
+        val inserted = viewModel.state.value.page?.shapes?.single()
+        assertNotNull(inserted)
+        assertTrue(viewModel.state.value.canUndo)
+
+        viewModel.undo()
+        assertTrue(viewModel.state.value.page?.shapes.isNullOrEmpty())
+        viewModel.redo()
+        assertEquals(inserted.id, viewModel.state.value.page?.shapes?.single()?.id)
+
+        val moved = inserted.copy(
+            points = listOf(ShapePoint(20f, 20f), ShapePoint(120f, 20f))
+        )
+        viewModel.updateGeometryShape(moved)
+        assertEquals(moved, viewModel.state.value.page?.shapes?.single())
+        viewModel.undo()
+        assertEquals(inserted, viewModel.state.value.page?.shapes?.single())
+
+        viewModel.deleteGeometryShape(inserted)
+        assertTrue(viewModel.state.value.page?.shapes.isNullOrEmpty())
+        viewModel.undo()
+        assertEquals(inserted, viewModel.state.value.page?.shapes?.single())
+    }
+
+    @Test
+    fun `geometry snap and fill toggles update the editor state`() = runTest {
+        val repository = FakeNotebookRepository()
+        val created = repository.createNotebook(
+            "Geometry",
+            PageSpec.A4_PORTRAIT,
+            PageTemplate.GRID
+        )
+        val viewModel = EditorViewModel(created.notebook.id, repository)
+
+        viewModel.setSnapEnabled(false)
+        viewModel.setFillShapes(true)
+
+        assertFalse(viewModel.state.value.snapEnabled)
+        assertTrue(viewModel.state.value.fillShapes)
     }
 
     @Test

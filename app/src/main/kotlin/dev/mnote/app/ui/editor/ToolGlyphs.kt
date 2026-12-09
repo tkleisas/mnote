@@ -17,6 +17,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.unit.dp
 
+@Suppress("CyclomaticComplexMethod")
 @Composable
 internal fun ToolGlyph(tool: DrawingTool, tint: Color) {
     Canvas(modifier = Modifier.size(30.dp)) {
@@ -26,8 +27,155 @@ internal fun ToolGlyph(tool: DrawingTool, tint: Color) {
             DrawingTool.ERASER -> drawEraserGlyph(tint)
             DrawingTool.LASSO -> drawLassoGlyph(tint)
             DrawingTool.PAN -> drawPanGlyph(tint)
+            DrawingTool.SELECT -> drawSelectGlyph(tint)
+            DrawingTool.LINE -> drawLineGlyph(tint)
+            DrawingTool.ARROW -> drawArrowGlyph(tint)
+            DrawingTool.RECTANGLE -> drawRectangleGlyph(tint)
+            DrawingTool.ELLIPSE -> drawEllipseGlyph(tint)
+            DrawingTool.CIRCLE -> drawCircleGlyph(tint)
+            DrawingTool.POLYGON -> drawPolygonGlyph(tint)
+            DrawingTool.ARC -> drawArcGlyph(tint)
+            DrawingTool.ANGLE -> drawAngleGlyph(tint)
+            DrawingTool.POINT -> drawPointGlyph(tint)
+            DrawingTool.LABEL -> drawLabelGlyph(tint)
         }
     }
+}
+
+private fun DrawScope.drawSelectGlyph(tint: Color) {
+    val path = Path().apply {
+        moveTo(size.width * 0.28f, size.height * 0.16f)
+        lineTo(size.width * 0.28f, size.height * 0.76f)
+        lineTo(size.width * 0.45f, size.height * 0.60f)
+        lineTo(size.width * 0.58f, size.height * 0.88f)
+        lineTo(size.width * 0.70f, size.height * 0.80f)
+        lineTo(size.width * 0.56f, size.height * 0.54f)
+        lineTo(size.width * 0.78f, size.height * 0.50f)
+        close()
+    }
+    drawPath(path, tint.copy(alpha = 0.22f))
+    drawPath(path, tint, style = Stroke(width = 2.2.dp.toPx()))
+}
+
+private fun DrawScope.drawLineGlyph(tint: Color) {
+    drawLine(
+        tint,
+        Offset(size.width * 0.16f, size.height * 0.82f),
+        Offset(size.width * 0.84f, size.height * 0.18f),
+        2.6.dp.toPx(),
+        cap = StrokeCap.Round
+    )
+}
+
+private fun DrawScope.drawArrowGlyph(tint: Color) {
+    val start = Offset(size.width * 0.14f, size.height * 0.84f)
+    val end = Offset(size.width * 0.82f, size.height * 0.20f)
+    drawLine(tint, start, end, 2.4.dp.toPx(), cap = StrokeCap.Round)
+    val head = Path().apply {
+        moveTo(end.x, end.y)
+        lineTo(size.width * 0.64f, size.height * 0.22f)
+        lineTo(size.width * 0.80f, size.height * 0.38f)
+        close()
+    }
+    drawPath(head, tint)
+}
+
+private fun DrawScope.drawRectangleGlyph(tint: Color) {
+    drawRect(
+        color = tint,
+        topLeft = Offset(size.width * 0.18f, size.height * 0.24f),
+        size = Size(size.width * 0.64f, size.height * 0.52f),
+        style = Stroke(width = 2.2.dp.toPx())
+    )
+}
+
+private fun DrawScope.drawEllipseGlyph(tint: Color) {
+    drawOval(
+        color = tint,
+        topLeft = Offset(size.width * 0.14f, size.height * 0.26f),
+        size = Size(size.width * 0.72f, size.height * 0.48f),
+        style = Stroke(width = 2.2.dp.toPx())
+    )
+}
+
+private fun DrawScope.drawCircleGlyph(tint: Color) {
+    drawCircle(
+        color = tint,
+        radius = size.minDimension * 0.32f,
+        center = Offset(size.width / 2f, size.height / 2f),
+        style = Stroke(width = 2.2.dp.toPx())
+    )
+}
+
+private fun DrawScope.drawPolygonGlyph(tint: Color) {
+    val path = Path().apply {
+        moveTo(size.width * 0.50f, size.height * 0.14f)
+        lineTo(size.width * 0.86f, size.height * 0.38f)
+        lineTo(size.width * 0.72f, size.height * 0.82f)
+        lineTo(size.width * 0.28f, size.height * 0.82f)
+        lineTo(size.width * 0.14f, size.height * 0.38f)
+        close()
+    }
+    drawPath(path, tint, style = Stroke(width = 2.2.dp.toPx()))
+}
+
+private fun DrawScope.drawArcGlyph(tint: Color) {
+    drawArc(
+        color = tint,
+        startAngle = 200f,
+        sweepAngle = 220f,
+        useCenter = false,
+        topLeft = Offset(size.width * 0.16f, size.height * 0.18f),
+        size = Size(size.width * 0.68f, size.height * 0.68f),
+        style = Stroke(width = 2.4.dp.toPx())
+    )
+}
+
+private fun DrawScope.drawAngleGlyph(tint: Color) {
+    val vertex = Offset(size.width * 0.18f, size.height * 0.82f)
+    drawLine(tint, vertex, Offset(size.width * 0.86f, size.height * 0.82f), 2.3.dp.toPx())
+    drawLine(tint, vertex, Offset(size.width * 0.62f, size.height * 0.18f), 2.3.dp.toPx())
+    drawArc(
+        color = tint,
+        startAngle = -65f,
+        sweepAngle = 65f,
+        useCenter = false,
+        topLeft = Offset(vertex.x, vertex.y - size.width * 0.28f),
+        size = Size(size.width * 0.28f, size.width * 0.28f),
+        style = Stroke(width = 2.dp.toPx())
+    )
+}
+
+private fun DrawScope.drawPointGlyph(tint: Color) {
+    drawCircle(tint, radius = 3.2.dp.toPx(), center = Offset(size.width / 2f, size.height / 2f))
+    drawCircle(
+        color = tint.copy(alpha = 0.5f),
+        radius = 9.dp.toPx(),
+        center = Offset(size.width / 2f, size.height / 2f),
+        style = Stroke(width = 1.6.dp.toPx())
+    )
+}
+
+private fun DrawScope.drawLabelGlyph(tint: Color) {
+    val stroke = 2.4.dp.toPx()
+    drawLine(
+        tint,
+        Offset(size.width * 0.30f, size.height * 0.82f),
+        Offset(size.width * 0.48f, size.height * 0.18f),
+        stroke
+    )
+    drawLine(
+        tint,
+        Offset(size.width * 0.48f, size.height * 0.18f),
+        Offset(size.width * 0.66f, size.height * 0.82f),
+        stroke
+    )
+    drawLine(
+        tint,
+        Offset(size.width * 0.37f, size.height * 0.57f),
+        Offset(size.width * 0.60f, size.height * 0.57f),
+        stroke
+    )
 }
 
 private fun DrawScope.drawPenGlyph(tint: Color) {

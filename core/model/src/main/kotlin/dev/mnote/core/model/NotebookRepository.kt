@@ -40,6 +40,14 @@ interface NotebookRepository {
 
     suspend fun deleteMathBlock(pageId: PageId, blockId: ItemId)
 
+    suspend fun appendGeometryShape(pageId: PageId, shape: NewGeometryShape): GeometryShape
+
+    suspend fun updateGeometryShape(pageId: PageId, shape: GeometryShape)
+
+    suspend fun deleteGeometryShape(pageId: PageId, shapeId: ItemId)
+
+    suspend fun restoreGeometryShapes(pageId: PageId, shapes: List<GeometryShape>)
+
     suspend fun updatePageNotes(pageId: PageId, notes: String)
 
     suspend fun deleteNotebook(id: NotebookId)

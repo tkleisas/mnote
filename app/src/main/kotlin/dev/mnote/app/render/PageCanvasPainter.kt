@@ -8,6 +8,7 @@ import android.graphics.Matrix
 import android.graphics.Paint
 import androidx.core.graphics.withMatrix
 import androidx.ink.rendering.android.canvas.CanvasStrokeRenderer
+import dev.mnote.app.geometry.GeometryRenderer
 import dev.mnote.app.math.MathBlockRenderer
 import dev.mnote.app.ui.editor.ink.toInkStroke
 import dev.mnote.core.model.Page
@@ -38,6 +39,9 @@ internal object PageCanvasPainter {
                     }
                 }
             }
+        }
+        page.shapes.forEach { shape ->
+            GeometryRenderer.draw(canvas, shape, scale)
         }
         page.mathBlocks.forEach { block ->
             MathBlockRenderer.draw(canvas, block, scale)

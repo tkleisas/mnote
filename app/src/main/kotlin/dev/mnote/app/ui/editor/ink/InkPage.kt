@@ -34,11 +34,14 @@ import dev.mnote.app.ui.editor.DrawingTool
 import dev.mnote.app.ui.editor.HIGHLIGHTER_ALPHA
 import dev.mnote.app.ui.editor.HIGHLIGHTER_SIZE_MULTIPLIER
 import dev.mnote.app.ui.editor.InkToolConfig
+import dev.mnote.app.ui.editor.geometry.GeometryLayer
+import dev.mnote.app.ui.editor.geometry.GeometryLayerOptions
+import dev.mnote.app.ui.editor.isGeometryTool
 import dev.mnote.app.ui.editor.math.MathBlockLayer
 import dev.mnote.core.model.NewInkStroke
 import dev.mnote.core.model.Page
 
-@Suppress("LongMethod")
+@Suppress("LongMethod", "CyclomaticComplexMethod")
 @Composable
 internal fun InkPage(
     page: Page,
@@ -131,6 +134,8 @@ internal fun InkPage(
                 onPan = onPan
             )
 
+            toolConfig.tool.isGeometryTool -> Unit
+
             else -> InkAuthoringLayer(
                 pageScale = pageScale,
                 brush = brush,
@@ -138,6 +143,18 @@ internal fun InkPage(
                 onStrokesFinished = callbacks.onStrokesFinished
             )
         }
+
+        GeometryLayer(
+            page = page,
+            pageScale = pageScale,
+            options = GeometryLayerOptions(
+                toolConfig = toolConfig,
+                snapEnabled = options.snapEnabled,
+                fillShapes = options.fillShapes,
+                actions = options.geometryActions
+            ),
+            interactive = !options.laserActive
+        )
 
         MathBlockLayer(
             blocks = page.mathBlocks,

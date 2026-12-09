@@ -1,8 +1,10 @@
 package dev.mnote.app.ui
 
+import dev.mnote.core.model.GeometryShape
 import dev.mnote.core.model.InkStroke
 import dev.mnote.core.model.ItemId
 import dev.mnote.core.model.MathBlock
+import dev.mnote.core.model.NewGeometryShape
 import dev.mnote.core.model.NewInkStroke
 import dev.mnote.core.model.NewMathBlock
 import dev.mnote.core.model.Notebook
@@ -22,6 +24,7 @@ class FakeNotebookRepository : NotebookRepository {
     private val pages = mutableMapOf<PageId, Page>()
     private val strokes = mutableMapOf<PageId, MutableList<InkStroke>>()
     private val mathBlocks = mutableMapOf<PageId, MutableList<MathBlock>>()
+    private val shapes = mutableMapOf<PageId, MutableList<GeometryShape>>()
     private var nextId = 0
 
     var failNextLoad = false
@@ -127,6 +130,9 @@ class FakeNotebookRepository : NotebookRepository {
         mathBlocks[duplicate.id] = mathBlocks[pageId].orEmpty().map { block ->
             block.copy(id = ItemId(id("math")))
         }.toMutableList()
+        shapes[duplicate.id] = shapes[pageId].orEmpty().map { shape ->
+            shape.copy(id = ItemId(id("shape")))
+        }.toMutableList()
         return duplicate
     }
 
@@ -137,6 +143,7 @@ class FakeNotebookRepository : NotebookRepository {
         pages.remove(pageId)
         strokes.remove(pageId)
         mathBlocks.remove(pageId)
+        shapes.remove(pageId)
         ordered.filterNot { it.id == pageId }.forEachIndexed { index, item ->
             pages[item.id] = item.copy(position = index)
         }
@@ -220,6 +227,43 @@ class FakeNotebookRepository : NotebookRepository {
         mathBlocks[pageId]?.removeAll { it.id == blockId }
     }
 
+    override suspend fun appendGeometryShape(pageId: PageId, shape: NewGeometryShape): GeometryShape {
+        val page = pages[pageId] ?: error("Page $pageId does not exist")
+        val saved = GeometryShape(
+            id = ItemId(id("shape")),
+            z = strokes[pageId].orEmpty().size +
+                mathBlocks[pageId].orEmpty().size +
+                shapes[pageId].orEmpty().size,
+            kind = shape.kind,
+            points = shape.points,
+            style = shape.style,
+            text = shape.text,
+            createdAt = Instant.parse("2026-12-08T10:03:00Z")
+        )
+        shapes.getOrPut(page.id) { mutableListOf() } += saved
+        return saved
+    }
+
+    override suspend fun updateGeometryShape(pageId: PageId, shape: GeometryShape) {
+        val list = shapes[pageId] ?: return
+        val index = list.indexOfFirst { it.id == shape.id }
+        if (index >= 0) {
+            list[index] = shape
+        }
+    }
+
+    override suspend fun deleteGeometryShape(pageId: PageId, shapeId: ItemId) {
+        shapes[pageId]?.removeAll { it.id == shapeId }
+    }
+
+    override suspend fun restoreGeometryShapes(pageId: PageId, shapes: List<GeometryShape>) {
+        if (shapes.isEmpty()) return
+        val list = this.shapes.getOrPut(pageId) { mutableListOf() }
+        list.removeAll { existing -> shapes.any { it.id == existing.id } }
+        list += shapes
+        list.sortBy { it.z }
+    }
+
     override suspend fun updatePageNotes(pageId: PageId, notes: String) {
         val page = pages[pageId] ?: return
         pages[pageId] = page.copy(notes = notes)
@@ -237,6 +281,7 @@ class FakeNotebookRepository : NotebookRepository {
                 pages.remove(it.id)
                 strokes.remove(it.id)
                 mathBlocks.remove(it.id)
+                shapes.remove(it.id)
             }
     }
 
@@ -247,7 +292,8 @@ class FakeNotebookRepository : NotebookRepository {
 
     private fun Page.withItems(): Page = copy(
         inkStrokes = strokes[id].orEmpty(),
-        mathBlocks = this@FakeNotebookRepository.mathBlocks[id].orEmpty()
+        mathBlocks = this@FakeNotebookRepository.mathBlocks[id].orEmpty(),
+        shapes = this@FakeNotebookRepository.shapes[id].orEmpty()
     )
 
     private fun id(prefix: String): String = "$prefix-${++nextId}"

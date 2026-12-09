@@ -4,10 +4,13 @@ import dev.mnote.core.data.db.MnoteDatabase
 import dev.mnote.core.data.db.Notebook as NotebookRow
 import dev.mnote.core.data.db.Page as PageRow
 import dev.mnote.core.data.db.PageItem as PageItemRow
+import dev.mnote.core.model.GeometryMath
+import dev.mnote.core.model.GeometryShape
 import dev.mnote.core.model.IdGenerator
 import dev.mnote.core.model.InkStroke
 import dev.mnote.core.model.ItemId
 import dev.mnote.core.model.MathBlock
+import dev.mnote.core.model.NewGeometryShape
 import dev.mnote.core.model.NewInkStroke
 import dev.mnote.core.model.NewMathBlock
 import dev.mnote.core.model.Notebook
@@ -398,6 +401,104 @@ class SqlDelightNotebookRepository(
         }
     }
 
+    override suspend fun appendGeometryShape(pageId: PageId, shape: NewGeometryShape): GeometryShape = write {
+        val now = clock.instant()
+        val nowMillis = now.toEpochMilli()
+        val id = ItemId(idGenerator.newId())
+        var z = 0
+        val bounds = GeometryMath.bounds(shape.kind, shape.points, shape.text)
+
+        database.transaction {
+            val page = queries.selectPageById(pageId.value).executeAsOneOrNull()
+                ?: error("Page ${pageId.value} does not exist")
+            z = queries.nextPageItemZ(pageId.value).executeAsOne().toInt()
+            queries.insertPageItem(
+                id.value,
+                pageId.value,
+                z.toLong(),
+                GEOMETRY_ITEM_KIND,
+                GeometryPayloadCodec.encode(shape),
+                bounds.left.toDouble(),
+                bounds.top.toDouble(),
+                bounds.right.toDouble(),
+                bounds.bottom.toDouble(),
+                nowMillis
+            )
+            queries.touchPage(nowMillis, pageId.value)
+            queries.touchNotebook(nowMillis, page.notebookId)
+        }
+
+        GeometryShape(
+            id = id,
+            z = z,
+            kind = shape.kind,
+            points = shape.points,
+            style = shape.style,
+            text = shape.text,
+            createdAt = now
+        )
+    }
+
+    override suspend fun updateGeometryShape(pageId: PageId, shape: GeometryShape) {
+        write {
+            val page = queries.selectPageById(pageId.value).executeAsOneOrNull() ?: return@write
+            val now = clock.instant().toEpochMilli()
+            val bounds = GeometryMath.bounds(shape)
+            database.transaction {
+                queries.updatePageItem(
+                    GeometryPayloadCodec.encode(shape),
+                    bounds.left.toDouble(),
+                    bounds.top.toDouble(),
+                    bounds.right.toDouble(),
+                    bounds.bottom.toDouble(),
+                    pageId.value,
+                    shape.id.value
+                )
+                queries.touchPage(now, pageId.value)
+                queries.touchNotebook(now, page.notebookId)
+            }
+        }
+    }
+
+    override suspend fun deleteGeometryShape(pageId: PageId, shapeId: ItemId) {
+        write {
+            val page = queries.selectPageById(pageId.value).executeAsOneOrNull() ?: return@write
+            val now = clock.instant().toEpochMilli()
+            database.transaction {
+                queries.deletePageItem(pageId.value, shapeId.value)
+                queries.touchPage(now, pageId.value)
+                queries.touchNotebook(now, page.notebookId)
+            }
+        }
+    }
+
+    override suspend fun restoreGeometryShapes(pageId: PageId, shapes: List<GeometryShape>) {
+        if (shapes.isEmpty()) return
+        write {
+            val page = queries.selectPageById(pageId.value).executeAsOneOrNull() ?: return@write
+            val now = clock.instant().toEpochMilli()
+            database.transaction {
+                shapes.forEach { shape ->
+                    val bounds = GeometryMath.bounds(shape)
+                    queries.insertPageItem(
+                        shape.id.value,
+                        pageId.value,
+                        shape.z.toLong(),
+                        GEOMETRY_ITEM_KIND,
+                        GeometryPayloadCodec.encode(shape),
+                        bounds.left.toDouble(),
+                        bounds.top.toDouble(),
+                        bounds.right.toDouble(),
+                        bounds.bottom.toDouble(),
+                        shape.createdAt.toEpochMilli()
+                    )
+                }
+                queries.touchPage(now, pageId.value)
+                queries.touchNotebook(now, page.notebookId)
+            }
+        }
+    }
+
     override suspend fun updatePageNotes(pageId: PageId, notes: String) {
         write {
             val page = queries.selectPageById(pageId.value).executeAsOneOrNull() ?: return@write
@@ -488,12 +589,15 @@ class SqlDelightNotebookRepository(
     private fun PageRow.toDomain(): Page {
         val items = queries.selectPageItems(id).executeAsList()
         items.forEach { item ->
-            check(item.kind == INK_ITEM_KIND || item.kind == MATH_ITEM_KIND) {
-                "Unsupported page item kind: ${item.kind}"
-            }
+            check(
+                item.kind == INK_ITEM_KIND ||
+                    item.kind == MATH_ITEM_KIND ||
+                    item.kind == GEOMETRY_ITEM_KIND
+            ) { "Unsupported page item kind: ${item.kind}" }
         }
         val strokes = items.filter { it.kind == INK_ITEM_KIND }.map { it.toInkStroke() }
         val math = items.filter { it.kind == MATH_ITEM_KIND }.map { it.toMathBlock() }
+        val shapes = items.filter { it.kind == GEOMETRY_ITEM_KIND }.map { it.toGeometryShape() }
         return Page(
             id = PageId(id),
             notebookId = NotebookId(notebookId),
@@ -502,7 +606,8 @@ class SqlDelightNotebookRepository(
             background = PageTemplate.valueOf(background),
             notes = notes,
             inkStrokes = strokes,
-            mathBlocks = math
+            mathBlocks = math,
+            shapes = shapes
         )
     }
 
@@ -530,6 +635,19 @@ class SqlDelightNotebookRepository(
             svg = decoded.svg,
             svgWidth = decoded.svgWidth,
             svgHeight = decoded.svgHeight,
+            createdAt = Instant.ofEpochMilli(createdAt)
+        )
+    }
+
+    private fun PageItemRow.toGeometryShape(): GeometryShape {
+        val decoded = GeometryPayloadCodec.decode(payload).shape
+        return GeometryShape(
+            id = ItemId(id),
+            z = z.toInt(),
+            kind = decoded.kind,
+            points = decoded.points,
+            style = decoded.style,
+            text = decoded.text,
             createdAt = Instant.ofEpochMilli(createdAt)
         )
     }

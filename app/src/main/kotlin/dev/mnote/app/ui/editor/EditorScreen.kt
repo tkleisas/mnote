@@ -46,6 +46,8 @@ import dev.mnote.app.settings.PaletteMode
 import dev.mnote.app.settings.PaletteSide
 import dev.mnote.app.settings.SettingsRepository
 import dev.mnote.app.ui.editor.chrome.ImmersiveSystemBars
+import dev.mnote.app.ui.editor.geometry.GeometryActions
+import dev.mnote.app.ui.editor.geometry.GeometryLabelDialog
 import dev.mnote.app.ui.editor.ink.InkCallbacks
 import dev.mnote.app.ui.editor.ink.PageInkSurface
 import dev.mnote.app.ui.editor.ink.PageSurfaceOptions
@@ -57,6 +59,7 @@ import dev.mnote.core.model.NotebookRepository
 import dev.mnote.core.model.Page
 import dev.mnote.core.model.PageId
 import dev.mnote.core.model.PageSummary
+import dev.mnote.core.model.ShapePoint
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -100,6 +103,7 @@ private fun EditorScreenContent(
     }
     var showPresentation by rememberSaveable { mutableStateOf(false) }
     var focusMode by rememberSaveable { mutableStateOf(false) }
+    var labelPoint by remember { mutableStateOf<ShapePoint?>(null) }
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val exportLauncher = rememberPdfExportLauncher(viewModel::exportPdf)
@@ -143,6 +147,12 @@ private fun EditorScreenContent(
                 showMath = true
             },
             onMove = viewModel::moveMathBlock
+        ),
+        geometryActions = GeometryActions(
+            onInsert = viewModel::insertGeometryShape,
+            onUpdate = viewModel::updateGeometryShape,
+            onDelete = viewModel::deleteGeometryShape,
+            onLabel = { labelPoint = it }
         )
     )
 
@@ -172,6 +182,17 @@ private fun EditorScreenContent(
             editingMathId = null
         }
     )
+
+    val pendingLabel = labelPoint
+    if (pendingLabel != null) {
+        GeometryLabelDialog(
+            onConfirm = { text ->
+                viewModel.insertGeometryLabel(pendingLabel, text)
+                labelPoint = null
+            },
+            onDismiss = { labelPoint = null }
+        )
+    }
 }
 
 private data class EditorActions(
@@ -215,13 +236,15 @@ private data class EditorChrome(
     val callbacks: ChromeCallbacks
 )
 
+@Suppress("LongMethod")
 @Composable
 private fun EditorContent(
     state: EditorUiState,
     snackbarHostState: SnackbarHostState,
     viewModel: EditorViewModel,
     chrome: EditorChrome,
-    mathActions: MathBlockActions
+    mathActions: MathBlockActions,
+    geometryActions: GeometryActions
 ) {
     var pageAreaPercent by remember { mutableIntStateOf(0) }
     val context = LocalContext.current
@@ -253,7 +276,10 @@ private fun EditorContent(
             onPageAreaFractionChanged = { fraction ->
                 pageAreaPercent = (fraction * 100f).roundToInt()
             },
-            mathActions = mathActions,
+            pageActions = PageContentActions(
+                math = mathActions,
+                geometry = geometryActions
+            ),
             modifier = pageModifier
         )
         EditorChromeOverlay(state = state, viewModel = viewModel, chrome = chrome)
@@ -348,6 +374,10 @@ private fun paletteActions(
         onToolSelected = viewModel::selectTool,
         onColorSelected = viewModel::selectColor,
         onSizeSelected = viewModel::selectSize
+    ),
+    geometry = GeometryPaletteActions(
+        onSnapEnabledChange = viewModel::setSnapEnabled,
+        onFillShapesChange = viewModel::setFillShapes
     ),
     placement = PlacementActions(
         onEdgePlacement = chrome.callbacks.onPaletteEdgePlacement,
@@ -549,13 +579,15 @@ private fun FocusRevealHandle(side: PaletteSide, onClick: () -> Unit) {
     }
 }
 
+private data class PageContentActions(val math: MathBlockActions, val geometry: GeometryActions)
+
 @Composable
 private fun EditorBody(
     state: EditorUiState,
     viewModel: EditorViewModel,
     contentPadding: PaddingValues,
     onPageAreaFractionChanged: (Float) -> Unit,
-    mathActions: MathBlockActions,
+    pageActions: PageContentActions,
     modifier: Modifier = Modifier
 ) {
     Box(modifier = modifier) {
@@ -587,7 +619,10 @@ private fun EditorBody(
                     inkHistoryRevision = state.inkHistoryRevision,
                     pageView = state.pageView,
                     onPageViewChange = viewModel::setPageView,
-                    mathActions = mathActions,
+                    mathActions = pageActions.math,
+                    geometryActions = pageActions.geometry,
+                    snapEnabled = state.snapEnabled,
+                    fillShapes = state.fillShapes,
                     onPageAreaFractionChanged = onPageAreaFractionChanged
                 ),
                 modifier = Modifier.fillMaxSize()

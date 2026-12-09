@@ -62,12 +62,24 @@ internal fun InkColorSwatch(colorArgb: Int, selected: Boolean, label: String, on
     }
 }
 
+@Suppress("CyclomaticComplexMethod")
 internal fun DrawingTool.labelRes(): Int = when (this) {
     DrawingTool.PEN -> R.string.tool_pen
     DrawingTool.HIGHLIGHTER -> R.string.tool_highlighter
     DrawingTool.ERASER -> R.string.tool_eraser
     DrawingTool.LASSO -> R.string.tool_lasso
     DrawingTool.PAN -> R.string.tool_pan
+    DrawingTool.SELECT -> R.string.tool_select
+    DrawingTool.LINE -> R.string.tool_line
+    DrawingTool.ARROW -> R.string.tool_arrow
+    DrawingTool.RECTANGLE -> R.string.tool_rectangle
+    DrawingTool.ELLIPSE -> R.string.tool_ellipse
+    DrawingTool.CIRCLE -> R.string.tool_circle
+    DrawingTool.POLYGON -> R.string.tool_polygon
+    DrawingTool.ARC -> R.string.tool_arc
+    DrawingTool.ANGLE -> R.string.tool_angle
+    DrawingTool.POINT -> R.string.tool_point
+    DrawingTool.LABEL -> R.string.tool_label
 }
 
 internal fun colorLabelRes(colorArgb: Int): Int = when (colorArgb) {

@@ -2,12 +2,16 @@ package dev.mnote.core.data
 
 import dev.mnote.core.data.db.MnoteDatabase
 import dev.mnote.core.model.BrushSpec
+import dev.mnote.core.model.GeometryKind
+import dev.mnote.core.model.GeometryStyle
 import dev.mnote.core.model.IdGenerator
+import dev.mnote.core.model.NewGeometryShape
 import dev.mnote.core.model.NewInkStroke
 import dev.mnote.core.model.NewMathBlock
 import dev.mnote.core.model.NotebookRepository
 import dev.mnote.core.model.PageSpec
 import dev.mnote.core.model.PageTemplate
+import dev.mnote.core.model.ShapePoint
 import dev.mnote.core.model.UuidIdGenerator
 import io.kotest.assertions.throwables.shouldThrow
 import java.nio.file.Path
@@ -359,6 +363,64 @@ class SqlDelightNotebookRepositoryTest {
             repository.deleteMathBlock(created.firstPage.id, saved.id)
 
             assertTrue(repository.getPage(created.firstPage.id)?.mathBlocks.isNullOrEmpty())
+        }
+    }
+
+    @Test
+    fun `geometry shapes can be added updated and deleted`() = runTest {
+        inMemoryDatabase().use { testDb ->
+            val repository = repository(
+                database = testDb.database,
+                ids = SequenceIdGenerator("notebook-1", "page-1", "shape-1")
+            )
+            val created = repository.createNotebook(
+                title = "Geometry",
+                spec = PageSpec.A4_PORTRAIT,
+                template = PageTemplate.GRID
+            )
+            val draft = NewGeometryShape(
+                kind = GeometryKind.RECTANGLE,
+                points = listOf(ShapePoint(10f, 20f), ShapePoint(70f, 50f)),
+                style = GeometryStyle(
+                    strokeColorArgb = 0xFF1A1A1A.toInt(),
+                    strokeWidthPt = 2f
+                )
+            )
+
+            val saved = repository.appendGeometryShape(created.firstPage.id, draft)
+            assertEquals("shape-1", saved.id.value)
+            assertEquals(0, saved.z)
+            assertEquals(1, repository.getPage(created.firstPage.id)?.shapes?.size)
+
+            val row = testDb.database.mnoteQueries
+                .selectPageItems(created.firstPage.id.value)
+                .executeAsList()
+                .single { it.kind == GEOMETRY_ITEM_KIND }
+            assertEquals(10.0, row.minX)
+            assertEquals(20.0, row.minY)
+            assertEquals(70.0, row.maxX)
+            assertEquals(50.0, row.maxY)
+
+            repository.updateGeometryShape(
+                created.firstPage.id,
+                saved.copy(points = listOf(ShapePoint(30f, 40f), ShapePoint(90f, 70f)))
+            )
+
+            val updated = repository.getPage(created.firstPage.id)?.shapes?.single()
+            assertNotNull(updated)
+            assertEquals(30f, updated.points[0].x)
+            assertEquals(90f, updated.points[1].x)
+
+            repository.deleteGeometryShape(created.firstPage.id, saved.id)
+
+            assertTrue(repository.getPage(created.firstPage.id)?.shapes.isNullOrEmpty())
+
+            repository.restoreGeometryShapes(created.firstPage.id, listOf(saved))
+
+            assertEquals(
+                saved.id,
+                repository.getPage(created.firstPage.id)?.shapes?.single()?.id
+            )
         }
     }
 

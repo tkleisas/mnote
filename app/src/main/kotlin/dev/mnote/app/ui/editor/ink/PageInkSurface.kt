@@ -95,7 +95,10 @@ internal fun PageInkSurface(
                     laserActive = options.laserActive,
                     historyRevision = options.inkHistoryRevision,
                     cacheDryInk = options.pageView.zoom == dev.mnote.app.ui.editor.PageViewState.MIN_ZOOM,
-                    mathActions = options.mathActions
+                    mathActions = options.mathActions,
+                    geometryActions = options.geometryActions,
+                    snapEnabled = options.snapEnabled,
+                    fillShapes = options.fillShapes
                 ),
                 onPan = { dx, dy ->
                     val current = options.pageView

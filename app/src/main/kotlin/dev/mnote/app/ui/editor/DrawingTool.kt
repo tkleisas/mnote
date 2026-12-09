@@ -5,8 +5,69 @@ enum class DrawingTool {
     HIGHLIGHTER,
     ERASER,
     LASSO,
-    PAN
+    PAN,
+    SELECT,
+    LINE,
+    ARROW,
+    RECTANGLE,
+    ELLIPSE,
+    CIRCLE,
+    POLYGON,
+    ARC,
+    ANGLE,
+    POINT,
+    LABEL
 }
+
+val DrawingTool.isGeometryTool: Boolean
+    get() = this == DrawingTool.SELECT || this in GeometryTools
+
+val DrawingTool.isInkTool: Boolean
+    get() = this == DrawingTool.PEN || this == DrawingTool.HIGHLIGHTER
+
+val DrawingTool.isDragGeometryTool: Boolean
+    get() = this in DragGeometryTools
+
+val DrawingTool.isTapGeometryTool: Boolean
+    get() = this in TapGeometryTools
+
+val InkTools: List<DrawingTool> = listOf(
+    DrawingTool.PEN,
+    DrawingTool.HIGHLIGHTER,
+    DrawingTool.ERASER,
+    DrawingTool.LASSO,
+    DrawingTool.PAN
+)
+
+val GeometryTools: List<DrawingTool> = listOf(
+    DrawingTool.SELECT,
+    DrawingTool.LINE,
+    DrawingTool.ARROW,
+    DrawingTool.RECTANGLE,
+    DrawingTool.ELLIPSE,
+    DrawingTool.CIRCLE,
+    DrawingTool.POLYGON,
+    DrawingTool.ARC,
+    DrawingTool.ANGLE,
+    DrawingTool.POINT,
+    DrawingTool.LABEL
+)
+
+private val DragGeometryTools = listOf(
+    DrawingTool.LINE,
+    DrawingTool.ARROW,
+    DrawingTool.RECTANGLE,
+    DrawingTool.ELLIPSE,
+    DrawingTool.CIRCLE
+)
+
+private val TapGeometryTools = listOf(
+    DrawingTool.POLYGON,
+    DrawingTool.ARC,
+    DrawingTool.ANGLE,
+    DrawingTool.POINT,
+    DrawingTool.LABEL
+)
 
 data class InkToolConfig(val tool: DrawingTool, val colorArgb: Int, val sizePt: Float)
 

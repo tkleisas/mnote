@@ -1,8 +1,8 @@
 package dev.mnote.app.ui.editor
 
-internal class StrokeHistory(private val limit: Int = DEFAULT_LIMIT) {
-    private val undoStack = ArrayDeque<StrokeEdit>()
-    private val redoStack = ArrayDeque<StrokeEdit>()
+internal class PageHistory(private val limit: Int = DEFAULT_LIMIT) {
+    private val undoStack = ArrayDeque<PageEdit>()
+    private val redoStack = ArrayDeque<PageEdit>()
 
     val canUndo: Boolean
         get() = undoStack.isNotEmpty()
@@ -10,7 +10,7 @@ internal class StrokeHistory(private val limit: Int = DEFAULT_LIMIT) {
     val canRedo: Boolean
         get() = redoStack.isNotEmpty()
 
-    fun record(edit: StrokeEdit) {
+    fun record(edit: PageEdit) {
         undoStack.addLast(edit)
         while (undoStack.size > limit) {
             undoStack.removeFirst()
@@ -18,15 +18,15 @@ internal class StrokeHistory(private val limit: Int = DEFAULT_LIMIT) {
         redoStack.clear()
     }
 
-    fun takeUndo(): StrokeEdit? = undoStack.removeLastOrNull()
+    fun takeUndo(): PageEdit? = undoStack.removeLastOrNull()
 
-    fun takeRedo(): StrokeEdit? = redoStack.removeLastOrNull()
+    fun takeRedo(): PageEdit? = redoStack.removeLastOrNull()
 
-    fun pushRedo(edit: StrokeEdit) {
+    fun pushRedo(edit: PageEdit) {
         redoStack.addLast(edit)
     }
 
-    fun pushUndo(edit: StrokeEdit) {
+    fun pushUndo(edit: PageEdit) {
         undoStack.addLast(edit)
     }
 

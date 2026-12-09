@@ -5,9 +5,15 @@ import dev.mnote.app.settings.PaletteSide
 internal data class PaletteActions(
     val onExpandedChange: (Boolean) -> Unit,
     val ink: InkActions,
+    val geometry: GeometryPaletteActions,
     val placement: PlacementActions,
     val history: HistoryActions,
     val zoom: ZoomActions
+)
+
+internal data class GeometryPaletteActions(
+    val onSnapEnabledChange: (Boolean) -> Unit,
+    val onFillShapesChange: (Boolean) -> Unit
 )
 
 internal data class ZoomActions(val onZoomIn: () -> Unit, val onZoomOut: () -> Unit, val onFit: () -> Unit)
