@@ -34,6 +34,7 @@ import dev.mnote.app.ui.editor.DrawingTool
 import dev.mnote.app.ui.editor.HIGHLIGHTER_ALPHA
 import dev.mnote.app.ui.editor.HIGHLIGHTER_SIZE_MULTIPLIER
 import dev.mnote.app.ui.editor.InkToolConfig
+import dev.mnote.app.ui.editor.math.MathBlockLayer
 import dev.mnote.core.model.NewInkStroke
 import dev.mnote.core.model.Page
 
@@ -137,6 +138,13 @@ internal fun InkPage(
                 onStrokesFinished = callbacks.onStrokesFinished
             )
         }
+
+        MathBlockLayer(
+            blocks = page.mathBlocks,
+            pageScale = pageScale,
+            actions = options.mathActions,
+            interactive = !options.laserActive && isLiveInkTool(toolConfig.tool)
+        )
     }
 }
 

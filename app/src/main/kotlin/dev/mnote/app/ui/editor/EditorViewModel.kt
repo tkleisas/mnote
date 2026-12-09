@@ -9,9 +9,12 @@ import dev.mnote.app.export.NotebookPdfExporter
 import dev.mnote.app.logging.AndroidAppLogger
 import dev.mnote.app.logging.AppLogger
 import dev.mnote.app.presentation.PageSnapshotRenderer
+import dev.mnote.app.ui.editor.math.MathBlockDraft
 import dev.mnote.core.model.InkStroke
 import dev.mnote.core.model.ItemId
+import dev.mnote.core.model.MathBlock
 import dev.mnote.core.model.NewInkStroke
+import dev.mnote.core.model.NewMathBlock
 import dev.mnote.core.model.NotebookId
 import dev.mnote.core.model.NotebookRepository
 import dev.mnote.core.model.Page
@@ -503,6 +506,149 @@ class EditorViewModel(
         }
     }
 
+    fun insertMathBlock(draft: MathBlockDraft) {
+        val page = _state.value.page ?: return
+        val (width, height) = fittedMathSize(draft, page) ?: return
+        val x = ((page.spec.widthPt - width) / 2f).coerceAtLeast(0f)
+        val y = ((page.spec.heightPt - height) / 2f).coerceAtLeast(0f)
+        val block = NewMathBlock(
+            x = x,
+            y = y,
+            width = width,
+            height = height,
+            latex = draft.latex,
+            svg = draft.svg,
+            svgWidth = draft.svgWidth,
+            svgHeight = draft.svgHeight
+        )
+
+        viewModelScope.launch {
+            runCatching { repository.appendMathBlock(page.id, block) }
+                .onSuccess { saved ->
+                    _state.update { current ->
+                        if (current.page?.id != page.id) return@update current
+                        current.copy(
+                            page = current.page.copy(
+                                mathBlocks = current.page.mathBlocks + saved
+                            ),
+                            error = null
+                        )
+                    }
+                    invalidateThumbnail(page.id)
+                    presentation.notifyContentChanged()
+                }
+                .onFailure {
+                    _state.update { it.copy(error = EditorError.SAVE_FAILED) }
+                }
+        }
+    }
+
+    fun updateMathBlock(block: MathBlock, draft: MathBlockDraft) {
+        val page = _state.value.page ?: return
+        val (width, height) = fittedMathSize(draft, page) ?: return
+        val x = block.x.coerceIn(0f, (page.spec.widthPt - width).coerceAtLeast(0f))
+        val y = block.y.coerceIn(0f, (page.spec.heightPt - height).coerceAtLeast(0f))
+        val updated = block.copy(
+            x = x,
+            y = y,
+            width = width,
+            height = height,
+            latex = draft.latex,
+            svg = draft.svg,
+            svgWidth = draft.svgWidth,
+            svgHeight = draft.svgHeight
+        )
+
+        viewModelScope.launch {
+            runCatching { repository.updateMathBlock(page.id, updated) }
+                .onSuccess {
+                    _state.update { current ->
+                        if (current.page?.id != page.id) return@update current
+                        current.copy(
+                            page = current.page.copy(
+                                mathBlocks = current.page.mathBlocks.map {
+                                    if (it.id == updated.id) updated else it
+                                }
+                            ),
+                            error = null
+                        )
+                    }
+                    invalidateThumbnail(page.id)
+                    presentation.notifyContentChanged()
+                }
+                .onFailure {
+                    _state.update { it.copy(error = EditorError.SAVE_FAILED) }
+                }
+        }
+    }
+
+    fun moveMathBlock(blockId: ItemId, x: Float, y: Float) {
+        val page = _state.value.page ?: return
+        val block = page.mathBlocks.firstOrNull { it.id == blockId } ?: return
+        val moved = block.copy(
+            x = x.coerceIn(0f, (page.spec.widthPt - block.width).coerceAtLeast(0f)),
+            y = y.coerceIn(0f, (page.spec.heightPt - block.height).coerceAtLeast(0f))
+        )
+        _state.update { current ->
+            if (current.page?.id != page.id) return@update current
+            current.copy(
+                page = current.page.copy(
+                    mathBlocks = current.page.mathBlocks.map {
+                        if (it.id == blockId) moved else it
+                    }
+                )
+            )
+        }
+        viewModelScope.launch {
+            runCatching { repository.updateMathBlock(page.id, moved) }
+                .onSuccess {
+                    invalidateThumbnail(page.id)
+                    presentation.notifyContentChanged()
+                }
+                .onFailure {
+                    _state.update { it.copy(error = EditorError.SAVE_FAILED) }
+                }
+        }
+    }
+
+    fun deleteMathBlock(block: MathBlock) {
+        val page = _state.value.page ?: return
+        viewModelScope.launch {
+            runCatching { repository.deleteMathBlock(page.id, block.id) }
+                .onSuccess {
+                    _state.update { current ->
+                        if (current.page?.id != page.id) return@update current
+                        current.copy(
+                            page = current.page.copy(
+                                mathBlocks = current.page.mathBlocks.filterNot {
+                                    it.id == block.id
+                                }
+                            ),
+                            error = null
+                        )
+                    }
+                    invalidateThumbnail(page.id)
+                    presentation.notifyContentChanged()
+                }
+                .onFailure {
+                    _state.update { it.copy(error = EditorError.SAVE_FAILED) }
+                }
+        }
+    }
+
+    private fun fittedMathSize(draft: MathBlockDraft, page: Page): Pair<Float, Float>? {
+        if (!draft.hasUsableViewport()) return null
+        val maxWidth = page.spec.widthPt * MATH_MAX_PAGE_FRACTION
+        val maxHeight = page.spec.heightPt * MATH_MAX_PAGE_FRACTION
+        val scale = minOf(1f, maxWidth / draft.svgWidth, maxHeight / draft.svgHeight)
+        return (draft.svgWidth * scale) to (draft.svgHeight * scale)
+    }
+
+    private fun MathBlockDraft.hasUsableViewport(): Boolean {
+        if (!svgWidth.isFinite() || !svgHeight.isFinite()) return false
+        return svgWidth > 0f && svgHeight > 0f
+    }
+
     fun saveNotes(notes: String) {
         val page = _state.value.page ?: return
         viewModelScope.launch {
@@ -721,6 +867,7 @@ class EditorViewModel(
     companion object {
         private const val PREVIEW_SCALE = 0.5f
         private const val THUMBNAIL_SCALE = 0.35f
+        private const val MATH_MAX_PAGE_FRACTION = 0.8f
 
         fun factory(
             notebookId: NotebookId,

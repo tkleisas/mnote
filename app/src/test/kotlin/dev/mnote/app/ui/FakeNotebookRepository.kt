@@ -2,7 +2,9 @@ package dev.mnote.app.ui
 
 import dev.mnote.core.model.InkStroke
 import dev.mnote.core.model.ItemId
+import dev.mnote.core.model.MathBlock
 import dev.mnote.core.model.NewInkStroke
+import dev.mnote.core.model.NewMathBlock
 import dev.mnote.core.model.Notebook
 import dev.mnote.core.model.NotebookId
 import dev.mnote.core.model.NotebookRepository
@@ -19,6 +21,7 @@ class FakeNotebookRepository : NotebookRepository {
     private val notebooks = mutableListOf<Notebook>()
     private val pages = mutableMapOf<PageId, Page>()
     private val strokes = mutableMapOf<PageId, MutableList<InkStroke>>()
+    private val mathBlocks = mutableMapOf<PageId, MutableList<MathBlock>>()
     private var nextId = 0
 
     var failNextLoad = false
@@ -75,7 +78,7 @@ class FakeNotebookRepository : NotebookRepository {
         }
     }
 
-    override suspend fun getPage(id: PageId): Page? = pages[id]?.withStrokes()
+    override suspend fun getPage(id: PageId): Page? = pages[id]?.withItems()
 
     override suspend fun getFirstPage(notebookId: NotebookId): Page? = pagesFor(notebookId).firstOrNull()
 
@@ -121,6 +124,9 @@ class FakeNotebookRepository : NotebookRepository {
         strokes[duplicate.id] = strokes[pageId].orEmpty().map { stroke ->
             stroke.copy(id = ItemId(id("stroke")))
         }.toMutableList()
+        mathBlocks[duplicate.id] = mathBlocks[pageId].orEmpty().map { block ->
+            block.copy(id = ItemId(id("math")))
+        }.toMutableList()
         return duplicate
     }
 
@@ -130,6 +136,7 @@ class FakeNotebookRepository : NotebookRepository {
         check(ordered.size > 1) { "Cannot delete the last page of a notebook" }
         pages.remove(pageId)
         strokes.remove(pageId)
+        mathBlocks.remove(pageId)
         ordered.filterNot { it.id == pageId }.forEachIndexed { index, item ->
             pages[item.id] = item.copy(position = index)
         }
@@ -182,6 +189,37 @@ class FakeNotebookRepository : NotebookRepository {
         pageStrokes.removeAll { it.id in strokeIds }
     }
 
+    override suspend fun appendMathBlock(pageId: PageId, block: NewMathBlock): MathBlock {
+        val page = pages[pageId] ?: error("Page $pageId does not exist")
+        val saved = MathBlock(
+            id = ItemId(id("math")),
+            z = strokes[pageId].orEmpty().size + mathBlocks[pageId].orEmpty().size,
+            x = block.x,
+            y = block.y,
+            width = block.width,
+            height = block.height,
+            latex = block.latex,
+            svg = block.svg,
+            svgWidth = block.svgWidth,
+            svgHeight = block.svgHeight,
+            createdAt = Instant.parse("2026-12-08T10:02:00Z")
+        )
+        mathBlocks.getOrPut(page.id) { mutableListOf() } += saved
+        return saved
+    }
+
+    override suspend fun updateMathBlock(pageId: PageId, block: MathBlock) {
+        val list = mathBlocks[pageId] ?: return
+        val index = list.indexOfFirst { it.id == block.id }
+        if (index >= 0) {
+            list[index] = block
+        }
+    }
+
+    override suspend fun deleteMathBlock(pageId: PageId, blockId: ItemId) {
+        mathBlocks[pageId]?.removeAll { it.id == blockId }
+    }
+
     override suspend fun updatePageNotes(pageId: PageId, notes: String) {
         val page = pages[pageId] ?: return
         pages[pageId] = page.copy(notes = notes)
@@ -198,15 +236,19 @@ class FakeNotebookRepository : NotebookRepository {
             .forEach {
                 pages.remove(it.id)
                 strokes.remove(it.id)
+                mathBlocks.remove(it.id)
             }
     }
 
     private fun pagesFor(notebookId: NotebookId): List<Page> = pages.values
         .filter { it.notebookId == notebookId }
         .sortedBy { it.position }
-        .map { it.withStrokes() }
+        .map { it.withItems() }
 
-    private fun Page.withStrokes(): Page = copy(inkStrokes = strokes[id].orEmpty())
+    private fun Page.withItems(): Page = copy(
+        inkStrokes = strokes[id].orEmpty(),
+        mathBlocks = this@FakeNotebookRepository.mathBlocks[id].orEmpty()
+    )
 
     private fun id(prefix: String): String = "$prefix-${++nextId}"
 }

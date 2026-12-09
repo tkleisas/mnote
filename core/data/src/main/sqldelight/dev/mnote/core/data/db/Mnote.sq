@@ -117,3 +117,8 @@ DELETE FROM pageItem WHERE pageId = ? AND id = ?;
 
 updatePageItemPayload:
 UPDATE pageItem SET payload = ? WHERE pageId = ? AND id = ?;
+
+updatePageItem:
+UPDATE pageItem
+SET payload = ?, minX = ?, minY = ?, maxX = ?, maxY = ?
+WHERE pageId = ? AND id = ?;

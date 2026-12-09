@@ -49,8 +49,12 @@ import dev.mnote.app.ui.editor.chrome.ImmersiveSystemBars
 import dev.mnote.app.ui.editor.ink.InkCallbacks
 import dev.mnote.app.ui.editor.ink.PageInkSurface
 import dev.mnote.app.ui.editor.ink.PageSurfaceOptions
+import dev.mnote.app.ui.editor.math.MathBlockActions
+import dev.mnote.app.ui.editor.math.MathBlockDialog
+import dev.mnote.core.model.MathBlock
 import dev.mnote.core.model.NotebookId
 import dev.mnote.core.model.NotebookRepository
+import dev.mnote.core.model.Page
 import dev.mnote.core.model.PageId
 import dev.mnote.core.model.PageSummary
 import kotlin.math.roundToInt
@@ -76,6 +80,7 @@ fun EditorScreen(
     )
 }
 
+@Suppress("LongMethod")
 @Composable
 private fun EditorScreenContent(
     viewModel: EditorViewModel,
@@ -88,6 +93,11 @@ private fun EditorScreenContent(
     )
     var showPages by rememberSaveable { mutableStateOf(false) }
     var showNotes by rememberSaveable { mutableStateOf(false) }
+    var showMath by rememberSaveable { mutableStateOf(false) }
+    var editingMathId by rememberSaveable { mutableStateOf<String?>(null) }
+    val editingMath = editingMathId?.let { id ->
+        state.page?.mathBlocks?.firstOrNull { it.id.value == id }
+    }
     var showPresentation by rememberSaveable { mutableStateOf(false) }
     var focusMode by rememberSaveable { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
@@ -118,10 +128,21 @@ private fun EditorScreenContent(
                 onBack = stopAndBack,
                 onPages = { showPages = true },
                 onNotes = { showNotes = true },
+                onMath = {
+                    editingMathId = null
+                    showMath = true
+                },
                 onPresent = { showPresentation = true },
                 onExport = { exportLauncher.launch(suggestedPdfName(state.notebookTitle)) }
             ),
             callbacks = chromeCallbacks(scope, settingsRepository) { focusMode = it }
+        ),
+        mathActions = MathBlockActions(
+            onEdit = {
+                editingMathId = it.id.value
+                showMath = true
+            },
+            onMove = viewModel::moveMathBlock
         )
     )
 
@@ -140,12 +161,24 @@ private fun EditorScreenContent(
         onSave = viewModel::saveNotes,
         onDismiss = { showNotes = false }
     )
+
+    MathBlockHost(
+        show = showMath,
+        page = state.page,
+        editing = editingMath,
+        viewModel = viewModel,
+        onDismiss = {
+            showMath = false
+            editingMathId = null
+        }
+    )
 }
 
 private data class EditorActions(
     val onBack: () -> Unit,
     val onPages: () -> Unit,
     val onNotes: () -> Unit,
+    val onMath: () -> Unit,
     val onPresent: () -> Unit,
     val onExport: () -> Unit
 )
@@ -187,7 +220,8 @@ private fun EditorContent(
     state: EditorUiState,
     snackbarHostState: SnackbarHostState,
     viewModel: EditorViewModel,
-    chrome: EditorChrome
+    chrome: EditorChrome,
+    mathActions: MathBlockActions
 ) {
     var pageAreaPercent by remember { mutableIntStateOf(0) }
     val context = LocalContext.current
@@ -219,6 +253,7 @@ private fun EditorContent(
             onPageAreaFractionChanged = { fraction ->
                 pageAreaPercent = (fraction * 100f).roundToInt()
             },
+            mathActions = mathActions,
             modifier = pageModifier
         )
         EditorChromeOverlay(state = state, viewModel = viewModel, chrome = chrome)
@@ -272,6 +307,7 @@ private fun EditorChromeOverlay(state: EditorUiState, viewModel: EditorViewModel
                 onBack = chrome.actions.onBack,
                 onPages = chrome.actions.onPages,
                 onNotes = chrome.actions.onNotes,
+                onMath = chrome.actions.onMath,
                 onPresent = chrome.actions.onPresent,
                 onExport = chrome.actions.onExport,
                 onFocus = { chrome.callbacks.onFocusModeChange(true) }
@@ -366,6 +402,36 @@ private fun PresenterOverlay(
             )
         }
     }
+}
+
+@Composable
+private fun MathBlockHost(
+    show: Boolean,
+    page: Page?,
+    editing: MathBlock?,
+    viewModel: EditorViewModel,
+    onDismiss: () -> Unit
+) {
+    if (!show || page == null) return
+    MathBlockDialog(
+        initialLatex = editing?.latex.orEmpty(),
+        editing = editing != null,
+        onConfirm = { draft ->
+            if (editing == null) {
+                viewModel.insertMathBlock(draft)
+            } else {
+                viewModel.updateMathBlock(editing, draft)
+            }
+            onDismiss()
+        },
+        onDelete = editing?.let { block ->
+            {
+                viewModel.deleteMathBlock(block)
+                onDismiss()
+            }
+        },
+        onDismiss = onDismiss
+    )
 }
 
 @Composable
@@ -489,6 +555,7 @@ private fun EditorBody(
     viewModel: EditorViewModel,
     contentPadding: PaddingValues,
     onPageAreaFractionChanged: (Float) -> Unit,
+    mathActions: MathBlockActions,
     modifier: Modifier = Modifier
 ) {
     Box(modifier = modifier) {
@@ -520,6 +587,7 @@ private fun EditorBody(
                     inkHistoryRevision = state.inkHistoryRevision,
                     pageView = state.pageView,
                     onPageViewChange = viewModel::setPageView,
+                    mathActions = mathActions,
                     onPageAreaFractionChanged = onPageAreaFractionChanged
                 ),
                 modifier = Modifier.fillMaxSize()

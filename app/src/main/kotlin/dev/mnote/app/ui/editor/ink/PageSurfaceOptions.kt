@@ -3,6 +3,7 @@ package dev.mnote.app.ui.editor.ink
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.ui.unit.dp
 import dev.mnote.app.ui.editor.PageViewState
+import dev.mnote.app.ui.editor.math.MathBlockActions
 
 internal data class PageSurfaceOptions(
     val contentPadding: PaddingValues = PaddingValues(0.dp),
@@ -11,6 +12,7 @@ internal data class PageSurfaceOptions(
     val inkHistoryRevision: Int = 0,
     val pageView: PageViewState = PageViewState(),
     val onPageViewChange: ((PageViewState) -> Unit)? = null,
+    val mathActions: MathBlockActions = MathBlockActions(),
     val onPageAreaFractionChanged: ((Float) -> Unit)? = null
 )
 
@@ -18,5 +20,6 @@ internal data class InkPageOptions(
     val liveInkEnabled: Boolean,
     val laserActive: Boolean,
     val historyRevision: Int,
-    val cacheDryInk: Boolean
+    val cacheDryInk: Boolean,
+    val mathActions: MathBlockActions
 )

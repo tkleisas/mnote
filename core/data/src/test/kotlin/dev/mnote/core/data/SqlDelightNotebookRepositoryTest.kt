@@ -4,6 +4,7 @@ import dev.mnote.core.data.db.MnoteDatabase
 import dev.mnote.core.model.BrushSpec
 import dev.mnote.core.model.IdGenerator
 import dev.mnote.core.model.NewInkStroke
+import dev.mnote.core.model.NewMathBlock
 import dev.mnote.core.model.NotebookRepository
 import dev.mnote.core.model.PageSpec
 import dev.mnote.core.model.PageTemplate
@@ -314,6 +315,50 @@ class SqlDelightNotebookRepositoryTest {
             shouldThrow<IllegalStateException> {
                 repository.deletePage(created.firstPage.id)
             }
+        }
+    }
+
+    @Test
+    fun `math blocks can be added updated and deleted`() = runTest {
+        inMemoryDatabase().use { testDb ->
+            val repository = repository(
+                database = testDb.database,
+                ids = SequenceIdGenerator("notebook-1", "page-1", "math-1")
+            )
+            val created = repository.createNotebook(
+                title = "Math",
+                spec = PageSpec.A4_PORTRAIT,
+                template = PageTemplate.DOTTED
+            )
+            val draft = NewMathBlock(
+                x = 10f,
+                y = 20f,
+                width = 120f,
+                height = 60f,
+                latex = "x^2",
+                svg = "<svg width=\"120\" height=\"60\"></svg>",
+                svgWidth = 120f,
+                svgHeight = 60f
+            )
+
+            val saved = repository.appendMathBlock(created.firstPage.id, draft)
+            assertEquals("math-1", saved.id.value)
+            assertEquals(0, saved.z)
+            assertEquals(1, repository.getPage(created.firstPage.id)?.mathBlocks?.size)
+
+            repository.updateMathBlock(
+                created.firstPage.id,
+                saved.copy(x = 30f, y = 40f, latex = "x^3")
+            )
+
+            val updated = repository.getPage(created.firstPage.id)?.mathBlocks?.single()
+            assertNotNull(updated)
+            assertEquals(30f, updated.x)
+            assertEquals("x^3", updated.latex)
+
+            repository.deleteMathBlock(created.firstPage.id, saved.id)
+
+            assertTrue(repository.getPage(created.firstPage.id)?.mathBlocks.isNullOrEmpty())
         }
     }
 

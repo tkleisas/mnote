@@ -7,7 +7,9 @@ import dev.mnote.core.data.db.PageItem as PageItemRow
 import dev.mnote.core.model.IdGenerator
 import dev.mnote.core.model.InkStroke
 import dev.mnote.core.model.ItemId
+import dev.mnote.core.model.MathBlock
 import dev.mnote.core.model.NewInkStroke
+import dev.mnote.core.model.NewMathBlock
 import dev.mnote.core.model.Notebook
 import dev.mnote.core.model.NotebookId
 import dev.mnote.core.model.NotebookRepository
@@ -323,6 +325,79 @@ class SqlDelightNotebookRepository(
         }
     }
 
+    override suspend fun appendMathBlock(pageId: PageId, block: NewMathBlock): MathBlock = write {
+        val now = clock.instant()
+        val nowMillis = now.toEpochMilli()
+        val id = ItemId(idGenerator.newId())
+        var z = 0
+
+        database.transaction {
+            val page = queries.selectPageById(pageId.value).executeAsOneOrNull()
+                ?: error("Page ${pageId.value} does not exist")
+            z = queries.nextPageItemZ(pageId.value).executeAsOne().toInt()
+            queries.insertPageItem(
+                id.value,
+                pageId.value,
+                z.toLong(),
+                MATH_ITEM_KIND,
+                MathPayloadCodec.encode(block),
+                block.x.toDouble(),
+                block.y.toDouble(),
+                (block.x + block.width).toDouble(),
+                (block.y + block.height).toDouble(),
+                nowMillis
+            )
+            queries.touchPage(nowMillis, pageId.value)
+            queries.touchNotebook(nowMillis, page.notebookId)
+        }
+
+        MathBlock(
+            id = id,
+            z = z,
+            x = block.x,
+            y = block.y,
+            width = block.width,
+            height = block.height,
+            latex = block.latex,
+            svg = block.svg,
+            svgWidth = block.svgWidth,
+            svgHeight = block.svgHeight,
+            createdAt = now
+        )
+    }
+
+    override suspend fun updateMathBlock(pageId: PageId, block: MathBlock) {
+        write {
+            val page = queries.selectPageById(pageId.value).executeAsOneOrNull() ?: return@write
+            val now = clock.instant().toEpochMilli()
+            database.transaction {
+                queries.updatePageItem(
+                    MathPayloadCodec.encode(block),
+                    block.x.toDouble(),
+                    block.y.toDouble(),
+                    (block.x + block.width).toDouble(),
+                    (block.y + block.height).toDouble(),
+                    pageId.value,
+                    block.id.value
+                )
+                queries.touchPage(now, pageId.value)
+                queries.touchNotebook(now, page.notebookId)
+            }
+        }
+    }
+
+    override suspend fun deleteMathBlock(pageId: PageId, blockId: ItemId) {
+        write {
+            val page = queries.selectPageById(pageId.value).executeAsOneOrNull() ?: return@write
+            val now = clock.instant().toEpochMilli()
+            database.transaction {
+                queries.deletePageItem(pageId.value, blockId.value)
+                queries.touchPage(now, pageId.value)
+                queries.touchNotebook(now, page.notebookId)
+            }
+        }
+    }
+
     override suspend fun updatePageNotes(pageId: PageId, notes: String) {
         write {
             val page = queries.selectPageById(pageId.value).executeAsOneOrNull() ?: return@write
@@ -412,12 +487,13 @@ class SqlDelightNotebookRepository(
 
     private fun PageRow.toDomain(): Page {
         val items = queries.selectPageItems(id).executeAsList()
-        val strokes = items.map { item ->
-            check(item.kind == INK_ITEM_KIND) {
+        items.forEach { item ->
+            check(item.kind == INK_ITEM_KIND || item.kind == MATH_ITEM_KIND) {
                 "Unsupported page item kind: ${item.kind}"
             }
-            item.toInkStroke()
         }
+        val strokes = items.filter { it.kind == INK_ITEM_KIND }.map { it.toInkStroke() }
+        val math = items.filter { it.kind == MATH_ITEM_KIND }.map { it.toMathBlock() }
         return Page(
             id = PageId(id),
             notebookId = NotebookId(notebookId),
@@ -425,7 +501,8 @@ class SqlDelightNotebookRepository(
             spec = PageSpec(width.toFloat(), height.toFloat()),
             background = PageTemplate.valueOf(background),
             notes = notes,
-            inkStrokes = strokes
+            inkStrokes = strokes,
+            mathBlocks = math
         )
     }
 
@@ -436,6 +513,23 @@ class SqlDelightNotebookRepository(
             z = z.toInt(),
             input = decoded.input,
             brush = decoded.brush,
+            createdAt = Instant.ofEpochMilli(createdAt)
+        )
+    }
+
+    private fun PageItemRow.toMathBlock(): MathBlock {
+        val decoded = MathPayloadCodec.decode(payload).block
+        return MathBlock(
+            id = ItemId(id),
+            z = z.toInt(),
+            x = decoded.x,
+            y = decoded.y,
+            width = decoded.width,
+            height = decoded.height,
+            latex = decoded.latex,
+            svg = decoded.svg,
+            svgWidth = decoded.svgWidth,
+            svgHeight = decoded.svgHeight,
             createdAt = Instant.ofEpochMilli(createdAt)
         )
     }

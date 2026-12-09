@@ -123,6 +123,9 @@ private fun ExpandedNotebookChip(
             TextButton(onClick = { run(actions.onPages) }) {
                 Text(stringResource(R.string.pages_title))
             }
+            TextButton(onClick = { run(actions.onMath) }) {
+                Text(stringResource(R.string.math_action))
+            }
             TextButton(onClick = { run(actions.onNotes) }) {
                 Text(stringResource(R.string.notes))
             }

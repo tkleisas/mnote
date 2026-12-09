@@ -2,6 +2,7 @@ package dev.mnote.app.ui.editor
 
 import dev.mnote.app.ui.FakeNotebookRepository
 import dev.mnote.app.ui.MainDispatcherRule
+import dev.mnote.app.ui.editor.math.MathBlockDraft
 import dev.mnote.core.model.BrushSpec
 import dev.mnote.core.model.NewInkStroke
 import dev.mnote.core.model.NotebookId
@@ -275,6 +276,90 @@ class EditorViewModelTest {
 
         assertFalse(viewModel.state.value.canUndo)
         assertFalse(viewModel.state.value.canRedo)
+    }
+
+    @Test
+    fun `math blocks can be inserted edited moved and deleted`() = runTest {
+        val repository = FakeNotebookRepository()
+        val created = repository.createNotebook(
+            "Math",
+            PageSpec.A4_PORTRAIT,
+            PageTemplate.DOTTED
+        )
+        val viewModel = EditorViewModel(created.notebook.id, repository)
+        val draft = MathBlockDraft(
+            latex = "x^2",
+            svg = "<svg width=\"100\" height=\"50\"></svg>",
+            svgWidth = 100f,
+            svgHeight = 50f
+        )
+
+        viewModel.insertMathBlock(draft)
+        val inserted = viewModel.state.value.page?.mathBlocks?.single()
+        assertNotNull(inserted)
+        assertEquals("x^2", inserted.latex)
+
+        viewModel.updateMathBlock(
+            inserted,
+            draft.copy(latex = "x^3", svgWidth = 120f)
+        )
+        assertEquals("x^3", viewModel.state.value.page?.mathBlocks?.single()?.latex)
+
+        viewModel.moveMathBlock(inserted.id, 200f, 300f)
+        assertEquals(200f, viewModel.state.value.page?.mathBlocks?.single()?.x)
+        assertEquals(300f, viewModel.state.value.page?.mathBlocks?.single()?.y)
+
+        viewModel.deleteMathBlock(inserted)
+        assertTrue(viewModel.state.value.page?.mathBlocks.isNullOrEmpty())
+        assertTrue(repository.getPage(created.firstPage.id)?.mathBlocks.isNullOrEmpty())
+    }
+
+    @Test
+    fun `oversized math drafts are scaled down to fit the page`() = runTest {
+        val repository = FakeNotebookRepository()
+        val created = repository.createNotebook(
+            "Math",
+            PageSpec.A4_PORTRAIT,
+            PageTemplate.DOTTED
+        )
+        val viewModel = EditorViewModel(created.notebook.id, repository)
+
+        viewModel.insertMathBlock(
+            MathBlockDraft(
+                latex = "\\begin{matrix}a\\\\b\\\\c\\end{matrix}",
+                svg = "<svg width=\"1000\" height=\"5000\"></svg>",
+                svgWidth = 1000f,
+                svgHeight = 5000f
+            )
+        )
+
+        val block = viewModel.state.value.page?.mathBlocks?.single()
+        assertNotNull(block)
+        assertTrue(block.width <= 0.8f * PageSpec.A4_PORTRAIT.widthPt)
+        assertTrue(block.height <= 0.8f * PageSpec.A4_PORTRAIT.heightPt)
+        assertEquals(1000f / 5000f, block.width / block.height, 0.001f)
+    }
+
+    @Test
+    fun `math drafts without a usable viewport are ignored`() = runTest {
+        val repository = FakeNotebookRepository()
+        val created = repository.createNotebook(
+            "Math",
+            PageSpec.A4_PORTRAIT,
+            PageTemplate.DOTTED
+        )
+        val viewModel = EditorViewModel(created.notebook.id, repository)
+
+        viewModel.insertMathBlock(
+            MathBlockDraft(
+                latex = "x^2",
+                svg = "<svg></svg>",
+                svgWidth = 0f,
+                svgHeight = 0f
+            )
+        )
+
+        assertTrue(viewModel.state.value.page?.mathBlocks.isNullOrEmpty())
     }
 
     @Test

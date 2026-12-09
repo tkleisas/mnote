@@ -74,6 +74,15 @@
     <string name="next_page_preview">Προεπισκόπηση επόμενης σελίδας</string>
     <string name="next_page_label">Επόμενη · σελίδα %1$d</string>
     <string name="notes">Σημειώσεις</string>
+    <string name="math_action">Μαθηματικά</string>
+    <string name="math_block_title">Μαθηματικό μπλοκ</string>
+    <string name="math_latex_label">LaTeX</string>
+    <string name="math_preview">Προεπισκόπηση</string>
+    <string name="math_preview_empty">Γράψτε LaTeX για προεπισκόπηση.</string>
+    <string name="math_insert">Εισαγωγή</string>
+    <string name="math_update">Ενημέρωση</string>
+    <string name="math_delete">Διαγραφή μαθηματικού μπλοκ</string>
+    <string name="math_render_error">Δεν ήταν δυνατή η απόδοση του τύπου. Ελέγξτε το LaTeX και δοκιμάστε ξανά.</string>
     <string name="speaker_notes_title">Σημειώσεις ομιλητή</string>
     <string name="speaker_notes_hint">Σημειώσεις για αυτή τη σελίδα…</string>
     <string name="speaker_notes_save">Αποθήκευση σημειώσεων</string>

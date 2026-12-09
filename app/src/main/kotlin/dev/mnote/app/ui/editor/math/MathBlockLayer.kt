@@ -1,0 +1,99 @@
+package dev.mnote.app.ui.editor.math
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.drag
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.IntOffset
+import dev.mnote.app.math.MathBlockRenderer
+import dev.mnote.core.model.ItemId
+import dev.mnote.core.model.MathBlock
+import kotlin.math.roundToInt
+
+@Composable
+internal fun MathBlockLayer(
+    blocks: List<MathBlock>,
+    pageScale: Float,
+    actions: MathBlockActions,
+    interactive: Boolean,
+    modifier: Modifier = Modifier
+) {
+    Box(modifier = modifier.fillMaxSize()) {
+        blocks.forEach { block ->
+            MathBlockBox(block, pageScale, actions, interactive)
+        }
+    }
+}
+
+@Composable
+private fun MathBlockBox(block: MathBlock, pageScale: Float, actions: MathBlockActions, interactive: Boolean) {
+    var dragOffset by remember(block.id) { mutableStateOf(Offset.Zero) }
+    val density = LocalDensity.current
+    val width = with(density) { (block.width * pageScale).toDp() }
+    val height = with(density) { (block.height * pageScale).toDp() }
+
+    val interaction = if (interactive) {
+        Modifier.pointerInput(block.id, pageScale) {
+            awaitEachGesture {
+                val down = awaitFirstDown(requireUnconsumed = false)
+                var total = Offset.Zero
+                drag(down.id) { change ->
+                    total += change.positionChange()
+                    dragOffset = total
+                    change.consume()
+                }
+                if (total.getDistance() < viewConfiguration.touchSlop) {
+                    actions.onEdit(block)
+                } else {
+                    actions.onMove(
+                        block.id,
+                        block.x + total.x / pageScale,
+                        block.y + total.y / pageScale
+                    )
+                }
+                dragOffset = Offset.Zero
+                down.consume()
+            }
+        }
+    } else {
+        Modifier
+    }
+
+    Box(
+        modifier = Modifier
+            .offset {
+                IntOffset(
+                    x = (block.x * pageScale + dragOffset.x).roundToInt(),
+                    y = (block.y * pageScale + dragOffset.y).roundToInt()
+                )
+            }
+            .size(width = width, height = height)
+            .semantics { contentDescription = block.latex }
+            .then(interaction)
+    ) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            MathBlockRenderer.draw(
+                canvas = drawContext.canvas.nativeCanvas,
+                block = block.copy(x = 0f, y = 0f),
+                scale = pageScale
+            )
+        }
+    }
+}

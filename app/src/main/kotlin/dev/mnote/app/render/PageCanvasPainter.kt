@@ -8,6 +8,7 @@ import android.graphics.Matrix
 import android.graphics.Paint
 import androidx.core.graphics.withMatrix
 import androidx.ink.rendering.android.canvas.CanvasStrokeRenderer
+import dev.mnote.app.math.MathBlockRenderer
 import dev.mnote.app.ui.editor.ink.toInkStroke
 import dev.mnote.core.model.Page
 import dev.mnote.core.model.PageTemplate
@@ -27,16 +28,19 @@ internal object PageCanvasPainter {
 
     fun draw(canvas: Canvas, page: Page, scale: Float = 1f) {
         drawBackground(canvas, page, scale)
-        if (page.inkStrokes.isEmpty()) return
-
-        val inkMatrix = Matrix().apply { setScale(scale, scale) }
-        val renderer = CanvasStrokeRenderer.create()
-        page.inkStrokes.forEach { inkStroke ->
-            inkStroke.toInkStroke()?.let { stroke ->
-                canvas.withMatrix(inkMatrix) {
-                    renderer.draw(this, stroke, inkMatrix)
+        if (page.inkStrokes.isNotEmpty()) {
+            val inkMatrix = Matrix().apply { setScale(scale, scale) }
+            val renderer = CanvasStrokeRenderer.create()
+            page.inkStrokes.forEach { inkStroke ->
+                inkStroke.toInkStroke()?.let { stroke ->
+                    canvas.withMatrix(inkMatrix) {
+                        renderer.draw(this, stroke, inkMatrix)
+                    }
                 }
             }
+        }
+        page.mathBlocks.forEach { block ->
+            MathBlockRenderer.draw(canvas, block, scale)
         }
     }
 

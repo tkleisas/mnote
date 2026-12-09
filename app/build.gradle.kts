@@ -89,13 +89,12 @@ dependencies {
     implementation(libs.androidx.ink.storage)
     implementation(libs.androidx.ink.nativeloader)
 
-    debugImplementation(libs.huarangmeng.latex.renderer)
-    debugImplementation(libs.huarangmeng.latex.fonts.katex)
-
     implementation(libs.androidx.datastore.preferences)
     implementation(libs.appcash.sqldelight.android.driver)
     implementation(libs.zxing.core)
     implementation(libs.kotlinx.coroutines.android)
+    implementation(libs.huarangmeng.latex.renderer)
+    implementation(libs.huarangmeng.latex.fonts.katex)
 
     testImplementation(kotlin("test"))
     testImplementation(libs.junit4)

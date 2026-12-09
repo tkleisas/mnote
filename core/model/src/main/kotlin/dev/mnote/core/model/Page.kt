@@ -7,7 +7,8 @@ data class Page(
     val spec: PageSpec,
     val background: PageTemplate,
     val notes: String,
-    val inkStrokes: List<InkStroke>
+    val inkStrokes: List<InkStroke>,
+    val mathBlocks: List<MathBlock> = emptyList()
 )
 
 data class PageSummary(val id: PageId, val position: Int)
