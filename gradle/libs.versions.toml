@@ -12,6 +12,8 @@ lifecycle = "2.8.7"
 dataStore = "1.1.7"
 ink = "1.0.0"
 latex = "1.7.6"
+ktor = "3.6.2"
+slf4j = "2.0.17"
 sqldelight = "2.4.1"
 coroutines = "1.11.0"
 serialization = "1.13.0"
@@ -53,6 +55,13 @@ androidx-ink-nativeloader = { group = "androidx.ink", name = "ink-nativeloader",
 
 huarangmeng-latex-renderer = { group = "io.github.huarangmeng", name = "latex-renderer", version.ref = "latex" }
 huarangmeng-latex-fonts-katex = { group = "io.github.huarangmeng", name = "latex-fonts-katex", version.ref = "latex" }
+
+ktor-server-core = { group = "io.ktor", name = "ktor-server-core-jvm", version.ref = "ktor" }
+ktor-server-cio = { group = "io.ktor", name = "ktor-server-cio-jvm", version.ref = "ktor" }
+ktor-server-websockets = { group = "io.ktor", name = "ktor-server-websockets-jvm", version.ref = "ktor" }
+ktor-server-test-host = { group = "io.ktor", name = "ktor-server-test-host-jvm", version.ref = "ktor" }
+ktor-client-websockets = { group = "io.ktor", name = "ktor-client-websockets-jvm", version.ref = "ktor" }
+slf4j-nop = { group = "org.slf4j", name = "slf4j-nop", version.ref = "slf4j" }
 
 appcash-sqldelight-runtime = { group = "app.cash.sqldelight", name = "runtime", version.ref = "sqldelight" }
 appcash-sqldelight-android-driver = { group = "app.cash.sqldelight", name = "android-driver", version.ref = "sqldelight" }

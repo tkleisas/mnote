@@ -34,6 +34,16 @@
     <string name="delete_notebook_title">Διαγραφή σημειωματάριου;</string>
     <string name="delete_notebook_message">Αυτό διαγράφει το «%1$s» και όλες τις σελίδες του. Δεν αναιρείται.</string>
     <string name="pages_title">Σελίδες</string>
+    <string name="present">Παρουσίαση</string>
+    <string name="presentation_intro">Μοιραστείτε αυτή τη σελίδα με ένα πρόγραμμα περιήγησης στο ίδιο δίκτυο. Η προβολή είναι μόνο για ανάγνωση.</string>
+    <string name="presentation_start">Έναρξη παρουσίασης</string>
+    <string name="presentation_starting">Εκκίνηση…</string>
+    <string name="presentation_stop">Διακοπή</string>
+    <string name="presentation_live">Η παρουσίαση είναι ενεργή</string>
+    <string name="presentation_url_hint">Ανοίξτε αυτή τη διεύθυνση σε ένα πρόγραμμα περιήγησης στο ίδιο δίκτυο:</string>
+    <string name="presentation_keep_open">Μπορείτε να κλείσετε αυτό το παράθυρο και να συνεχίσετε να γράφετε. Η προβολή ανανεώνεται μετά από κάθε αποθηκευμένη πινελιά ή αλλαγή σελίδας.</string>
+    <string name="presentation_error">Δεν ήταν δυνατή η έναρξη του διακομιστή παρουσίασης.</string>
+    <string name="presentation_network_hint">Βεβαιωθείτε ότι το tablet είναι συνδεδεμένο σε Wi-Fi και δοκιμάστε ξανά.</string>
     <string name="export_pdf">Εξαγωγή PDF</string>
     <string name="pdf_exported">Το PDF εξήχθη</string>
     <string name="pdf_export_failed">Η εξαγωγή PDF απέτυχε</string>

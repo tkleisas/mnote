@@ -1,6 +1,6 @@
 # ADR 0005 — Presentation architecture
 
-- Status: Accepted
+- Status: Accepted; snapshot PoC implemented in ADR 0008
 - Date: 2026-12-08
 
 ## Context

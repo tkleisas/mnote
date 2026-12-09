@@ -33,8 +33,8 @@ Tablet (Android 16)                              PC (Windows/Linux)
 | `:render` | One Canvas-based page renderer used by screen, thumbnails, PDF, and presentation snapshots |
 | `:math` | LaTeX model, parser, layout, renderer adapter, symbol palette |
 | `:geometry` | Shape model, snapping, measurements, recognition |
-| `:present:server` | Ktor server, WebSocket protocol, session registry, discovery |
-| `:viewer` | Bundled TypeScript/Canvas2D browser viewer |
+| `:present:server` | Ktor CIO server, token routes, WebSocket refresh events, bundled viewer |
+| `:viewer` | Bundled TypeScript/Canvas2D browser viewer; currently inside `:present:server` for the PoC |
 
 Features never depend on each other. They depend on `core` and the domain
 libraries. `:app` wires everything together. `:core:model` has no Android types.
@@ -108,15 +108,20 @@ itself is an implementation detail.
 
 See [ADR 0005](adr/0005-presentation.md).
 
-- Tablet runs a Ktor server and advertises a URL and QR code.
+- Tablet runs a Ktor CIO server and shows a tokenised LAN URL. QR pairing is
+  deferred.
 - Viewer is a small bundled web app; no PC installation.
-- The tablet renders the current page to a high-resolution snapshot (WebP) and
-  serves it over HTTP. WebSocket messages handle page changes, live ink deltas,
-  laser pointer, blank/black/white, and reconnect.
-- Live annotations are drawn as a vector overlay on top of the snapshot; the
+- The tablet renders the current page to a 2× WebP snapshot using the same
+  painter as PDF export. The snapshot route is token-protected and `no-store`.
+- A WebSocket currently sends `refresh` after page selection, page addition,
+  ink save, and erase. Live ink deltas, laser pointer, blank/black/white, and
+  reconnect/resync are the next protocol step.
+- Live annotations will be vector overlays on top of the snapshot; the
   snapshot is refreshed after committed edits.
 - Presenter view on the tablet shows current page, next page, speaker notes,
   timer, pen/laser controls. The audience sees only the clean page.
+- PoC details and limitations are recorded in
+  [ADR 0008](adr/0008-presentation-snapshot-poc.md).
 - This is not screen mirroring: no presenter chrome leaks, no video codec
   artifacts, and the audience view can be preloaded.
 - Fallbacks: tablet hotspot, USB tethering, then PDF export. HDMI output is only

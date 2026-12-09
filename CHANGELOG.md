@@ -7,7 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
-_Nothing yet._
+### Added
+
+- Token-protected Ktor presentation server on the tablet, serving a 2× WebP
+  snapshot of the current page and a bundled browser viewer.
+- WebSocket refresh events after page selection, page addition, ink save, and
+  erase. The viewer reconnects with backoff and refetches the snapshot.
+- Present dialog with start/stop controls and the tablet's LAN address, in
+  English and Greek.
+
+### Changed
+
+- PDF export and presentation snapshots share one `PageCanvasPainter`; the
+  painter now accepts an output scale.
 
 ## [0.1.1] - 2026-12-09
 

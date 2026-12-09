@@ -22,6 +22,21 @@ class ArchitectureTest {
     }
 
     @Test
+    fun `presentation server does not depend on Android`() {
+        val files = Konsist.scopeFromProject()
+            .files
+            .filter { it.path.replace('\\', '/').contains("/present/server/src/main/") }
+
+        assertTrue(files.size >= 4, "Expected to scan presentation server sources, found ${files.size}")
+        files.assertFalse { file ->
+            file.imports.any { import ->
+                import.name.startsWith("android.") ||
+                    import.name.startsWith("androidx.")
+            }
+        }
+    }
+
+    @Test
     fun `production files stay below one thousand lines`() {
         val files = Konsist.scopeFromProject()
             .files

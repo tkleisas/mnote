@@ -1,0 +1,107 @@
+package dev.mnote.present.server
+
+import io.ktor.client.plugins.websocket.WebSockets
+import io.ktor.client.plugins.websocket.webSocket
+import io.ktor.client.request.get
+import io.ktor.client.statement.bodyAsBytes
+import io.ktor.client.statement.bodyAsText
+import io.ktor.http.ContentType
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.contentType
+import io.ktor.server.testing.testApplication
+import io.ktor.websocket.Frame
+import io.ktor.websocket.readText
+import kotlin.test.Test
+import kotlin.test.assertContentEquals
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.withTimeout
+
+class PresentationServerTest {
+    private val token = "test-token"
+    private val snapshot = PresentationSnapshot(
+        bytes = byteArrayOf(1, 2, 3),
+        mimeType = "image/webp",
+        revision = "page-1"
+    )
+
+    @Test
+    fun `viewer is served for the session token`() = testApplication {
+        application { presentationModule(token, { snapshot }, emptyEvents()) }
+
+        val response = client.get("/s/$token/")
+
+        assertEquals(HttpStatusCode.OK, response.status)
+        assertEquals("text", response.contentType()?.contentType)
+        assertEquals("html", response.contentType()?.contentSubtype)
+        assertTrue(response.bodyAsText().contains("<title>mnote presentation</title>"))
+    }
+
+    @Test
+    fun `viewer works without a trailing slash`() = testApplication {
+        application { presentationModule(token, { snapshot }, emptyEvents()) }
+
+        val response = client.get("/s/$token")
+
+        assertEquals(HttpStatusCode.OK, response.status)
+    }
+
+    @Test
+    fun `unknown session token is not found`() = testApplication {
+        application { presentationModule(token, { snapshot }, emptyEvents()) }
+
+        val response = client.get("/s/wrong-token/")
+
+        assertEquals(HttpStatusCode.NotFound, response.status)
+    }
+
+    @Test
+    fun `snapshot is served as webp`() = testApplication {
+        application { presentationModule(token, { snapshot }, emptyEvents()) }
+
+        val response = client.get("/s/$token/snapshot.webp")
+
+        assertEquals(HttpStatusCode.OK, response.status)
+        assertEquals(ContentType.parse("image/webp"), response.contentType())
+        assertContentEquals(snapshot.bytes, response.bodyAsBytes())
+    }
+
+    @Test
+    fun `missing snapshot is not found`() = testApplication {
+        application { presentationModule(token, { null }, emptyEvents()) }
+
+        val response = client.get("/s/$token/snapshot.webp")
+
+        assertEquals(HttpStatusCode.NotFound, response.status)
+    }
+
+    @Test
+    fun `root does not expose a session`() = testApplication {
+        application { presentationModule(token, { snapshot }, emptyEvents()) }
+
+        val response = client.get("/")
+
+        assertEquals(HttpStatusCode.NotFound, response.status)
+    }
+
+    @Test
+    fun `websocket announces the session and forwards refreshes`() = testApplication {
+        val events = MutableSharedFlow<Unit>()
+        application { presentationModule(token, { snapshot }, events) }
+        val wsClient = createClient { install(WebSockets) }
+
+        wsClient.webSocket("/s/$token/ws") {
+            val hello = withTimeout(5.seconds) { incoming.receive() } as Frame.Text
+            assertTrue(hello.readText().contains("hello"))
+
+            events.emit(Unit)
+
+            val refresh = withTimeout(5.seconds) { incoming.receive() } as Frame.Text
+            assertTrue(refresh.readText().contains("refresh"))
+        }
+    }
+}
+
+private fun emptyEvents() = kotlinx.coroutines.flow.MutableSharedFlow<Unit>()

@@ -34,6 +34,16 @@
     <string name="delete_notebook_title">Delete notebook?</string>
     <string name="delete_notebook_message">This deletes “%1$s” and all of its pages. This cannot be undone.</string>
     <string name="pages_title">Pages</string>
+    <string name="present">Present</string>
+    <string name="presentation_intro">Share this page with a browser on the same network. The viewer is read-only.</string>
+    <string name="presentation_start">Start presentation</string>
+    <string name="presentation_starting">Starting…</string>
+    <string name="presentation_stop">Stop</string>
+    <string name="presentation_live">Presentation is live</string>
+    <string name="presentation_url_hint">Open this address in a browser on the same network:</string>
+    <string name="presentation_keep_open">You can close this dialog and keep drawing. The viewer refreshes after each saved stroke or page change.</string>
+    <string name="presentation_error">Could not start the presentation server.</string>
+    <string name="presentation_network_hint">Check that the tablet is connected to Wi-Fi and try again.</string>
     <string name="export_pdf">Export PDF</string>
     <string name="pdf_exported">PDF exported</string>
     <string name="pdf_export_failed">PDF export failed</string>

@@ -32,6 +32,8 @@ import dev.mnote.app.ui.editor.ink.PageInkSurface
 import dev.mnote.core.model.NewInkStroke
 import dev.mnote.core.model.NotebookId
 import dev.mnote.core.model.NotebookRepository
+import dev.mnote.core.model.PageId
+import dev.mnote.core.model.PageSummary
 
 @Composable
 fun EditorScreen(
@@ -46,6 +48,7 @@ fun EditorScreen(
     )
     val state by viewModel.state.collectAsStateWithLifecycle()
     var showPages by rememberSaveable { mutableStateOf(false) }
+    var showPresentation by rememberSaveable { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
     val exportLauncher = rememberPdfExportLauncher(viewModel::exportPdf)
     PdfExportSnackbarEffect(
@@ -54,8 +57,54 @@ fun EditorScreen(
         onConsumed = viewModel::consumeExportStatus
     )
 
-    BackHandler(onBack = onBack)
+    val stopAndBack = {
+        viewModel.stopPresentation()
+        onBack()
+    }
+    BackHandler(onBack = stopAndBack)
 
+    EditorContent(
+        state = state,
+        snackbarHostState = snackbarHostState,
+        viewModel = viewModel,
+        chrome = EditorChrome(
+            onBack = stopAndBack,
+            onPages = { showPages = true },
+            onPresent = { showPresentation = true },
+            onExport = { exportLauncher.launch(suggestedPdfName(state.notebookTitle)) }
+        )
+    )
+
+    PageManagerHost(
+        show = showPages,
+        pages = state.pages,
+        currentPageId = state.page?.id,
+        viewModel = viewModel,
+        onDismiss = { showPages = false }
+    )
+
+    PresentationHost(
+        show = showPresentation,
+        state = state.presentation,
+        viewModel = viewModel,
+        onDismiss = { showPresentation = false }
+    )
+}
+
+private data class EditorChrome(
+    val onBack: () -> Unit,
+    val onPages: () -> Unit,
+    val onPresent: () -> Unit,
+    val onExport: () -> Unit
+)
+
+@Composable
+private fun EditorContent(
+    state: EditorUiState,
+    snackbarHostState: SnackbarHostState,
+    viewModel: EditorViewModel,
+    chrome: EditorChrome
+) {
     // Keep the editor chrome height constant. Resizing the Ink authoring
     // surface (for example, with a save progress bar in the top bar) cancels
     // in-progress strokes and can silently lose subsequent input.
@@ -63,9 +112,10 @@ fun EditorScreen(
         topBar = {
             EditorTopBar(
                 title = state.notebookTitle,
-                onBack = onBack,
-                onPages = { showPages = true },
-                onExport = { exportLauncher.launch(suggestedPdfName(state.notebookTitle)) }
+                onBack = chrome.onBack,
+                onPages = chrome.onPages,
+                onPresent = chrome.onPresent,
+                onExport = chrome.onExport
             )
         },
         snackbarHost = { SnackbarHost(snackbarHostState) },
@@ -88,25 +138,55 @@ fun EditorScreen(
                 .padding(padding)
         )
     }
+}
 
-    if (showPages) {
-        PageManagerDialog(
-            pages = state.pages,
-            currentPageId = state.page?.id,
-            onSelect = { pageId ->
-                viewModel.selectPage(pageId)
-                showPages = false
-            },
-            onMove = viewModel::movePage,
-            onAdd = viewModel::addPage,
-            onDismiss = { showPages = false }
-        )
-    }
+@Composable
+private fun PageManagerHost(
+    show: Boolean,
+    pages: List<PageSummary>,
+    currentPageId: PageId?,
+    viewModel: EditorViewModel,
+    onDismiss: () -> Unit
+) {
+    if (!show) return
+    PageManagerDialog(
+        pages = pages,
+        currentPageId = currentPageId,
+        onSelect = { pageId ->
+            viewModel.selectPage(pageId)
+            onDismiss()
+        },
+        onMove = viewModel::movePage,
+        onAdd = viewModel::addPage,
+        onDismiss = onDismiss
+    )
+}
+
+@Composable
+private fun PresentationHost(
+    show: Boolean,
+    state: PresentationUiState,
+    viewModel: EditorViewModel,
+    onDismiss: () -> Unit
+) {
+    if (!show) return
+    PresentationDialog(
+        state = state,
+        onStart = viewModel::startPresentation,
+        onStop = viewModel::stopPresentation,
+        onDismiss = onDismiss
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun EditorTopBar(title: String, onBack: () -> Unit, onPages: () -> Unit, onExport: () -> Unit) {
+private fun EditorTopBar(
+    title: String,
+    onBack: () -> Unit,
+    onPages: () -> Unit,
+    onPresent: () -> Unit,
+    onExport: () -> Unit
+) {
     TopAppBar(
         title = {
             Text(
@@ -119,6 +199,9 @@ private fun EditorTopBar(title: String, onBack: () -> Unit, onPages: () -> Unit,
             }
         },
         actions = {
+            TextButton(onClick = onPresent) {
+                Text(stringResource(R.string.present))
+            }
             TextButton(onClick = onPages) {
                 Text(stringResource(R.string.pages_title))
             }

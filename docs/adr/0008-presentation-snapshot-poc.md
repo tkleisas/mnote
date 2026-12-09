@@ -1,0 +1,60 @@
+# ADR 0008 — Presentation snapshot PoC
+
+- Status: Accepted for the M0 spike
+- Date: 2026-12-09
+
+## Context
+
+ADR 0005 defines the presentation architecture: the tablet hosts a Ktor server,
+the PC runs a bundled browser viewer, and page snapshots are refreshed after
+committed edits. The first M0 question is whether the server can run on the
+tablet and serve a real page to a PC browser without installing anything there.
+
+## Decision
+
+- Add a pure-JVM `:present:server` module using Ktor CIO.
+- Start the server from the editor's **Present** dialog; it binds port 8080 and
+  stops when the editor is left or the ViewModel is cleared.
+- Generate a random session token for every run. All viewer, snapshot, and
+  WebSocket routes are under `/s/{token}/`; an invalid token returns 404.
+- Render the current page to a 2× WebP snapshot using the same
+  `PageCanvasPainter` as PDF export. The snapshot is served with `no-store`.
+- Serve the viewer as bundled HTML from the server module. It reconnects with
+  exponential backoff and refetches the snapshot when the page changes.
+- Send a WebSocket `refresh` event after page selection, page addition, ink
+  save, and erase. Live ink, laser, and presenter view are deferred.
+- Show the LAN URL in the tablet dialog; QR pairing and the accept prompt are
+  deferred.
+
+## Evidence
+
+- Lenovo Tab Plus on Wi-Fi, viewer opened from a Linux PC.
+- `GET /` returns 404; a wrong token returns 404.
+- The real token returned the viewer HTML and a 2560 × 1440 WebP snapshot
+  (146,912 bytes for the test page).
+- The in-app browser loaded the snapshot, reported **Connected**, and refreshed
+  after switching pages on the tablet.
+- Ktor test-host tests cover viewer routing, token rejection, snapshot content,
+  and the WebSocket hello/refresh sequence.
+- The page painter is shared with PDF export; the snapshot and PDF now use the
+  same background and vector-ink drawing code.
+
+## Consequences
+
+- The server foundation is portable JVM code; only the app provides the Android
+  snapshot source and UI.
+- The snapshot path is raster and predictable on a LAN. It does not attempt to
+  reimplement Ink meshing in JavaScript.
+- A token is not a substitute for the planned explicit accept prompt. The
+  current PoC is suitable for a trusted LAN only.
+- Port 8080 is fixed for now; a configurable port and collision handling are
+  follow-up work.
+- The viewer is still bundled with the server. The separate `:viewer`
+  TypeScript/Canvas2D module remains the production plan.
+
+## Deferred
+
+- Live ink and laser pointer over the WebSocket.
+- Presenter view, next-page preload, blank/black controls.
+- QR code, explicit accept prompt, multiple viewers, reconnect/resync protocol.
+- Hotspot/USB fallbacks and venue-Wi-Fi testing.

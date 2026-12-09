@@ -8,17 +8,25 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import dev.mnote.app.export.NotebookPdfExporter
 import dev.mnote.app.logging.AndroidAppLogger
 import dev.mnote.app.logging.AppLogger
+import dev.mnote.app.presentation.PageSnapshotRenderer
 import dev.mnote.core.model.NewInkStroke
 import dev.mnote.core.model.NotebookId
 import dev.mnote.core.model.NotebookRepository
 import dev.mnote.core.model.Page
 import dev.mnote.core.model.PageId
 import dev.mnote.core.model.PageSummary
+import dev.mnote.present.server.PresentationServer
+import dev.mnote.present.server.PresentationSnapshot
+import dev.mnote.present.server.PresentationSnapshotProvider
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 data class EditorUiState(
     val isLoading: Boolean = true,
@@ -30,10 +38,18 @@ data class EditorUiState(
     val inkColorArgb: Int = DEFAULT_INK_COLOR,
     val inkSizePt: Float = DEFAULT_INK_SIZE_PT,
     val error: EditorError? = null,
-    val exportStatus: ExportStatus = ExportStatus.IDLE
+    val exportStatus: ExportStatus = ExportStatus.IDLE,
+    val presentation: PresentationUiState = PresentationUiState.Idle
 ) {
     val toolConfig: InkToolConfig
         get() = InkToolConfig(tool, inkColorArgb, inkSizePt)
+}
+
+sealed interface PresentationUiState {
+    data object Idle : PresentationUiState
+    data object Starting : PresentationUiState
+    data class Running(val url: String) : PresentationUiState
+    data object Failed : PresentationUiState
 }
 
 enum class ExportStatus {
@@ -54,11 +70,14 @@ class EditorViewModel(
     private val notebookId: NotebookId,
     private val repository: NotebookRepository,
     private val pdfExporter: NotebookPdfExporter? = null,
-    private val logger: AppLogger = AppLogger.None
+    private val logger: AppLogger = AppLogger.None,
+    private val snapshotRenderer: PageSnapshotRenderer = PageSnapshotRenderer()
 ) : ViewModel() {
     private val _state = MutableStateFlow(EditorUiState())
     val state: StateFlow<EditorUiState> = _state.asStateFlow()
     private var lastDrawingTool: DrawingTool = DrawingTool.PEN
+    private var presentationServer: PresentationServer? = null
+    private var presentationJob: Job? = null
 
     init {
         load()
@@ -101,6 +120,7 @@ class EditorViewModel(
                 .onSuccess { page ->
                     if (page != null) {
                         _state.update { it.copy(page = page, error = null) }
+                        notifyPresentation()
                     }
                 }
                 .onFailure {
@@ -116,6 +136,7 @@ class EditorViewModel(
                 page to repository.listPageSummaries(notebookId)
             }.onSuccess { (page, summaries) ->
                 _state.update { it.copy(page = page, pages = summaries, error = null) }
+                notifyPresentation()
             }.onFailure {
                 _state.update { it.copy(error = EditorError.PAGE_FAILED) }
             }
@@ -144,6 +165,7 @@ class EditorViewModel(
                         error = null
                     )
                 }
+                notifyPresentation()
             }.onFailure {
                 _state.update { it.copy(error = EditorError.PAGE_FAILED) }
             }
@@ -167,6 +189,7 @@ class EditorViewModel(
                         }
                     )
                 }
+                notifyPresentation()
             }.onFailure { error ->
                 logger.error("Failed to save ink strokes", error)
                 _state.update {
@@ -203,6 +226,7 @@ class EditorViewModel(
                         error = null
                     )
                 }
+                notifyPresentation()
             }.onFailure { error ->
                 logger.error("Failed to erase ink strokes", error)
                 _state.update { it.copy(error = EditorError.ERASE_FAILED) }
@@ -235,6 +259,63 @@ class EditorViewModel(
                 tool = if (current.tool == DrawingTool.ERASER) lastDrawingTool else current.tool
             )
         }
+    }
+
+    fun startPresentation() {
+        if (presentationServer != null || presentationJob?.isActive == true) return
+        _state.update { it.copy(presentation = PresentationUiState.Starting) }
+        presentationJob = viewModelScope.launch {
+            val job = coroutineContext.job
+            val server = PresentationServer(
+                snapshotProvider = PresentationSnapshotProvider { snapshotForPresentation() }
+            )
+            server.start()
+                .onSuccess { address ->
+                    if (!job.isActive) {
+                        server.stop()
+                        return@onSuccess
+                    }
+                    presentationServer = server
+                    _state.update { it.copy(presentation = PresentationUiState.Running(address.url)) }
+                }
+                .onFailure { error ->
+                    server.stop()
+                    if (job.isActive) {
+                        logger.error("Failed to start presentation", error)
+                        _state.update { it.copy(presentation = PresentationUiState.Failed) }
+                    }
+                }
+        }
+    }
+
+    fun stopPresentation() {
+        presentationJob?.cancel()
+        presentationJob = null
+        presentationServer?.stop()
+        presentationServer = null
+        _state.update { it.copy(presentation = PresentationUiState.Idle) }
+    }
+
+    private suspend fun snapshotForPresentation(): PresentationSnapshot? {
+        val page = _state.value.page ?: return null
+        val bytes = withContext(Dispatchers.Default) { snapshotRenderer.render(page) }
+        return PresentationSnapshot(
+            bytes = bytes,
+            mimeType = PageSnapshotRenderer.MIME_TYPE,
+            revision = "${page.id.value}:${page.inkStrokes.size}"
+        )
+    }
+
+    private fun notifyPresentation() {
+        presentationServer?.notifyPageChanged()
+    }
+
+    override fun onCleared() {
+        presentationJob?.cancel()
+        presentationJob = null
+        presentationServer?.stop()
+        presentationServer = null
+        super.onCleared()
     }
 
     fun exportPdf(destination: Uri) {
