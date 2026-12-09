@@ -101,6 +101,8 @@
     <string name="math_editor_decimal_point">Decimal point</string>
     <string name="math_editor_decimal_comma">Decimal comma</string>
     <string name="math_editor_minus">Minus</string>
+    <string name="math_editor_variables">Variables</string>
+    <string name="math_editor_variable">Variable %1$s</string>
     <string name="math_editor_keyboard">Show keyboard</string>
     <string name="math_editor_backspace">Backspace</string>
     <string name="math_editor_next_slot">Next slot</string>

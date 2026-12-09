@@ -83,6 +83,29 @@ class MathBlockDialogTest {
     }
 
     @Test
+    fun variableRowInsertsCommonVariablesWithoutTheKeyboard() {
+        composeTestRule.setContent {
+            MathBlockDialog(
+                initialLatex = "",
+                editing = false,
+                initialMode = MathEditorMode.VISUAL,
+                onConfirm = {},
+                onDelete = null,
+                onDismiss = {}
+            )
+        }
+
+        composeTestRule.onNodeWithTag("math-variable-x").performClick()
+        composeTestRule.onNodeWithTag("math-variable-y").performClick()
+        composeTestRule.onNodeWithTag("math-variable-a").performClick()
+        composeTestRule.onNodeWithTag("math-variable-b").performClick()
+        composeTestRule.onNodeWithTag("math-variable-n").performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithTag("math-input").assertTextEquals("xyabn")
+    }
+
+    @Test
     fun unparsableInitialFormulaOpensInLatexMode() {
         composeTestRule.setContent {
             MathBlockDialog(

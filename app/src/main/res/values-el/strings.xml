@@ -101,6 +101,8 @@
     <string name="math_editor_decimal_point">Υποδιαστολή</string>
     <string name="math_editor_decimal_comma">Υποδιαστολή με κόμμα</string>
     <string name="math_editor_minus">Μείον</string>
+    <string name="math_editor_variables">Μεταβλητές</string>
+    <string name="math_editor_variable">Μεταβλητή %1$s</string>
     <string name="math_editor_keyboard">Εμφάνιση πληκτρολογίου</string>
     <string name="math_editor_backspace">Διαγραφή χαρακτήρα</string>
     <string name="math_editor_next_slot">Επόμενη θέση</string>

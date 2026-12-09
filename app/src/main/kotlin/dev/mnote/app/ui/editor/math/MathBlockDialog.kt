@@ -221,7 +221,7 @@ fun MathBlockDialog(
                             cursor = value.selection.start
                         },
                         onModeChange = ::switchMode,
-                        onNumberInsert = ::insertRawText,
+                        onQuickInsert = ::insertRawText,
                         onPaletteInsert = ::insertPaletteItem,
                         onVisualStateChange = { text, newCursor ->
                             latex = text
@@ -271,7 +271,7 @@ fun MathBlockDialog(
                             cursor = value.selection.start
                         },
                         onModeChange = ::switchMode,
-                        onNumberInsert = ::insertRawText,
+                        onQuickInsert = ::insertRawText,
                         onPaletteInsert = ::insertPaletteItem,
                         onVisualStateChange = { text, newCursor ->
                             latex = text
@@ -305,7 +305,7 @@ private fun MathEditorPanel(
     landscape: Boolean,
     onSourceValueChange: (TextFieldValue) -> Unit,
     onModeChange: (MathEditorMode) -> Unit,
-    onNumberInsert: (String) -> Unit,
+    onQuickInsert: (String) -> Unit,
     onPaletteInsert: (MathPaletteItem) -> Unit,
     onVisualStateChange: (String, Int) -> Unit,
     onShowSource: () -> Unit,
@@ -348,8 +348,12 @@ private fun MathEditorPanel(
                     onShowSource = onShowSource
                 )
                 MathNumberRow(
-                    onInsert = onNumberInsert,
+                    onInsert = onQuickInsert,
                     modifier = Modifier.testTag("math-number-row")
+                )
+                MathVariableRow(
+                    onInsert = onQuickInsert,
+                    modifier = Modifier.testTag("math-variable-row")
                 )
                 MathPalette(
                     onInsert = onPaletteInsert,
