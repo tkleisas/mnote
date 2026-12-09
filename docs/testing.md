@@ -54,9 +54,10 @@ Run the connected Compose tests on a device or emulator:
 
 The suite covers the page-manager safety rules, notebook-chip actions, math SVG
 rendering and gesture handling, Greek math vector export, geometry shape
-rendering, selection/rotation/duplication/label gestures, and PNG/image page
-rendering. Archive and PDF-import codecs, repository restoration, geometry
-recognition, and undo/redo have JVM coverage. Full navigation and drawing-flow
+rendering, selection/rotation/duplication/label gestures, geometry point
+dragging and shape erasing, and PNG/image page rendering. Archive and PDF-import
+codecs, repository restoration, geometry recognition, and undo/redo have JVM
+coverage. Full navigation and drawing-flow
 tests are follow-up work.
 
 > **Warning:** `connectedDebugAndroidTest` installs and then uninstalls the app

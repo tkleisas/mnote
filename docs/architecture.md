@@ -152,10 +152,12 @@ intersection/H-V/angle snapping; derived measurements; selection move, uniform
 scale, rotation, duplication, and delete; and shared vector rendering in the
 editor, PDF, and presentation. Shapes are persisted page items and share the ink
 undo/redo history. Editor-only ruler/protractor guides and conservative
-single-stroke line/rectangle/ellipse recognition complete the authoring loop;
-dynamic constraints remain post-v1. See
-[ADR 0010](adr/0010-geometry-model.md) and
-[ADR 0012](adr/0012-geometry-polish.md).
+single-stroke line/rectangle/ellipse recognition complete the authoring loop.
+An explicit edit-points tool exposes defining points for direct vertex/arm
+adjustment, and the eraser removes whole geometry items. Dynamic constraints
+remain post-v1. See [ADR 0010](adr/0010-geometry-model.md),
+[ADR 0012](adr/0012-geometry-polish.md), and
+[ADR 0013](adr/0013-geometry-point-editing.md).
 
 ## Localisation
 
