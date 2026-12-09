@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.9.1] - 2026-12-09
+
+### Added
+
+- Always-visible number strip in the visual math editor: digits 0–9, decimal
+  point, decimal comma, and minus. Numeric coefficients and exponents can now be
+  entered without opening the Android keyboard or leaving the current palette
+  category.
+- Instrumented coverage for numeric entry without the keyboard.
+
 ## [0.9.0] - 2026-12-09
 
 ### Added

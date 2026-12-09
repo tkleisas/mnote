@@ -206,6 +206,16 @@ source of truth; the AST/layout map are transient.
 - [x] Unit and instrumentation coverage for templates, slot navigation,
   orientation layout, tap placement, and insertion.
 
+### 0.9.1 — quick numeric entry
+
+Completed. The visual editor has a permanent number strip so coefficients,
+exponents, and decimal values do not require the Android keyboard or a palette
+category switch.
+
+- [x] Digits 0–9, decimal point, decimal comma, and minus.
+- [x] Numeric insertion at the current visual-editor slot.
+- [x] Instrumented numeric-entry coverage.
+
 ### 0.10.0 — handwriting recognition
 
 Target: after `0.9.0`, subject to benchmark results.
