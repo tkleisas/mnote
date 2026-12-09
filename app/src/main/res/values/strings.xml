@@ -99,6 +99,8 @@
     <string name="pdf_exported">PDF exported</string>
     <string name="pdf_export_failed">PDF export failed</string>
     <string name="add_page">Add page</string>
+    <string name="duplicate_page">Duplicate page</string>
+    <string name="delete_page">Delete page</string>
     <string name="close">Close</string>
     <string name="page_number">Page %1$d</string>
     <string name="move_up">Up</string>

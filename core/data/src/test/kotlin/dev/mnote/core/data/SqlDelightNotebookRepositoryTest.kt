@@ -218,6 +218,86 @@ class SqlDelightNotebookRepositoryTest {
     }
 
     @Test
+    fun `duplicating a page inserts a copy after it with its items and notes`() = runTest {
+        inMemoryDatabase().use { testDb ->
+            val repository = repository(
+                database = testDb.database,
+                ids = SequenceIdGenerator(
+                    "notebook-1",
+                    "page-1",
+                    "page-2",
+                    "stroke-1",
+                    "page-3",
+                    "stroke-2"
+                )
+            )
+            val created = repository.createNotebook(
+                title = "Duplicate",
+                spec = PageSpec.A4_PORTRAIT,
+                template = PageTemplate.DOTTED
+            )
+            val second = repository.addPage(created.notebook.id)
+            repository.updatePageNotes(created.firstPage.id, "Copy these notes")
+            repository.appendInkStrokes(
+                created.firstPage.id,
+                listOf(NewInkStroke(byteArrayOf(1, 2, 3), BrushSpec()))
+            )
+
+            val duplicate = repository.duplicatePage(created.firstPage.id)
+
+            assertEquals(1, duplicate.position)
+            assertEquals(created.firstPage.background, duplicate.background)
+            assertEquals("Copy these notes", duplicate.notes)
+            assertEquals(1, duplicate.inkStrokes.size)
+            assertEquals(
+                listOf(created.firstPage.id, duplicate.id, second.id),
+                repository.listPageSummaries(created.notebook.id).map { it.id }
+            )
+            assertEquals(
+                listOf(0, 1, 2),
+                repository.listPageSummaries(created.notebook.id).map { it.position }
+            )
+            assertContentEquals(
+                byteArrayOf(1, 2, 3),
+                repository.getPage(duplicate.id)?.inkStrokes?.single()?.input
+            )
+        }
+    }
+
+    @Test
+    fun `deleting a page renumbers the rest and protects the last page`() = runTest {
+        inMemoryDatabase().use { testDb ->
+            val repository = repository(
+                database = testDb.database,
+                ids = SequenceIdGenerator("notebook-1", "page-1", "page-2", "page-3")
+            )
+            val created = repository.createNotebook(
+                title = "Delete pages",
+                spec = PageSpec.A4_PORTRAIT,
+                template = PageTemplate.BLANK
+            )
+            val second = repository.addPage(created.notebook.id)
+            val third = repository.addPage(created.notebook.id)
+
+            repository.deletePage(second.id)
+
+            assertEquals(
+                listOf(created.firstPage.id, third.id),
+                repository.listPageSummaries(created.notebook.id).map { it.id }
+            )
+            assertEquals(
+                listOf(0, 1),
+                repository.listPageSummaries(created.notebook.id).map { it.position }
+            )
+
+            repository.deletePage(third.id)
+            shouldThrow<IllegalStateException> {
+                repository.deletePage(created.firstPage.id)
+            }
+        }
+    }
+
+    @Test
     fun `deleting strokes removes only the requested rows`() = runTest {
         inMemoryDatabase().use { testDb ->
             val repository = repository(

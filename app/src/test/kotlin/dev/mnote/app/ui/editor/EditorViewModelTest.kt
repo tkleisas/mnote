@@ -86,6 +86,45 @@ class EditorViewModelTest {
     }
 
     @Test
+    fun `deleting the current page selects the previous page`() = runTest {
+        val repository = FakeNotebookRepository()
+        val created = repository.createNotebook(
+            "Delete page",
+            PageSpec.A4_PORTRAIT,
+            PageTemplate.DOTTED
+        )
+        val viewModel = EditorViewModel(created.notebook.id, repository)
+        viewModel.addPage()
+        val second = viewModel.state.value.page
+        assertNotNull(second)
+
+        viewModel.deletePage(second.id)
+
+        assertEquals(1, viewModel.state.value.pages.size)
+        assertEquals(created.firstPage.id, viewModel.state.value.page?.id)
+        assertFalse(viewModel.state.value.canUndo)
+    }
+
+    @Test
+    fun `duplicating a page selects the copy`() = runTest {
+        val repository = FakeNotebookRepository()
+        val created = repository.createNotebook(
+            "Duplicate page",
+            PageSpec.A4_PORTRAIT,
+            PageTemplate.DOTTED
+        )
+        val viewModel = EditorViewModel(created.notebook.id, repository)
+
+        viewModel.duplicatePage(created.firstPage.id)
+
+        val state = viewModel.state.value
+        assertEquals(2, state.pages.size)
+        assertEquals(created.firstPage.id, state.pages.first().id)
+        assertNotEquals(created.firstPage.id, state.page?.id)
+        assertEquals(1, state.page?.position)
+    }
+
+    @Test
     fun `pages can be reordered`() = runTest {
         val repository = FakeNotebookRepository()
         val created = repository.createNotebook(

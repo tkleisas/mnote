@@ -67,6 +67,9 @@ UPDATE notebook SET updatedAt = ? WHERE id = ?;
 deleteNotebook:
 DELETE FROM notebook WHERE id = ?;
 
+deletePage:
+DELETE FROM page WHERE id = ?;
+
 insertPage:
 INSERT INTO page(
     id, notebookId, position, width, height,

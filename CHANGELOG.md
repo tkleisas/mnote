@@ -19,6 +19,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - Page zoom from 100% to 400% with 25% steps, a fit-page action, and a hand tool
   for panning a zoomed page. The page is laid out at the zoomed size so vector
   ink stays crisp, and panning is clamped to the page bounds.
+- Duplicate and delete pages from a per-page menu. Duplicates insert after the
+  source and copy notes and ink; deleting the current page selects a neighbour,
+  renumbers remaining pages, and refuses to delete the last page.
 
 ## [0.2.0] - 2026-12-09
 

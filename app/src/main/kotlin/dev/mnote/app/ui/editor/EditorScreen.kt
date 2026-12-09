@@ -396,13 +396,17 @@ private fun EditorDialogs(
         PageManagerDialog(
             pages = state.pages,
             currentPageId = state.page?.id,
-            onSelect = { pageId ->
-                viewModel.selectPage(pageId)
-                onDismissPages()
-            },
-            onMove = viewModel::movePage,
-            onAdd = viewModel::addPage,
-            onDismiss = onDismissPages
+            actions = PageManagerActions(
+                onSelect = { pageId ->
+                    viewModel.selectPage(pageId)
+                    onDismissPages()
+                },
+                onMove = viewModel::movePage,
+                onAdd = viewModel::addPage,
+                onDuplicate = viewModel::duplicatePage,
+                onDelete = viewModel::deletePage,
+                onDismiss = onDismissPages
+            )
         )
     }
     if (showPresentation) {

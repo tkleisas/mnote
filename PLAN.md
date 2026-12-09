@@ -77,7 +77,8 @@ Target: 3–4 weeks. In progress: undo/redo is implemented.
   Copy comes later.
 - [x] Pan/zoom with a page-fit control and a hand tool.
 - Page cache and thumbnails; benchmark page opening with 1,000 strokes.
-- Delete and duplicate pages, jump-to-page, notebook rename.
+- [x] Delete and duplicate pages, with page selection from the page manager.
+- [ ] Notebook rename.
 - Page-template selection: blank, dotted, grid, lined, axes.
 - First-run flow.
 - Compose UI/instrumentation tests for the core flows.

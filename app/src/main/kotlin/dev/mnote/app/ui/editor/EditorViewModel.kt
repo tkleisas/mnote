@@ -190,6 +190,61 @@ class EditorViewModel(
         }
     }
 
+    fun deletePage(pageId: PageId) {
+        val pages = _state.value.pages
+        if (pages.size <= 1) {
+            _state.update { it.copy(error = EditorError.PAGE_FAILED) }
+            return
+        }
+        val index = pages.indexOfFirst { it.id == pageId }
+        if (index < 0) return
+        val current = _state.value.page
+        val fallback = pages.getOrNull(index - 1) ?: pages.getOrNull(index + 1)
+
+        viewModelScope.launch {
+            runCatching {
+                repository.deletePage(pageId)
+                repository.listPageSummaries(notebookId)
+            }.onSuccess { summaries ->
+                val nextPage = when {
+                    current == null -> null
+
+                    current.id == pageId -> fallback?.let { repository.getPage(it.id) }
+
+                    else -> {
+                        val position = summaries.firstOrNull { it.id == current.id }?.position
+                        if (position != null) current.copy(position = position) else current
+                    }
+                }
+                _state.update {
+                    it.copy(pages = summaries, page = nextPage, error = null)
+                }
+                resetHistory()
+                notifyPageChanged()
+            }.onFailure {
+                _state.update { it.copy(error = EditorError.PAGE_FAILED) }
+            }
+        }
+    }
+
+    fun duplicatePage(pageId: PageId) {
+        viewModelScope.launch {
+            runCatching {
+                val duplicate = repository.duplicatePage(pageId)
+                duplicate to repository.listPageSummaries(notebookId)
+            }.onSuccess { (duplicate, summaries) ->
+                val page = repository.getPage(duplicate.id) ?: duplicate
+                _state.update {
+                    it.copy(pages = summaries, page = page, error = null)
+                }
+                resetHistory()
+                notifyPageChanged()
+            }.onFailure {
+                _state.update { it.copy(error = EditorError.PAGE_FAILED) }
+            }
+        }
+    }
+
     fun movePage(pageId: PageId, newPosition: Int) {
         val pages = _state.value.pages
         if (newPosition !in pages.indices) return

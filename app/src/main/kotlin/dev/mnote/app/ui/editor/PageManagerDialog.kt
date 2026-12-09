@@ -8,10 +8,17 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -21,16 +28,9 @@ import dev.mnote.core.model.PageId
 import dev.mnote.core.model.PageSummary
 
 @Composable
-fun PageManagerDialog(
-    pages: List<PageSummary>,
-    currentPageId: PageId?,
-    onSelect: (PageId) -> Unit,
-    onMove: (PageId, Int) -> Unit,
-    onAdd: () -> Unit,
-    onDismiss: () -> Unit
-) {
+internal fun PageManagerDialog(pages: List<PageSummary>, currentPageId: PageId?, actions: PageManagerActions) {
     AlertDialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = actions.onDismiss,
         title = { Text(stringResource(R.string.pages_title)) },
         text = {
             Column(
@@ -41,23 +41,22 @@ fun PageManagerDialog(
             ) {
                 pages.forEachIndexed { index, page ->
                     PageRow(
+                        pageId = page.id,
                         index = index,
                         pageCount = pages.size,
                         isCurrent = page.id == currentPageId,
-                        onSelect = { onSelect(page.id) },
-                        onMoveUp = { onMove(page.id, index - 1) },
-                        onMoveDown = { onMove(page.id, index + 1) }
+                        actions = actions
                     )
                 }
             }
         },
         confirmButton = {
-            TextButton(onClick = onAdd) {
+            TextButton(onClick = actions.onAdd) {
                 Text(stringResource(R.string.add_page))
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
+            TextButton(onClick = actions.onDismiss) {
                 Text(stringResource(R.string.close))
             }
         }
@@ -65,20 +64,14 @@ fun PageManagerDialog(
 }
 
 @Composable
-private fun PageRow(
-    index: Int,
-    pageCount: Int,
-    isCurrent: Boolean,
-    onSelect: () -> Unit,
-    onMoveUp: () -> Unit,
-    onMoveDown: () -> Unit
-) {
+private fun PageRow(pageId: PageId, index: Int, pageCount: Int, isCurrent: Boolean, actions: PageManagerActions) {
+    var menuExpanded by remember { mutableStateOf(false) }
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically
     ) {
         TextButton(
-            onClick = onSelect,
+            onClick = { actions.onSelect(pageId) },
             modifier = Modifier.weight(1f)
         ) {
             Text(
@@ -91,16 +84,39 @@ private fun PageRow(
             )
         }
         TextButton(
-            onClick = onMoveUp,
+            onClick = { actions.onMove(pageId, index - 1) },
             enabled = index > 0
         ) {
             Text(stringResource(R.string.move_up))
         }
         TextButton(
-            onClick = onMoveDown,
+            onClick = { actions.onMove(pageId, index + 1) },
             enabled = index < pageCount - 1
         ) {
             Text(stringResource(R.string.move_down))
+        }
+        IconButton(onClick = { menuExpanded = true }) {
+            Text("⋮")
+        }
+        DropdownMenu(
+            expanded = menuExpanded,
+            onDismissRequest = { menuExpanded = false }
+        ) {
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.duplicate_page)) },
+                onClick = {
+                    menuExpanded = false
+                    actions.onDuplicate(pageId)
+                }
+            )
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.delete_page)) },
+                enabled = pageCount > 1,
+                onClick = {
+                    menuExpanded = false
+                    actions.onDelete(pageId)
+                }
+            )
         }
     }
 }

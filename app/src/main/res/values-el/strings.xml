@@ -99,6 +99,8 @@
     <string name="pdf_exported">Το PDF εξήχθη</string>
     <string name="pdf_export_failed">Η εξαγωγή PDF απέτυχε</string>
     <string name="add_page">Προσθήκη σελίδας</string>
+    <string name="duplicate_page">Αντιγραφή σελίδας</string>
+    <string name="delete_page">Διαγραφή σελίδας</string>
     <string name="close">Κλείσιμο</string>
     <string name="page_number">Σελίδα %1$d</string>
     <string name="move_up">Πάνω</string>

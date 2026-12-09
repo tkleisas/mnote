@@ -18,6 +18,10 @@ interface NotebookRepository {
 
     suspend fun addPage(notebookId: NotebookId): Page
 
+    suspend fun duplicatePage(pageId: PageId): Page
+
+    suspend fun deletePage(pageId: PageId)
+
     suspend fun movePage(pageId: PageId, newPosition: Int)
 
     suspend fun appendInkStrokes(pageId: PageId, strokes: List<NewInkStroke>): List<InkStroke>

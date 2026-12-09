@@ -161,6 +161,72 @@ class SqlDelightNotebookRepository(
         )
     }
 
+    override suspend fun duplicatePage(pageId: PageId): Page = write {
+        val source = queries.selectPageById(pageId.value).executeAsOneOrNull()
+            ?: error("Page ${pageId.value} does not exist")
+        val pages = queries.selectPagesForNotebook(source.notebookId).executeAsList()
+        val sourceIndex = pages.indexOfFirst { it.id == pageId.value }
+        check(sourceIndex >= 0) { "Page ${pageId.value} is not in its notebook" }
+        val now = clock.instant()
+        val nowMillis = now.toEpochMilli()
+        val newPageId = PageId(idGenerator.newId())
+
+        database.transaction {
+            queries.offsetPagePositions(source.notebookId)
+            pages.forEachIndexed { index, row ->
+                val target = if (index <= sourceIndex) index else index + 1
+                queries.updatePagePosition(target.toLong(), row.id)
+            }
+            queries.insertPage(
+                newPageId.value,
+                source.notebookId,
+                (sourceIndex + 1).toLong(),
+                source.width,
+                source.height,
+                source.background,
+                source.notes,
+                nowMillis,
+                nowMillis
+            )
+            queries.selectPageItems(pageId.value).executeAsList().forEach { item ->
+                queries.insertPageItem(
+                    idGenerator.newId(),
+                    newPageId.value,
+                    item.z,
+                    item.kind,
+                    item.payload,
+                    item.minX,
+                    item.minY,
+                    item.maxX,
+                    item.maxY,
+                    nowMillis
+                )
+            }
+            queries.touchNotebook(nowMillis, source.notebookId)
+        }
+
+        queries.selectPageById(newPageId.value).executeAsOne().toDomain()
+    }
+
+    override suspend fun deletePage(pageId: PageId) {
+        write {
+            val page = queries.selectPageById(pageId.value).executeAsOneOrNull() ?: return@write
+            val pages = queries.selectPagesForNotebook(page.notebookId).executeAsList()
+            check(pages.size > 1) { "Cannot delete the last page of a notebook" }
+
+            val now = clock.instant().toEpochMilli()
+            database.transaction {
+                queries.deletePage(pageId.value)
+                queries.offsetPagePositions(page.notebookId)
+                pages.filterNot { it.id == pageId.value }
+                    .forEachIndexed { index, row ->
+                        queries.updatePagePosition(index.toLong(), row.id)
+                    }
+                queries.touchNotebook(now, page.notebookId)
+            }
+        }
+    }
+
     override suspend fun movePage(pageId: PageId, newPosition: Int) {
         write {
             val page = queries.selectPageById(pageId.value).executeAsOneOrNull()

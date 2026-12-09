@@ -97,6 +97,37 @@ class FakeNotebookRepository : NotebookRepository {
         return page
     }
 
+    override suspend fun duplicatePage(pageId: PageId): Page {
+        val source = pages[pageId] ?: error("Page $pageId does not exist")
+        val ordered = pagesFor(source.notebookId).toList()
+        val sourceIndex = ordered.indexOfFirst { it.id == pageId }
+        check(sourceIndex >= 0) { "Page $pageId is not in its notebook" }
+
+        val duplicate = source.copy(
+            id = PageId(id("page")),
+            position = sourceIndex + 1
+        )
+        ordered.drop(sourceIndex + 1).forEach { page ->
+            pages[page.id] = page.copy(position = page.position + 1)
+        }
+        pages[duplicate.id] = duplicate
+        strokes[duplicate.id] = strokes[pageId].orEmpty().map { stroke ->
+            stroke.copy(id = ItemId(id("stroke")))
+        }.toMutableList()
+        return duplicate
+    }
+
+    override suspend fun deletePage(pageId: PageId) {
+        val page = pages[pageId] ?: return
+        val ordered = pagesFor(page.notebookId)
+        check(ordered.size > 1) { "Cannot delete the last page of a notebook" }
+        pages.remove(pageId)
+        strokes.remove(pageId)
+        ordered.filterNot { it.id == pageId }.forEachIndexed { index, item ->
+            pages[item.id] = item.copy(position = index)
+        }
+    }
+
     override suspend fun movePage(pageId: PageId, newPosition: Int) {
         val page = pages[pageId] ?: error("Page $pageId does not exist")
         val reordered = pagesFor(page.notebookId).toMutableList()
