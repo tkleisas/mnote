@@ -166,7 +166,7 @@
     <string name="geometry_fill">Fill</string>
     <string name="geometry_measure">Measure</string>
     <string name="geometry_guides">Guides</string>
-    <string name="geometry_hint">Drag to draw; tap points for polygons, angles, and arcs. Tap the first point to close a polygon.</string>
+    <string name="geometry_hint">Drag to draw; tap points for polygons, angles, and arcs. Select a shape to move, resize, rotate, duplicate or delete, or use Edit points to adjust vertices.</string>
     <string name="geometry_label_title">Label</string>
     <string name="geometry_label_edit">Edit label</string>
     <string name="geometry_label_text">Text</string>

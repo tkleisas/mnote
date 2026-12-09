@@ -223,6 +223,30 @@ class GeometryShapeTest {
     }
 
     @Test
+    fun `rotating point based shapes changes their stored points`() {
+        val line = shape(
+            GeometryKind.LINE,
+            listOf(ShapePoint(0f, 0f), ShapePoint(10f, 0f))
+        )
+        val rotatedLine = GeometryMath.rotated(line, ShapePoint(0f, 0f), 90f)
+        assertEquals(0f, rotatedLine.points[1].x, 0.001f)
+        assertEquals(10f, rotatedLine.points[1].y, 0.001f)
+        assertEquals(0f, rotatedLine.rotationDegrees)
+
+        val polygon = shape(
+            GeometryKind.POLYGON,
+            listOf(
+                ShapePoint(0f, 0f),
+                ShapePoint(10f, 0f),
+                ShapePoint(0f, 10f)
+            )
+        )
+        val rotatedPolygon = GeometryMath.rotated(polygon, ShapePoint(0f, 0f), 90f)
+        assertEquals(0f, rotatedPolygon.points[1].x, 0.001f)
+        assertEquals(10f, rotatedPolygon.points[1].y, 0.001f)
+    }
+
+    @Test
     fun `intersections angles and arc sweeps are computed`() {
         val first = GeometrySegment(ShapePoint(0f, 0f), ShapePoint(10f, 10f))
         val second = GeometrySegment(ShapePoint(0f, 10f), ShapePoint(10f, 0f))

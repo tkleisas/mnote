@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -65,7 +66,7 @@ private const val MIN_POLYGON_VERTEX_PT = 4f
 private const val HIT_TOLERANCE_PX = 14f
 private const val HANDLE_RADIUS_PX = 11f
 private const val DELETE_RADIUS_PX = 13f
-private const val ROTATE_HANDLE_OFFSET_PX = 24f
+private const val ROTATE_HANDLE_OFFSET_PX = 28f
 private const val VERTEX_RADIUS_PX = 12f
 private const val SELECTION_COLOR = 0xFF1565C0.toInt()
 
@@ -88,6 +89,7 @@ internal fun GeometryLayer(
     var draftCursor by remember(page.id) { mutableStateOf<ShapePoint?>(null) }
     var selectedId by remember(page.id) { mutableStateOf<ItemId?>(null) }
     var dragPreview by remember(page.id) { mutableStateOf<GeometryShape?>(null) }
+    var rotationPreviewDegrees by remember(page.id) { mutableFloatStateOf(0f) }
 
     val snapOptions = remember(snapEnabled) {
         GeometrySnapOptions(
@@ -320,12 +322,18 @@ internal fun GeometryLayer(
                             actions.onDuplicate(current)
                             selectedId = null
                         } else {
-                            val hit = hitTestShape(
-                                page = page,
-                                point = pagePoint,
-                                pageScale = pageScale,
-                                selectedId = selectedId
-                            )
+                            val rotateHandleHit = current != null &&
+                                isRotateHandle(current, pagePoint, pageScale)
+                            val hit = if (rotateHandleHit) {
+                                current
+                            } else {
+                                hitTestShape(
+                                    page = page,
+                                    point = pagePoint,
+                                    pageScale = pageScale,
+                                    selectedId = selectedId
+                                )
+                            }
                             if (hit == null) {
                                 selectedId = null
                             } else {
@@ -360,20 +368,20 @@ internal fun GeometryLayer(
 
                                         SelectionDrag.RESIZE -> resizeShape(hit, currentPoint, page)
 
-                                        SelectionDrag.ROTATE -> clampShapeToPage(
-                                            GeometryMath.rotated(
-                                                hit,
-                                                center,
-                                                signedAngleDelta(
-                                                    GeometryMath.segmentAngleDegrees(
-                                                        center,
-                                                        currentPoint
-                                                    ),
-                                                    startAngle
-                                                )
-                                            ),
-                                            page
-                                        )
+                                        SelectionDrag.ROTATE -> {
+                                            val delta = signedAngleDelta(
+                                                GeometryMath.segmentAngleDegrees(
+                                                    center,
+                                                    currentPoint
+                                                ),
+                                                startAngle
+                                            )
+                                            rotationPreviewDegrees = delta
+                                            clampShapeToPage(
+                                                GeometryMath.rotated(hit, center, delta),
+                                                page
+                                            )
+                                        }
 
                                         SelectionDrag.NONE -> hit
                                     }
@@ -383,6 +391,7 @@ internal fun GeometryLayer(
                                     dragPreview?.let(actions.onUpdate)
                                 }
                                 dragPreview = null
+                                rotationPreviewDegrees = 0f
                             }
                         }
                         down.consume()
@@ -391,10 +400,38 @@ internal fun GeometryLayer(
                     toolConfig.tool == DrawingTool.EDIT_POINTS -> {
                         val pagePoint = down.position.toPagePoint(pageScale)
                         val current = page.shapes.firstOrNull { it.id == selectedId }
+                        val rotateHandle = current != null &&
+                            isRotateHandle(current, pagePoint, pageScale)
                         val vertexIndex = current?.let {
                             vertexIndexAt(it, pagePoint, pageScale)
                         } ?: -1
-                        if (current != null && vertexIndex >= 0) {
+                        if (current != null && rotateHandle) {
+                            val center = GeometryMath.center(current)
+                            val startAngle = GeometryMath.segmentAngleDegrees(
+                                center,
+                                pagePoint
+                            )
+                            var preview: GeometryShape? = null
+                            drag(down.id) { change ->
+                                val delta = signedAngleDelta(
+                                    GeometryMath.segmentAngleDegrees(
+                                        center,
+                                        change.position.toPagePoint(pageScale)
+                                    ),
+                                    startAngle
+                                )
+                                rotationPreviewDegrees = delta
+                                preview = clampShapeToPage(
+                                    GeometryMath.rotated(current, center, delta),
+                                    page
+                                )
+                                dragPreview = preview
+                                change.consume()
+                            }
+                            preview?.let(actions.onUpdate)
+                            dragPreview = null
+                            rotationPreviewDegrees = 0f
+                        } else if (current != null && vertexIndex >= 0) {
                             var preview: GeometryShape? = null
                             drag(down.id) { change ->
                                 val currentPoint = clampToPage(
@@ -504,14 +541,24 @@ internal fun GeometryLayer(
                 toolConfig.tool == DrawingTool.SELECT &&
                 activeSelected != null
             ) {
-                drawSelection(canvas, activeSelected, pageScale)
+                drawSelection(
+                    canvas,
+                    activeSelected,
+                    pageScale,
+                    rotationPreviewDegrees
+                )
             }
             if (
                 interactive &&
                 toolConfig.tool == DrawingTool.EDIT_POINTS &&
                 activeSelected != null
             ) {
-                drawVertexHandles(canvas, activeSelected, pageScale)
+                drawVertexHandles(
+                    canvas,
+                    activeSelected,
+                    pageScale,
+                    rotationPreviewDegrees
+                )
             }
         }
     }
@@ -615,9 +662,13 @@ private fun vertexIndexAt(shape: GeometryShape, point: ShapePoint, pageScale: Fl
         GeometryMath.distance(it, point) <= VERTEX_RADIUS_PX / pageScale
     }
 
-private fun drawVertexHandles(canvas: android.graphics.Canvas, shape: GeometryShape, pageScale: Float) {
+private fun drawVertexHandles(
+    canvas: android.graphics.Canvas,
+    shape: GeometryShape,
+    pageScale: Float,
+    rotationDegrees: Float
+) {
     val vertices = editableVertices(shape)
-    if (vertices.isEmpty()) return
     val radius = VERTEX_RADIUS_PX / pageScale
     val fill = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.White.toArgb()
@@ -634,6 +685,7 @@ private fun drawVertexHandles(canvas: android.graphics.Canvas, shape: GeometrySh
         canvas.drawCircle(vertex.x, vertex.y, radius, fill)
         canvas.drawCircle(vertex.x, vertex.y, radius, outline)
     }
+    drawRotationHandle(canvas, shape, pageScale, rotationDegrees)
     canvas.restore()
 }
 
@@ -761,7 +813,12 @@ private fun drawProtractor(canvas: android.graphics.Canvas, vertex: ShapePoint, 
     }
 }
 
-private fun drawSelection(canvas: android.graphics.Canvas, shape: GeometryShape, pageScale: Float) {
+private fun drawSelection(
+    canvas: android.graphics.Canvas,
+    shape: GeometryShape,
+    pageScale: Float,
+    rotationDegrees: Float
+) {
     val bounds = GeometryMath.bounds(shape)
     val margin = HANDLE_RADIUS_PX / pageScale
     val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
@@ -831,23 +888,55 @@ private fun drawSelection(canvas: android.graphics.Canvas, shape: GeometryShape,
         icon
     )
 
-    canvas.drawCircle(handles.rotate.x, handles.rotate.y, handleRadius, fill)
-    canvas.drawCircle(handles.rotate.x, handles.rotate.y, handleRadius, outline)
+    canvas.drawCircle(handles.resize.x, handles.resize.y, handleRadius, fill)
+    canvas.drawCircle(handles.resize.x, handles.resize.y, handleRadius, outline)
+    drawRotationHandle(canvas, shape, pageScale, rotationDegrees)
+    canvas.restore()
+}
+
+private fun drawRotationHandle(
+    canvas: android.graphics.Canvas,
+    shape: GeometryShape,
+    pageScale: Float,
+    rotationDegrees: Float
+) {
+    val handle = selectionHandles(shape, pageScale).rotate
+    val radius = HANDLE_RADIUS_PX / pageScale
+    val fill = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.White.toArgb()
+        style = android.graphics.Paint.Style.FILL
+    }
+    val outline = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        color = SELECTION_COLOR
+        style = android.graphics.Paint.Style.STROKE
+        strokeWidth = 1.5f / pageScale
+    }
+    canvas.drawCircle(handle.x, handle.y, radius, fill)
+    canvas.drawCircle(handle.x, handle.y, radius, outline)
     val arrowRadius = 4f / pageScale
     canvas.drawArc(
         android.graphics.RectF(
-            handles.rotate.x - arrowRadius,
-            handles.rotate.y - arrowRadius,
-            handles.rotate.x + arrowRadius,
-            handles.rotate.y + arrowRadius
+            handle.x - arrowRadius,
+            handle.y - arrowRadius,
+            handle.x + arrowRadius,
+            handle.y + arrowRadius
         ),
         40f,
         270f,
         false,
-        icon
+        outline
     )
-
-    canvas.drawCircle(handles.resize.x, handles.resize.y, handleRadius, fill)
-    canvas.drawCircle(handles.resize.x, handles.resize.y, handleRadius, outline)
-    canvas.restore()
+    if (rotationDegrees != 0f) {
+        val label = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            color = SELECTION_COLOR
+            textSize = 8f / pageScale
+            textAlign = android.graphics.Paint.Align.CENTER
+        }
+        canvas.drawText(
+            String.format(java.util.Locale.getDefault(), "%.0f°", rotationDegrees),
+            handle.x,
+            handle.y + 16f / pageScale,
+            label
+        )
+    }
 }

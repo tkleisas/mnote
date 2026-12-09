@@ -166,7 +166,7 @@
     <string name="geometry_fill">Γέμισμα</string>
     <string name="geometry_measure">Μέτρηση</string>
     <string name="geometry_guides">Οδηγοί</string>
-    <string name="geometry_hint">Σύρετε για σχεδίαση· πατήστε σημεία για πολύγωνα, γωνίες και τόξα. Πατήστε το πρώτο σημείο για να κλείσετε το πολύγωνο.</string>
+    <string name="geometry_hint">Σύρετε για σχεδίαση· πατήστε σημεία για πολύγωνα, γωνίες και τόξα. Επιλέξτε σχήμα για μετακίνηση, αλλαγή μεγέθους, περιστροφή, διπλότυπο ή διαγραφή, ή χρησιμοποιήστε την Επεξεργασία σημείων για κορυφές.</string>
     <string name="geometry_label_title">Ετικέτα</string>
     <string name="geometry_label_edit">Επεξεργασία ετικέτας</string>
     <string name="geometry_label_text">Κείμενο</string>

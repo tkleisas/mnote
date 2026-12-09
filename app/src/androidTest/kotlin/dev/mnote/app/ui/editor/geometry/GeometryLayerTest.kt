@@ -260,6 +260,39 @@ class GeometryLayerTest {
     }
 
     @Test
+    fun draggingTheRotationHandleRotatesAShape() {
+        var updated: GeometryShape? = null
+        val shape = line()
+        composeTestRule.setContent {
+            Box(modifier = Modifier.size(300.dp)) {
+                GeometryLayer(
+                    page = page(listOf(shape)),
+                    pageScale = 1f,
+                    options = GeometryLayerOptions(
+                        toolConfig = tool(DrawingTool.SELECT),
+                        snapEnabled = false,
+                        fillShapes = false,
+                        actions = GeometryActions(onUpdate = { updated = it })
+                    )
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithTag("geometry-layer").performTouchInput {
+            click(Offset(100f, 50f))
+        }
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("geometry-layer").performTouchInput {
+            swipe(Offset(100f, 78f), Offset(150f, 100f), durationMillis = 300)
+        }
+
+        composeTestRule.runOnIdle {
+            val rotated = requireNotNull(updated)
+            assertTrue(rotated.points.first() != shape.points.first())
+        }
+    }
+
+    @Test
     fun draggingASelectedShapeRequestsAnUpdate() {
         var updated: GeometryShape? = null
         val shape = line()
