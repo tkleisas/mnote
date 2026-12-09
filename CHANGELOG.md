@@ -35,6 +35,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   already-decoded strokes and log stroke count and duration.
 - Debug-only 1,000-stroke page benchmark in Settings. Current Lenovo Tab Plus
   baseline at 2× scale: 514 ms decode + 311 ms cache build = 825 ms total.
+- Initial Compose instrumentation test suite for the page manager and notebook
+  chip, including last-page delete protection, duplicate/delete callbacks, and
+  compact/expanded chip actions.
 
 ## [0.2.0] - 2026-12-09
 

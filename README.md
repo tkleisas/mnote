@@ -42,6 +42,7 @@ The project is expected to build with JDK 17+; Android Studio's JBR 21 is fine.
 export JAVA_HOME="$HOME/Apps/android-studio/jbr"
 ./gradlew check
 ./gradlew :app:assembleDebug
+./gradlew :app:connectedDebugAndroidTest   # with a device/emulator attached
 ```
 
 Install on a connected tablet:

@@ -46,6 +46,15 @@ strokes. Use a non-resizing status indicator instead.
 
 ### UI tests
 
+Run the connected Compose tests on a device or emulator:
+
+```bash
+./gradlew :app:connectedDebugAndroidTest
+```
+
+The initial suite covers the page-manager safety rules and notebook-chip
+actions. Full navigation and drawing-flow tests are follow-up work.
+
 Compose tests cover critical flows only:
 
 - library → create notebook → editor

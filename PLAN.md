@@ -86,7 +86,8 @@ Target: 3–4 weeks. In progress: undo/redo is implemented.
 - [x] Page-template selection for new notebooks: blank, dotted, grid, lined,
   axes.
 - [x] First-run welcome state with a direct create-notebook action.
-- Compose UI/instrumentation tests for the core flows.
+- [x] Initial Compose instrumentation tests for the page manager and notebook
+  chip. Full navigation/drawing flow tests remain follow-up work.
 - Review the experimental chrome after real use and keep or simplify the palette
   modes.
 
