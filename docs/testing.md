@@ -52,8 +52,13 @@ Run the connected Compose tests on a device or emulator:
 ./gradlew :app:connectedDebugAndroidTest
 ```
 
-The initial suite covers the page-manager safety rules and notebook-chip
-actions. Full navigation and drawing-flow tests are follow-up work.
+The suite covers the page-manager safety rules, notebook-chip actions, math SVG
+rendering and gesture handling, and Greek math vector export. Full navigation
+and drawing-flow tests are follow-up work.
+
+> **Warning:** `connectedDebugAndroidTest` installs and then uninstalls the app
+> under test, which deletes its local database on that device. Back up any real
+> notebooks first, or run the suite on a dedicated test device/profile.
 
 Compose tests cover critical flows only:
 

@@ -22,13 +22,17 @@ corpus, measured 100 distinct formulas, and exported path-based SVG.
   (KaTeX fonts, SIL OFL 1.1). It is Compose-native, runs on the tablet, covers
   the required Greek and environment cases, and exports real vector paths.
 - Math items store LaTeX source, never a parser tree, display list, or bitmap.
-- Screen rendering and export share the same parser and layout. PDF export will
-  consume the renderer's `SvgTextMode.PATH` output as vector paths; exporting a
-  rasterised formula is not acceptable.
-- The renderer sits behind a thin `MathRenderer` boundary so the library can be
-  upgraded or replaced without changing the page model or storage.
-- Parse/measure work for large pages runs off the main thread; measured blocks
-  are cached, and pages are pre-laid-out before presentation or export.
+- The live preview uses the renderer directly. Insert and update run
+  `SvgTextMode.PATH` export off the main thread and cache the resulting SVG with
+  the block, so screen, PDF, and presentation rendering all share one vector
+  representation. Exporting a rasterised formula is not acceptable.
+- Cached SVG is drawing data, not the document source of truth: the LaTeX string
+  is authoritative and can regenerate the SVG after a renderer upgrade.
+- Screen rendering parses `<path>` and `<line>` SVG elements into Android paths
+  behind a thin `MathBlockRenderer` boundary so the library can be upgraded or
+  replaced without changing the page model or storage.
+- Parse/measure work for large pages runs off the main thread; parsed blocks are
+  cached, and pages are fully laid out before presentation or export.
 - Handwriting recognition sits behind a `MathRecognitionService` interface and is
   not part of v1. No proprietary recogniser enters the core build.
 
@@ -89,7 +93,7 @@ Device: Lenovo Tab Plus 12.1 (TB361FU), Android 16, Lenovo Tab Pen Plus.
 
 - Which upstream fixes for operator-superscript spacing and Greek text runs
   land in the next compatible release.
-- How to map SVG path output into the existing `PdfDocument` page painter with
-  exact point units and clipping.
 - Whether handwriting recognition can be delivered later with an open model of
   sufficient accuracy on the target tablet.
+- Whether inline math within text blocks should arrive before or after the
+  geometry release.
