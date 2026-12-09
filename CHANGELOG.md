@@ -27,6 +27,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - Notebook rename from the library menu.
 - Page-background selection for new notebooks: blank, dotted, grid, lined, or
   axes. Existing notebooks keep their template.
+- First-run welcome state with a short workflow summary and a direct
+  create-notebook action when the library is empty.
 
 ## [0.2.0] - 2026-12-09
 

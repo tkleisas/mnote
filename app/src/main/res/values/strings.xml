@@ -7,8 +7,12 @@
     <string name="notebook_title_hint">e.g. Linear algebra</string>
     <string name="create">Create</string>
     <string name="cancel">Cancel</string>
-    <string name="empty_library_title">No notebooks yet</string>
-    <string name="empty_library_body">Create your first notebook to start writing.</string>
+    <string name="welcome_title">Welcome to mnote</string>
+    <string name="empty_library_body">Write, organise, and present mathematical notes. Everything stays on this tablet.</string>
+    <string name="welcome_step_create">1. Create a notebook for your subject.</string>
+    <string name="welcome_step_write">2. Write and sketch with the stylus.</string>
+    <string name="welcome_step_present">3. Present the pages in a browser.</string>
+    <string name="create_first_notebook">Create your first notebook</string>
     <string name="updated_on">Updated %1$s</string>
     <string name="error_load">Could not load your notebooks.</string>
     <string name="error_create">Could not create the notebook.</string>

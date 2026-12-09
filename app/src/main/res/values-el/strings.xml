@@ -7,8 +7,12 @@
     <string name="notebook_title_hint">π.χ. Γραμμική άλγεβρα</string>
     <string name="create">Δημιουργία</string>
     <string name="cancel">Άκυρο</string>
-    <string name="empty_library_title">Κανένα σημειωματάριο ακόμη</string>
-    <string name="empty_library_body">Δημιουργήστε το πρώτο σας σημειωματάριο για να ξεκινήσετε.</string>
+    <string name="welcome_title">Καλώς ήρθατε στο mnote</string>
+    <string name="empty_library_body">Γράψτε, οργανώστε και παρουσιάστε μαθηματικές σημειώσεις. Όλα παραμένουν σε αυτό το tablet.</string>
+    <string name="welcome_step_create">1. Δημιουργήστε ένα σημειωματάριο για το μάθημά σας.</string>
+    <string name="welcome_step_write">2. Γράψτε και σχεδιάστε με το πενάκι.</string>
+    <string name="welcome_step_present">3. Παρουσιάστε τις σελίδες σε ένα πρόγραμμα περιήγησης.</string>
+    <string name="create_first_notebook">Δημιουργήστε το πρώτο σας σημειωματάριο</string>
     <string name="updated_on">Ενημερώθηκε %1$s</string>
     <string name="error_load">Δεν ήταν δυνατή η φόρτωση των σημειωματαρίων.</string>
     <string name="error_create">Δεν ήταν δυνατή η δημιουργία του σημειωματάριου.</string>

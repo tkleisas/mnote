@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -86,6 +87,7 @@ fun LibraryScreen(
         LibraryBody(
             state = state,
             onOpenNotebook = onOpenNotebook,
+            onCreateNotebook = { showCreateDialog = true },
             onRenameNotebook = { notebookAction = NotebookAction.Rename(it) },
             onDeleteNotebook = { notebookAction = NotebookAction.Delete(it) },
             modifier = Modifier
@@ -211,6 +213,7 @@ private fun NewNotebookButton(onClick: () -> Unit) {
 private fun LibraryBody(
     state: LibraryUiState,
     onOpenNotebook: (NotebookId) -> Unit,
+    onCreateNotebook: () -> Unit,
     onRenameNotebook: (NotebookSummary) -> Unit,
     onDeleteNotebook: (NotebookSummary) -> Unit,
     modifier: Modifier = Modifier
@@ -222,6 +225,7 @@ private fun LibraryBody(
             )
 
             state.notebooks.isEmpty() -> EmptyLibrary(
+                onCreateNotebook = onCreateNotebook,
                 modifier = Modifier.align(Alignment.Center)
             )
 
@@ -340,22 +344,46 @@ private fun NotebookCard(notebook: NotebookSummary, onClick: () -> Unit, onRenam
 }
 
 @Composable
-private fun EmptyLibrary(modifier: Modifier = Modifier) {
+private fun EmptyLibrary(onCreateNotebook: () -> Unit, modifier: Modifier = Modifier) {
     Column(
         modifier = modifier.padding(32.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(
-            text = stringResource(R.string.empty_library_title),
-            style = MaterialTheme.typography.titleLarge,
+            text = stringResource(R.string.welcome_title),
+            style = MaterialTheme.typography.headlineMedium,
             textAlign = TextAlign.Center
         )
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(12.dp))
         Text(
             text = stringResource(R.string.empty_library_body),
-            style = MaterialTheme.typography.bodyMedium,
+            style = MaterialTheme.typography.bodyLarge,
             textAlign = TextAlign.Center
         )
+        Spacer(modifier = Modifier.height(24.dp))
+        Card {
+            Column(
+                modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    text = stringResource(R.string.welcome_step_create),
+                    style = MaterialTheme.typography.bodyLarge
+                )
+                Text(
+                    text = stringResource(R.string.welcome_step_write),
+                    style = MaterialTheme.typography.bodyLarge
+                )
+                Text(
+                    text = stringResource(R.string.welcome_step_present),
+                    style = MaterialTheme.typography.bodyLarge
+                )
+            }
+        }
+        Spacer(modifier = Modifier.height(24.dp))
+        Button(onClick = onCreateNotebook) {
+            Text(stringResource(R.string.create_first_notebook))
+        }
     }
 }
 

@@ -82,7 +82,7 @@ Target: 3–4 weeks. In progress: undo/redo is implemented.
 - [x] Notebook rename.
 - [x] Page-template selection for new notebooks: blank, dotted, grid, lined,
   axes.
-- First-run flow.
+- [x] First-run welcome state with a direct create-notebook action.
 - Compose UI/instrumentation tests for the core flows.
 - Review the experimental chrome after real use and keep or simplify the palette
   modes.
