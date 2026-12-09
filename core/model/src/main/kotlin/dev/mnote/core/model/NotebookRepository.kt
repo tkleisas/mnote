@@ -48,6 +48,8 @@ interface NotebookRepository {
 
     suspend fun restoreGeometryShapes(pageId: PageId, shapes: List<GeometryShape>)
 
+    suspend fun importNotebook(archive: NotebookArchive): NotebookWithFirstPage
+
     suspend fun updatePageNotes(pageId: PageId, notes: String)
 
     suspend fun deleteNotebook(id: NotebookId)

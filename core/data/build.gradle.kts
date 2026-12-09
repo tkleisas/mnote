@@ -33,6 +33,7 @@ dependencies {
     implementation(libs.appcash.sqldelight.runtime)
     implementation(libs.kotlinx.coroutines.core)
     implementation(libs.kotlinx.serialization.cbor)
+    implementation(libs.kotlinx.serialization.json)
 
     testImplementation(kotlin("test"))
     testImplementation(libs.junit.jupiter)

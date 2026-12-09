@@ -29,6 +29,7 @@ internal object PageCanvasPainter {
 
     fun draw(canvas: Canvas, page: Page, scale: Float = 1f) {
         drawBackground(canvas, page, scale)
+        ImageBlockRenderer.draw(canvas, page.images, scale)
         if (page.inkStrokes.isNotEmpty()) {
             val inkMatrix = Matrix().apply { setScale(scale, scale) }
             val renderer = CanvasStrokeRenderer.create()

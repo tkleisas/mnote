@@ -2,6 +2,15 @@
 <resources>
     <string name="app_name">mnote</string>
     <string name="library_title">Notebooks</string>
+    <string name="import_backup">Import</string>
+    <string name="import_pdf">PDF</string>
+    <string name="backup_notebook">Back up</string>
+    <string name="backup_imported">Backup imported.</string>
+    <string name="backup_saved">Backup saved.</string>
+    <string name="backup_import_failed">Backup import failed.</string>
+    <string name="backup_failed">Backup save failed.</string>
+    <string name="pdf_imported">PDF imported.</string>
+    <string name="pdf_import_failed">PDF import failed.</string>
     <string name="new_notebook">New notebook</string>
     <string name="notebook_title_label">Title</string>
     <string name="notebook_title_hint">e.g. Linear algebra</string>
@@ -123,8 +132,11 @@
     <string name="presentation_refresh_address">Refresh address</string>
     <string name="presentation_refresh_hint">If the tablet changed networks, refresh the address and reopen it on the PC. The tablet can also share its own hotspot or use USB tethering when the venue Wi-Fi blocks devices.</string>
     <string name="export_pdf">Export PDF</string>
+    <string name="export_png">PNG</string>
     <string name="pdf_exported">PDF exported</string>
     <string name="pdf_export_failed">PDF export failed</string>
+    <string name="png_exported">PNG exported</string>
+    <string name="png_export_failed">PNG export failed</string>
     <string name="add_page">Add page</string>
     <string name="duplicate_page">Duplicate page</string>
     <string name="delete_page">Delete page</string>

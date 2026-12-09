@@ -30,6 +30,8 @@ fun MnoteApp() {
         notebookId == null -> LibraryScreen(
             repository = repository,
             settingsRepository = settingsRepository,
+            archiveStore = application.container.archiveStore,
+            pdfImportStore = application.container.pdfImportStore,
             onOpenNotebook = { openNotebookId = it.value },
             onOpenSettings = { showSettings = true }
         )
@@ -38,6 +40,7 @@ fun MnoteApp() {
             notebookId = NotebookId(notebookId),
             repository = repository,
             pdfExporter = application.container.pdfExporter,
+            pngExporter = application.container.pngExporter,
             settingsRepository = settingsRepository,
             onBack = { openNotebookId = null }
         )

@@ -5,9 +5,13 @@ import dev.mnote.core.model.BrushSpec
 import dev.mnote.core.model.GeometryKind
 import dev.mnote.core.model.GeometryStyle
 import dev.mnote.core.model.IdGenerator
+import dev.mnote.core.model.ImageBlock
 import dev.mnote.core.model.NewGeometryShape
 import dev.mnote.core.model.NewInkStroke
 import dev.mnote.core.model.NewMathBlock
+import dev.mnote.core.model.Notebook
+import dev.mnote.core.model.NotebookArchive
+import dev.mnote.core.model.NotebookId
 import dev.mnote.core.model.NotebookRepository
 import dev.mnote.core.model.PageSpec
 import dev.mnote.core.model.PageTemplate
@@ -421,6 +425,128 @@ class SqlDelightNotebookRepositoryTest {
                 saved.id,
                 repository.getPage(created.firstPage.id)?.shapes?.single()?.id
             )
+        }
+    }
+
+    @Suppress("LongMethod")
+    @Test
+    fun `importing a notebook archive assigns new ids and preserves content`() = runTest {
+        inMemoryDatabase().use { testDb ->
+            val repository = repository(
+                database = testDb.database,
+                ids = SequenceIdGenerator(
+                    "notebook-1", "page-1",
+                    "stroke-1", "math-1", "shape-1",
+                    "notebook-2", "page-2", "stroke-2", "math-2", "shape-2"
+                )
+            )
+            val created = repository.createNotebook(
+                title = "Archive",
+                spec = PageSpec.A4_PORTRAIT,
+                template = PageTemplate.GRID
+            )
+            repository.appendInkStrokes(
+                created.firstPage.id,
+                listOf(NewInkStroke(byteArrayOf(1, 2), BrushSpec()))
+            )
+            repository.appendMathBlock(
+                created.firstPage.id,
+                NewMathBlock(
+                    x = 10f,
+                    y = 20f,
+                    width = 100f,
+                    height = 50f,
+                    latex = "x^2",
+                    svg = "<svg></svg>",
+                    svgWidth = 100f,
+                    svgHeight = 50f
+                )
+            )
+            repository.appendGeometryShape(
+                created.firstPage.id,
+                NewGeometryShape(
+                    kind = GeometryKind.LINE,
+                    points = listOf(ShapePoint(5f, 6f), ShapePoint(50f, 60f)),
+                    style = GeometryStyle(
+                        strokeColorArgb = 0xFF1565C0.toInt(),
+                        strokeWidthPt = 2f
+                    )
+                )
+            )
+            repository.updatePageNotes(created.firstPage.id, "Notes")
+
+            val archive = NotebookArchive(
+                notebook = requireNotNull(repository.getNotebook(created.notebook.id)),
+                pages = repository.listPages(created.notebook.id)
+            )
+            val imported = repository.importNotebook(archive)
+
+            assertEquals("notebook-2", imported.notebook.id.value)
+            assertEquals("Archive", imported.notebook.title)
+            assertEquals(PageTemplate.GRID, imported.firstPage.background)
+            assertEquals("Notes", imported.firstPage.notes)
+            assertEquals("page-2", imported.firstPage.id.value)
+
+            val importedPage = requireNotNull(repository.getPage(imported.firstPage.id))
+            assertEquals("stroke-2", importedPage.inkStrokes.single().id.value)
+            assertEquals("math-2", importedPage.mathBlocks.single().id.value)
+            assertEquals("shape-2", importedPage.shapes.single().id.value)
+            assertEquals("x^2", importedPage.mathBlocks.single().latex)
+            assertEquals(GeometryKind.LINE, importedPage.shapes.single().kind)
+            assertEquals(50f, importedPage.shapes.single().points.last().x)
+            assertEquals(0, importedPage.inkStrokes.single().z)
+            assertEquals(1, importedPage.mathBlocks.single().z)
+            assertEquals(2, importedPage.shapes.single().z)
+        }
+    }
+
+    @Test
+    fun `importing an archive restores image blocks`() = runTest {
+        inMemoryDatabase().use { testDb ->
+            val repository = repository(
+                database = testDb.database,
+                ids = SequenceIdGenerator("notebook-1", "page-1", "image-1")
+            )
+            val png = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47)
+            val notebook = Notebook(
+                id = NotebookId("source-notebook"),
+                title = "PDF import",
+                pageSpec = PageSpec.A4_PORTRAIT,
+                defaultTemplate = PageTemplate.BLANK,
+                createdAt = clock.instant(),
+                updatedAt = clock.instant()
+            )
+            val page = dev.mnote.core.model.Page(
+                id = dev.mnote.core.model.PageId("source-page"),
+                notebookId = notebook.id,
+                position = 0,
+                spec = PageSpec.A4_PORTRAIT,
+                background = PageTemplate.BLANK,
+                notes = "",
+                inkStrokes = emptyList(),
+                images = listOf(
+                    ImageBlock(
+                        id = dev.mnote.core.model.ItemId("source-image"),
+                        z = 0,
+                        x = 0f,
+                        y = 0f,
+                        width = 595f,
+                        height = 842f,
+                        png = png,
+                        createdAt = clock.instant()
+                    )
+                )
+            )
+
+            val imported = repository.importNotebook(NotebookArchive(notebook, listOf(page)))
+
+            assertEquals("notebook-1", imported.notebook.id.value)
+            val image = requireNotNull(repository.getPage(imported.firstPage.id))
+                .images
+                .single()
+            assertEquals("image-1", image.id.value)
+            assertEquals(595f, image.width)
+            assertContentEquals(png, image.png)
         }
     }
 

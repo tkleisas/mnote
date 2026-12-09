@@ -2,6 +2,15 @@
 <resources>
     <string name="app_name">mnote</string>
     <string name="library_title">Σημειωματάρια</string>
+    <string name="import_backup">Εισαγωγή</string>
+    <string name="import_pdf">PDF</string>
+    <string name="backup_notebook">Αντίγραφο</string>
+    <string name="backup_imported">Το αντίγραφο εισήχθη.</string>
+    <string name="backup_saved">Το αντίγραφο αποθηκεύτηκε.</string>
+    <string name="backup_import_failed">Η εισαγωγή αντιγράφου απέτυχε.</string>
+    <string name="backup_failed">Η αποθήκευση αντιγράφου απέτυχε.</string>
+    <string name="pdf_imported">Το PDF εισήχθη.</string>
+    <string name="pdf_import_failed">Η εισαγωγή PDF απέτυχε.</string>
     <string name="new_notebook">Νέο σημειωματάριο</string>
     <string name="notebook_title_label">Τίτλος</string>
     <string name="notebook_title_hint">π.χ. Γραμμική άλγεβρα</string>
@@ -123,8 +132,11 @@
     <string name="presentation_refresh_address">Ανανέωση διεύθυνσης</string>
     <string name="presentation_refresh_hint">Αν το tablet άλλαξε δίκτυο, ανανεώστε τη διεύθυνση και ανοίξτε την ξανά στον υπολογιστή. Το tablet μπορεί επίσης να μοιραστεί hotspot ή να χρησιμοποιήσει USB tethering όταν το Wi-Fi του χώρου μπλοκάρει συσκευές.</string>
     <string name="export_pdf">Εξαγωγή PDF</string>
+    <string name="export_png">PNG</string>
     <string name="pdf_exported">Το PDF εξήχθη</string>
     <string name="pdf_export_failed">Η εξαγωγή PDF απέτυχε</string>
+    <string name="png_exported">Το PNG εξήχθη</string>
+    <string name="png_export_failed">Η εξαγωγή PNG απέτυχε</string>
     <string name="add_page">Προσθήκη σελίδας</string>
     <string name="duplicate_page">Αντιγραφή σελίδας</string>
     <string name="delete_page">Διαγραφή σελίδας</string>

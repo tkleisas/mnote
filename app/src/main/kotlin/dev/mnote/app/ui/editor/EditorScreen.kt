@@ -41,6 +41,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.mnote.app.R
 import dev.mnote.app.export.NotebookPdfExporter
+import dev.mnote.app.export.PagePngExporter
 import dev.mnote.app.settings.ChromePreferences
 import dev.mnote.app.settings.PaletteMode
 import dev.mnote.app.settings.PaletteSide
@@ -69,12 +70,18 @@ fun EditorScreen(
     notebookId: NotebookId,
     repository: NotebookRepository,
     pdfExporter: NotebookPdfExporter,
+    pngExporter: PagePngExporter,
     settingsRepository: SettingsRepository,
     onBack: () -> Unit
 ) {
     val viewModel: EditorViewModel = viewModel(
         key = "editor-${notebookId.value}",
-        factory = EditorViewModel.factory(notebookId, repository, pdfExporter)
+        factory = EditorViewModel.factory(
+            notebookId = notebookId,
+            repository = repository,
+            pdfExporter = pdfExporter,
+            pngExporter = pngExporter
+        )
     )
     EditorScreenContent(
         viewModel = viewModel,
@@ -107,10 +114,16 @@ private fun EditorScreenContent(
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val exportLauncher = rememberPdfExportLauncher(viewModel::exportPdf)
+    val pngLauncher = rememberPngExportLauncher(viewModel::exportPng)
     PdfExportSnackbarEffect(
         status = state.exportStatus,
         snackbarHostState = snackbarHostState,
         onConsumed = viewModel::consumeExportStatus
+    )
+    PngExportSnackbarEffect(
+        status = state.pngExportStatus,
+        snackbarHostState = snackbarHostState,
+        onConsumed = viewModel::consumePngExportStatus
     )
 
     val stopAndBack = {
@@ -137,7 +150,8 @@ private fun EditorScreenContent(
                     showMath = true
                 },
                 onPresent = { showPresentation = true },
-                onExport = { exportLauncher.launch(suggestedPdfName(state.notebookTitle)) }
+                onExport = { exportLauncher.launch(suggestedPdfName(state.notebookTitle)) },
+                onExportPng = { pngLauncher.launch(suggestedPngName(state.notebookTitle)) }
             ),
             callbacks = chromeCallbacks(scope, settingsRepository) { focusMode = it }
         ),
@@ -201,7 +215,8 @@ private data class EditorActions(
     val onNotes: () -> Unit,
     val onMath: () -> Unit,
     val onPresent: () -> Unit,
-    val onExport: () -> Unit
+    val onExport: () -> Unit,
+    val onExportPng: () -> Unit
 )
 
 private fun chromeCallbacks(
@@ -336,6 +351,7 @@ private fun EditorChromeOverlay(state: EditorUiState, viewModel: EditorViewModel
                 onMath = chrome.actions.onMath,
                 onPresent = chrome.actions.onPresent,
                 onExport = chrome.actions.onExport,
+                onExportPng = chrome.actions.onExportPng,
                 onFocus = { chrome.callbacks.onFocusModeChange(true) }
             ),
             modifier = Modifier.align(Alignment.TopStart)

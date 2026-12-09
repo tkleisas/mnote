@@ -1,5 +1,9 @@
 package dev.mnote.app.ui.library
 
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -24,6 +28,8 @@ import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -36,6 +42,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -44,25 +51,68 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.mnote.app.R
+import dev.mnote.app.archive.MnoteArchiveStore
+import dev.mnote.app.archive.PdfImportStore
 import dev.mnote.app.settings.SettingsRepository
 import dev.mnote.app.ui.format.formatUpdatedAt
 import dev.mnote.core.model.NotebookId
 import dev.mnote.core.model.NotebookRepository
 import dev.mnote.core.model.NotebookSummary
 
+private data class LibraryCallbacks(
+    val onOpenNotebook: (NotebookId) -> Unit,
+    val onCreateNotebook: () -> Unit,
+    val onRenameNotebook: (NotebookSummary) -> Unit,
+    val onDeleteNotebook: (NotebookSummary) -> Unit,
+    val onBackUpNotebook: (NotebookSummary) -> Unit
+)
+
+@Suppress("LongMethod", "CyclomaticComplexMethod")
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LibraryScreen(
     repository: NotebookRepository,
     settingsRepository: SettingsRepository,
+    archiveStore: MnoteArchiveStore,
+    pdfImportStore: PdfImportStore,
     onOpenNotebook: (NotebookId) -> Unit,
     onOpenSettings: () -> Unit
 ) {
     val viewModel: LibraryViewModel = viewModel(
-        factory = LibraryViewModel.factory(repository, settingsRepository)
+        factory = LibraryViewModel.factory(
+            repository = repository,
+            settingsRepository = settingsRepository,
+            archiveStore = archiveStore,
+            pdfImportStore = pdfImportStore
+        )
     )
     val state by viewModel.state.collectAsStateWithLifecycle()
     var showCreateDialog by rememberSaveable { mutableStateOf(false) }
+    var exportingNotebook by remember { mutableStateOf<NotebookSummary?>(null) }
+    val snackbarHostState = remember { SnackbarHostState() }
+    val importLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            viewModel.importArchive(uri)
+        }
+    }
+    val pdfImportLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            viewModel.importPdf(uri)
+        }
+    }
+    val exportLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/octet-stream")
+    ) { uri: Uri? ->
+        val notebook = exportingNotebook
+        if (uri != null && notebook != null) {
+            viewModel.exportArchive(notebook.id, uri)
+        }
+        exportingNotebook = null
+    }
 
     LaunchedEffect(Unit) {
         viewModel.load()
@@ -76,20 +126,67 @@ fun LibraryScreen(
         }
     }
 
+    LaunchedEffect(state.importedNotebookId) {
+        val importedId = state.importedNotebookId
+        if (importedId != null) {
+            onOpenNotebook(importedId)
+            viewModel.consumeImportedNotebook()
+        }
+    }
+
+    val importedMessage = stringResource(R.string.backup_imported)
+    val savedMessage = stringResource(R.string.backup_saved)
+    val importFailedMessage = stringResource(R.string.backup_import_failed)
+    val exportFailedMessage = stringResource(R.string.backup_failed)
+    val pdfImportedMessage = stringResource(R.string.pdf_imported)
+    val pdfFailedMessage = stringResource(R.string.pdf_import_failed)
+    LaunchedEffect(state.archiveStatus) {
+        val message = when (state.archiveStatus) {
+            ArchiveStatus.IMPORT_SUCCESS -> importedMessage
+            ArchiveStatus.EXPORT_SUCCESS -> savedMessage
+            ArchiveStatus.PDF_IMPORT_SUCCESS -> pdfImportedMessage
+            ArchiveStatus.IMPORT_FAILED -> importFailedMessage
+            ArchiveStatus.EXPORT_FAILED -> exportFailedMessage
+            ArchiveStatus.PDF_IMPORT_FAILED -> pdfFailedMessage
+            else -> null
+        }
+        if (message != null) {
+            snackbarHostState.showSnackbar(message)
+            viewModel.consumeArchiveStatus()
+        }
+    }
+
     var notebookAction by remember { mutableStateOf<NotebookAction?>(null) }
 
     Scaffold(
-        topBar = { LibraryTopBar(onOpenSettings = onOpenSettings) },
+        topBar = {
+            LibraryTopBar(
+                onImport = {
+                    importLauncher.launch(
+                        arrayOf("application/zip", "application/octet-stream")
+                    )
+                },
+                onImportPdf = { pdfImportLauncher.launch(arrayOf("application/pdf")) },
+                onOpenSettings = onOpenSettings
+            )
+        },
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         floatingActionButton = {
             NewNotebookButton(onClick = { showCreateDialog = true })
         }
     ) { padding ->
         LibraryBody(
             state = state,
-            onOpenNotebook = onOpenNotebook,
-            onCreateNotebook = { showCreateDialog = true },
-            onRenameNotebook = { notebookAction = NotebookAction.Rename(it) },
-            onDeleteNotebook = { notebookAction = NotebookAction.Delete(it) },
+            callbacks = LibraryCallbacks(
+                onOpenNotebook = onOpenNotebook,
+                onCreateNotebook = { showCreateDialog = true },
+                onRenameNotebook = { notebookAction = NotebookAction.Rename(it) },
+                onDeleteNotebook = { notebookAction = NotebookAction.Delete(it) },
+                onBackUpNotebook = { notebook ->
+                    exportingNotebook = notebook
+                    exportLauncher.launch(suggestedArchiveName(notebook.title))
+                }
+            ),
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
@@ -184,10 +281,16 @@ private fun DeleteNotebookDialog(notebook: NotebookSummary, onConfirm: () -> Uni
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun LibraryTopBar(onOpenSettings: () -> Unit) {
+private fun LibraryTopBar(onImport: () -> Unit, onImportPdf: () -> Unit, onOpenSettings: () -> Unit) {
     TopAppBar(
         title = { Text(stringResource(R.string.library_title)) },
         actions = {
+            TextButton(onClick = onImport) {
+                Text(stringResource(R.string.import_backup))
+            }
+            TextButton(onClick = onImportPdf) {
+                Text(stringResource(R.string.import_pdf))
+            }
             TextButton(onClick = onOpenSettings) {
                 Text(stringResource(R.string.settings))
             }
@@ -210,14 +313,7 @@ private fun NewNotebookButton(onClick: () -> Unit) {
 }
 
 @Composable
-private fun LibraryBody(
-    state: LibraryUiState,
-    onOpenNotebook: (NotebookId) -> Unit,
-    onCreateNotebook: () -> Unit,
-    onRenameNotebook: (NotebookSummary) -> Unit,
-    onDeleteNotebook: (NotebookSummary) -> Unit,
-    modifier: Modifier = Modifier
-) {
+private fun LibraryBody(state: LibraryUiState, callbacks: LibraryCallbacks, modifier: Modifier = Modifier) {
     Box(modifier = modifier) {
         when {
             state.isLoading -> CircularProgressIndicator(
@@ -225,16 +321,31 @@ private fun LibraryBody(
             )
 
             state.notebooks.isEmpty() -> EmptyLibrary(
-                onCreateNotebook = onCreateNotebook,
+                onCreateNotebook = callbacks.onCreateNotebook,
                 modifier = Modifier.align(Alignment.Center)
             )
 
             else -> NotebookList(
                 notebooks = state.notebooks,
-                onOpenNotebook = onOpenNotebook,
-                onRenameNotebook = onRenameNotebook,
-                onDeleteNotebook = onDeleteNotebook
+                onOpenNotebook = callbacks.onOpenNotebook,
+                onRenameNotebook = callbacks.onRenameNotebook,
+                onDeleteNotebook = callbacks.onDeleteNotebook,
+                onBackUpNotebook = callbacks.onBackUpNotebook
             )
+        }
+
+        if (
+            state.archiveStatus == ArchiveStatus.IMPORTING ||
+            state.archiveStatus == ArchiveStatus.EXPORTING ||
+            state.archiveStatus == ArchiveStatus.PDF_IMPORTING
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = 0.08f))
+            ) {
+                CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
+            }
         }
 
         state.error?.let { error ->
@@ -254,7 +365,8 @@ private fun NotebookList(
     notebooks: List<NotebookSummary>,
     onOpenNotebook: (NotebookId) -> Unit,
     onRenameNotebook: (NotebookSummary) -> Unit,
-    onDeleteNotebook: (NotebookSummary) -> Unit
+    onDeleteNotebook: (NotebookSummary) -> Unit,
+    onBackUpNotebook: (NotebookSummary) -> Unit
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -274,14 +386,22 @@ private fun NotebookList(
                 notebook = notebook,
                 onClick = { onOpenNotebook(notebook.id) },
                 onRename = { onRenameNotebook(notebook) },
-                onDelete = { onDeleteNotebook(notebook) }
+                onDelete = { onDeleteNotebook(notebook) },
+                onBackUp = { onBackUpNotebook(notebook) }
             )
         }
     }
 }
 
+@Suppress("LongMethod")
 @Composable
-private fun NotebookCard(notebook: NotebookSummary, onClick: () -> Unit, onRename: () -> Unit, onDelete: () -> Unit) {
+private fun NotebookCard(
+    notebook: NotebookSummary,
+    onClick: () -> Unit,
+    onRename: () -> Unit,
+    onDelete: () -> Unit,
+    onBackUp: () -> Unit
+) {
     var menuExpanded by remember { mutableStateOf(false) }
     val menuLabel = stringResource(R.string.notebook_menu)
 
@@ -328,6 +448,13 @@ private fun NotebookCard(notebook: NotebookSummary, onClick: () -> Unit, onRenam
                         onClick = {
                             menuExpanded = false
                             onRename()
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.backup_notebook)) },
+                        onClick = {
+                            menuExpanded = false
+                            onBackUp()
                         }
                     )
                     DropdownMenuItem(
@@ -430,4 +557,12 @@ private fun LibraryError.messageRes(): Int = when (this) {
     LibraryError.CREATE_FAILED -> R.string.error_create
     LibraryError.DELETE_FAILED -> R.string.error_delete
     LibraryError.RENAME_FAILED -> R.string.error_rename
+    LibraryError.ARCHIVE_FAILED -> R.string.backup_failed
+}
+
+private fun suggestedArchiveName(title: String): String {
+    val base = title
+        .ifBlank { "mnote" }
+        .replace(Regex("[\\\\/:*?\"<>|]"), "_")
+    return "$base.mnote"
 }

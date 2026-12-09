@@ -8,6 +8,7 @@ import dev.mnote.core.model.NewGeometryShape
 import dev.mnote.core.model.NewInkStroke
 import dev.mnote.core.model.NewMathBlock
 import dev.mnote.core.model.Notebook
+import dev.mnote.core.model.NotebookArchive
 import dev.mnote.core.model.NotebookId
 import dev.mnote.core.model.NotebookRepository
 import dev.mnote.core.model.NotebookSummary
@@ -262,6 +263,35 @@ class FakeNotebookRepository : NotebookRepository {
         list.removeAll { existing -> shapes.any { it.id == existing.id } }
         list += shapes
         list.sortBy { it.z }
+    }
+
+    override suspend fun importNotebook(archive: NotebookArchive): NotebookWithFirstPage {
+        val now = Instant.parse("2026-12-08T10:00:00Z")
+        val notebook = archive.notebook.copy(
+            id = NotebookId(id("notebook")),
+            createdAt = now,
+            updatedAt = now
+        )
+        notebooks += notebook
+        val importedPages = archive.pages.sortedBy { it.position }.mapIndexed { index, source ->
+            val page = source.copy(
+                id = PageId(id("page")),
+                notebookId = notebook.id,
+                position = index
+            )
+            pages[page.id] = page
+            strokes[page.id] = source.inkStrokes.map { stroke ->
+                stroke.copy(id = ItemId(id("stroke")))
+            }.toMutableList()
+            mathBlocks[page.id] = source.mathBlocks.map { block ->
+                block.copy(id = ItemId(id("math")))
+            }.toMutableList()
+            shapes[page.id] = source.shapes.map { shape ->
+                shape.copy(id = ItemId(id("shape")))
+            }.toMutableList()
+            page
+        }
+        return NotebookWithFirstPage(notebook, importedPages.first())
     }
 
     override suspend fun updatePageNotes(pageId: PageId, notes: String) {

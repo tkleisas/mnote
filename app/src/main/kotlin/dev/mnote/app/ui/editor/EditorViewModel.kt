@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import dev.mnote.app.export.NotebookPdfExporter
+import dev.mnote.app.export.PagePngExporter
 import dev.mnote.app.logging.AndroidAppLogger
 import dev.mnote.app.logging.AppLogger
 import dev.mnote.app.presentation.PageSnapshotRenderer
@@ -47,6 +48,7 @@ data class EditorUiState(
     val inkSizePt: Float = DEFAULT_INK_SIZE_PT,
     val error: EditorError? = null,
     val exportStatus: ExportStatus = ExportStatus.IDLE,
+    val pngExportStatus: ExportStatus = ExportStatus.IDLE,
     val presentation: PresentationUiState = PresentationUiState.Idle,
     val presentationAccessPending: Boolean = false,
     val presentationStartedAtMillis: Long? = null,
@@ -93,6 +95,7 @@ class EditorViewModel(
     private val notebookId: NotebookId,
     internal val repository: NotebookRepository,
     private val pdfExporter: NotebookPdfExporter? = null,
+    internal val pngExporter: PagePngExporter? = null,
     private val logger: AppLogger = AppLogger.None,
     private val snapshotRenderer: PageSnapshotRenderer = PageSnapshotRenderer()
 ) : ViewModel() {
@@ -945,9 +948,18 @@ class EditorViewModel(
             notebookId: NotebookId,
             repository: NotebookRepository,
             pdfExporter: NotebookPdfExporter?,
+            pngExporter: PagePngExporter?,
             logger: AppLogger = AndroidAppLogger
         ) = viewModelFactory {
-            initializer { EditorViewModel(notebookId, repository, pdfExporter, logger) }
+            initializer {
+                EditorViewModel(
+                    notebookId = notebookId,
+                    repository = repository,
+                    pdfExporter = pdfExporter,
+                    pngExporter = pngExporter,
+                    logger = logger
+                )
+            }
         }
     }
 }

@@ -6,6 +6,7 @@ import android.util.Log
 import androidx.core.graphics.withMatrix
 import androidx.ink.rendering.android.canvas.CanvasStrokeRenderer
 import androidx.ink.strokes.Stroke
+import dev.mnote.app.render.ImageBlockRenderer
 import dev.mnote.app.render.PageCanvasPainter
 import dev.mnote.core.model.Page
 import kotlin.math.ceil
@@ -73,6 +74,7 @@ internal class DryInkCache {
             ?: Canvas(target)
         val started = System.nanoTime()
         PageCanvasPainter.drawBackground(canvas, page, pageScale)
+        ImageBlockRenderer.draw(canvas, page.images, pageScale)
         drawStrokes(canvas, pageScale, strokes, 0, persistedCount)
         val elapsedMs = (System.nanoTime() - started) / NANOS_PER_MILLI
         bitmap = target

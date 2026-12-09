@@ -3,8 +3,14 @@ package dev.mnote.app.data
 import android.content.Context
 import androidx.sqlite.db.SupportSQLiteDatabase
 import app.cash.sqldelight.driver.android.AndroidSqliteDriver
+import dev.mnote.app.archive.AndroidMnoteArchiveStore
+import dev.mnote.app.archive.AndroidPdfImportStore
+import dev.mnote.app.archive.MnoteArchiveStore
+import dev.mnote.app.archive.PdfImportStore
 import dev.mnote.app.export.AndroidNotebookPdfExporter
+import dev.mnote.app.export.AndroidPagePngExporter
 import dev.mnote.app.export.NotebookPdfExporter
+import dev.mnote.app.export.PagePngExporter
 import dev.mnote.app.settings.DataStoreSettingsRepository
 import dev.mnote.app.settings.SettingsRepository
 import dev.mnote.app.settings.settingsDataStore
@@ -41,6 +47,20 @@ class AppContainer(context: Context) {
     )
 
     val pdfExporter: NotebookPdfExporter = AndroidNotebookPdfExporter(
+        context = context.applicationContext,
+        repository = notebookRepository
+    )
+
+    val pngExporter: PagePngExporter = AndroidPagePngExporter(
+        context = context.applicationContext
+    )
+
+    val archiveStore: MnoteArchiveStore = AndroidMnoteArchiveStore(
+        context = context.applicationContext,
+        repository = notebookRepository
+    )
+
+    val pdfImportStore: PdfImportStore = AndroidPdfImportStore(
         context = context.applicationContext,
         repository = notebookRepository
     )

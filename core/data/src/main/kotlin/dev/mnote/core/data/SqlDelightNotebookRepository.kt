@@ -7,6 +7,7 @@ import dev.mnote.core.data.db.PageItem as PageItemRow
 import dev.mnote.core.model.GeometryMath
 import dev.mnote.core.model.GeometryShape
 import dev.mnote.core.model.IdGenerator
+import dev.mnote.core.model.ImageBlock
 import dev.mnote.core.model.InkStroke
 import dev.mnote.core.model.ItemId
 import dev.mnote.core.model.MathBlock
@@ -14,6 +15,7 @@ import dev.mnote.core.model.NewGeometryShape
 import dev.mnote.core.model.NewInkStroke
 import dev.mnote.core.model.NewMathBlock
 import dev.mnote.core.model.Notebook
+import dev.mnote.core.model.NotebookArchive
 import dev.mnote.core.model.NotebookId
 import dev.mnote.core.model.NotebookRepository
 import dev.mnote.core.model.NotebookSummary
@@ -499,6 +501,139 @@ class SqlDelightNotebookRepository(
         }
     }
 
+    override suspend fun importNotebook(archive: NotebookArchive): NotebookWithFirstPage = write {
+        val sourceNotebook = archive.notebook
+        val title = sourceNotebook.title.trim()
+        require(title.isNotEmpty()) { "Imported notebook title must not be blank" }
+        val now = clock.instant()
+        val nowMillis = now.toEpochMilli()
+        val notebookId = NotebookId(idGenerator.newId())
+        val notebook = Notebook(
+            id = notebookId,
+            title = title,
+            pageSpec = sourceNotebook.pageSpec,
+            defaultTemplate = sourceNotebook.defaultTemplate,
+            createdAt = now,
+            updatedAt = now
+        )
+        val importedPages = mutableListOf<Page>()
+
+        database.transaction {
+            queries.insertNotebook(
+                notebookId.value,
+                title,
+                nowMillis,
+                nowMillis,
+                sourceNotebook.pageSpec.widthPt.toDouble(),
+                sourceNotebook.pageSpec.heightPt.toDouble(),
+                sourceNotebook.defaultTemplate.name
+            )
+            archive.pages.sortedBy { it.position }.forEachIndexed { index, sourcePage ->
+                val pageId = PageId(idGenerator.newId())
+                queries.insertPage(
+                    pageId.value,
+                    notebookId.value,
+                    index.toLong(),
+                    sourcePage.spec.widthPt.toDouble(),
+                    sourcePage.spec.heightPt.toDouble(),
+                    sourcePage.background.name,
+                    sourcePage.notes,
+                    nowMillis,
+                    nowMillis
+                )
+                val ink = importInk(pageId, sourcePage)
+                val math = importMath(pageId, sourcePage)
+                val shapes = importShapes(pageId, sourcePage)
+                val images = importImages(pageId, sourcePage)
+                importedPages += Page(
+                    id = pageId,
+                    notebookId = notebookId,
+                    position = index,
+                    spec = sourcePage.spec,
+                    background = sourcePage.background,
+                    notes = sourcePage.notes,
+                    inkStrokes = ink,
+                    mathBlocks = math,
+                    shapes = shapes,
+                    images = images
+                )
+            }
+        }
+
+        NotebookWithFirstPage(notebook, importedPages.first())
+    }
+
+    private fun importInk(pageId: PageId, sourcePage: Page): List<InkStroke> = sourcePage.inkStrokes.map { stroke ->
+        val imported = stroke.copy(id = ItemId(idGenerator.newId()))
+        queries.insertPageItem(
+            imported.id.value,
+            pageId.value,
+            imported.z.toLong(),
+            INK_ITEM_KIND,
+            InkPayloadCodec.encode(
+                NewInkStroke(input = imported.input, brush = imported.brush)
+            ),
+            null,
+            null,
+            null,
+            null,
+            imported.createdAt.toEpochMilli()
+        )
+        imported
+    }
+
+    private fun importMath(pageId: PageId, sourcePage: Page): List<MathBlock> = sourcePage.mathBlocks.map { block ->
+        val imported = block.copy(id = ItemId(idGenerator.newId()))
+        queries.insertPageItem(
+            imported.id.value,
+            pageId.value,
+            imported.z.toLong(),
+            MATH_ITEM_KIND,
+            MathPayloadCodec.encode(imported),
+            imported.x.toDouble(),
+            imported.y.toDouble(),
+            (imported.x + imported.width).toDouble(),
+            (imported.y + imported.height).toDouble(),
+            imported.createdAt.toEpochMilli()
+        )
+        imported
+    }
+
+    private fun importShapes(pageId: PageId, sourcePage: Page): List<GeometryShape> = sourcePage.shapes.map { shape ->
+        val imported = shape.copy(id = ItemId(idGenerator.newId()))
+        val bounds = GeometryMath.bounds(imported)
+        queries.insertPageItem(
+            imported.id.value,
+            pageId.value,
+            imported.z.toLong(),
+            GEOMETRY_ITEM_KIND,
+            GeometryPayloadCodec.encode(imported),
+            bounds.left.toDouble(),
+            bounds.top.toDouble(),
+            bounds.right.toDouble(),
+            bounds.bottom.toDouble(),
+            imported.createdAt.toEpochMilli()
+        )
+        imported
+    }
+
+    private fun importImages(pageId: PageId, sourcePage: Page): List<ImageBlock> = sourcePage.images.map { image ->
+        val imported = image.copy(id = ItemId(idGenerator.newId()))
+        queries.insertPageItem(
+            imported.id.value,
+            pageId.value,
+            imported.z.toLong(),
+            IMAGE_ITEM_KIND,
+            ImagePayloadCodec.encode(imported),
+            imported.x.toDouble(),
+            imported.y.toDouble(),
+            (imported.x + imported.width).toDouble(),
+            (imported.y + imported.height).toDouble(),
+            imported.createdAt.toEpochMilli()
+        )
+        imported
+    }
+
     override suspend fun updatePageNotes(pageId: PageId, notes: String) {
         write {
             val page = queries.selectPageById(pageId.value).executeAsOneOrNull() ?: return@write
@@ -592,12 +727,14 @@ class SqlDelightNotebookRepository(
             check(
                 item.kind == INK_ITEM_KIND ||
                     item.kind == MATH_ITEM_KIND ||
-                    item.kind == GEOMETRY_ITEM_KIND
+                    item.kind == GEOMETRY_ITEM_KIND ||
+                    item.kind == IMAGE_ITEM_KIND
             ) { "Unsupported page item kind: ${item.kind}" }
         }
         val strokes = items.filter { it.kind == INK_ITEM_KIND }.map { it.toInkStroke() }
         val math = items.filter { it.kind == MATH_ITEM_KIND }.map { it.toMathBlock() }
         val shapes = items.filter { it.kind == GEOMETRY_ITEM_KIND }.map { it.toGeometryShape() }
+        val images = items.filter { it.kind == IMAGE_ITEM_KIND }.map { it.toImageBlock() }
         return Page(
             id = PageId(id),
             notebookId = NotebookId(notebookId),
@@ -607,7 +744,8 @@ class SqlDelightNotebookRepository(
             notes = notes,
             inkStrokes = strokes,
             mathBlocks = math,
-            shapes = shapes
+            shapes = shapes,
+            images = images
         )
     }
 
@@ -648,6 +786,20 @@ class SqlDelightNotebookRepository(
             points = decoded.points,
             style = decoded.style,
             text = decoded.text,
+            createdAt = Instant.ofEpochMilli(createdAt)
+        )
+    }
+
+    private fun PageItemRow.toImageBlock(): ImageBlock {
+        val decoded = ImagePayloadCodec.decode(payload).image
+        return ImageBlock(
+            id = ItemId(id),
+            z = z.toInt(),
+            x = decoded.x,
+            y = decoded.y,
+            width = decoded.width,
+            height = decoded.height,
+            png = decoded.png,
             createdAt = Instant.ofEpochMilli(createdAt)
         )
     }

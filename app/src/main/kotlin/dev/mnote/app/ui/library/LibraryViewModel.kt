@@ -1,9 +1,12 @@
 package dev.mnote.app.ui.library
 
+import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import dev.mnote.app.archive.MnoteArchiveStore
+import dev.mnote.app.archive.PdfImportStore
 import dev.mnote.app.settings.SettingsRepository
 import dev.mnote.core.model.NotebookId
 import dev.mnote.core.model.NotebookRepository
@@ -18,6 +21,8 @@ data class LibraryUiState(
     val isLoading: Boolean = true,
     val notebooks: List<NotebookSummary> = emptyList(),
     val createdNotebookId: NotebookId? = null,
+    val importedNotebookId: NotebookId? = null,
+    val archiveStatus: ArchiveStatus = ArchiveStatus.IDLE,
     val error: LibraryError? = null
 )
 
@@ -25,11 +30,29 @@ enum class LibraryError {
     LOAD_FAILED,
     CREATE_FAILED,
     DELETE_FAILED,
-    RENAME_FAILED
+    RENAME_FAILED,
+    ARCHIVE_FAILED
 }
 
-class LibraryViewModel(private val repository: NotebookRepository, private val settingsRepository: SettingsRepository) :
-    ViewModel() {
+enum class ArchiveStatus {
+    IDLE,
+    IMPORTING,
+    EXPORTING,
+    IMPORT_SUCCESS,
+    EXPORT_SUCCESS,
+    PDF_IMPORTING,
+    PDF_IMPORT_SUCCESS,
+    IMPORT_FAILED,
+    EXPORT_FAILED,
+    PDF_IMPORT_FAILED
+}
+
+class LibraryViewModel(
+    private val repository: NotebookRepository,
+    private val settingsRepository: SettingsRepository,
+    private val archiveStore: MnoteArchiveStore? = null,
+    private val pdfImportStore: PdfImportStore? = null
+) : ViewModel() {
     private val _state = MutableStateFlow(LibraryUiState())
     val state: StateFlow<LibraryUiState> = _state.asStateFlow()
 
@@ -129,9 +152,85 @@ class LibraryViewModel(private val repository: NotebookRepository, private val s
         _state.update { it.copy(createdNotebookId = null) }
     }
 
+    fun consumeImportedNotebook() {
+        _state.update { it.copy(importedNotebookId = null) }
+    }
+
+    fun consumeArchiveStatus() {
+        _state.update { it.copy(archiveStatus = ArchiveStatus.IDLE) }
+    }
+
+    fun exportArchive(notebookId: NotebookId, destination: Uri) {
+        val store = archiveStore ?: return
+        viewModelScope.launch {
+            _state.update { it.copy(archiveStatus = ArchiveStatus.EXPORTING, error = null) }
+            runCatching { store.export(notebookId, destination) }
+                .onSuccess {
+                    _state.update { it.copy(archiveStatus = ArchiveStatus.EXPORT_SUCCESS) }
+                }
+                .onFailure {
+                    _state.update { it.copy(archiveStatus = ArchiveStatus.EXPORT_FAILED) }
+                }
+        }
+    }
+
+    fun importArchive(source: Uri) {
+        val store = archiveStore ?: return
+        viewModelScope.launch {
+            _state.update { it.copy(archiveStatus = ArchiveStatus.IMPORTING, error = null) }
+            runCatching { store.import(source) }
+                .onSuccess { summary ->
+                    _state.update { current ->
+                        current.copy(
+                            notebooks = listOf(summary) +
+                                current.notebooks.filterNot { it.id == summary.id },
+                            importedNotebookId = summary.id,
+                            archiveStatus = ArchiveStatus.IMPORT_SUCCESS
+                        )
+                    }
+                }
+                .onFailure {
+                    _state.update { it.copy(archiveStatus = ArchiveStatus.IMPORT_FAILED) }
+                }
+        }
+    }
+
+    fun importPdf(source: Uri) {
+        val store = pdfImportStore ?: return
+        viewModelScope.launch {
+            _state.update { it.copy(archiveStatus = ArchiveStatus.PDF_IMPORTING, error = null) }
+            runCatching { store.import(source) }
+                .onSuccess { summary ->
+                    _state.update { current ->
+                        current.copy(
+                            notebooks = listOf(summary) +
+                                current.notebooks.filterNot { it.id == summary.id },
+                            importedNotebookId = summary.id,
+                            archiveStatus = ArchiveStatus.PDF_IMPORT_SUCCESS
+                        )
+                    }
+                }
+                .onFailure {
+                    _state.update { it.copy(archiveStatus = ArchiveStatus.PDF_IMPORT_FAILED) }
+                }
+        }
+    }
+
     companion object {
-        fun factory(repository: NotebookRepository, settingsRepository: SettingsRepository) = viewModelFactory {
-            initializer { LibraryViewModel(repository, settingsRepository) }
+        fun factory(
+            repository: NotebookRepository,
+            settingsRepository: SettingsRepository,
+            archiveStore: MnoteArchiveStore,
+            pdfImportStore: PdfImportStore
+        ) = viewModelFactory {
+            initializer {
+                LibraryViewModel(
+                    repository = repository,
+                    settingsRepository = settingsRepository,
+                    archiveStore = archiveStore,
+                    pdfImportStore = pdfImportStore
+                )
+            }
         }
     }
 }

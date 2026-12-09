@@ -29,6 +29,7 @@ import androidx.ink.brush.Brush
 import androidx.ink.brush.StockBrushes
 import androidx.ink.rendering.android.canvas.CanvasStrokeRenderer
 import androidx.ink.strokes.Stroke
+import dev.mnote.app.render.ImageBlockRenderer
 import dev.mnote.app.ui.editor.BRUSH_EPSILON_PT
 import dev.mnote.app.ui.editor.DrawingTool
 import dev.mnote.app.ui.editor.HIGHLIGHTER_ALPHA
@@ -257,6 +258,11 @@ private fun DryInkCanvas(
 
         if (cache == null) {
             drawPageBackground(template = page.background, pageScale = pageScale)
+            ImageBlockRenderer.draw(
+                canvas = nativeCanvas,
+                images = page.images,
+                scale = pageScale
+            )
             strokes.forEachIndexed { index, stroke ->
                 val matrix = matrixFor(
                     index = index,

@@ -135,6 +135,9 @@ private fun ExpandedNotebookChip(
             TextButton(onClick = { run(actions.onExport) }) {
                 Text(stringResource(R.string.export_pdf))
             }
+            TextButton(onClick = { run(actions.onExportPng) }) {
+                Text(stringResource(R.string.export_png))
+            }
             TextButton(onClick = { run(actions.onFocus) }) {
                 Text(stringResource(R.string.focus_mode))
             }
