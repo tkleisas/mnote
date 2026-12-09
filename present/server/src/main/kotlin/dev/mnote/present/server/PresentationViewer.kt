@@ -98,6 +98,15 @@ internal val PRESENTATION_VIEWER_HTML: String =
           z-index: 2;
           pointer-events: none;
         }
+        #screen {
+          position: fixed;
+          inset: 0;
+          z-index: 4;
+          display: none;
+          pointer-events: none;
+        }
+        #screen.white { display: block; background: #fff; }
+        #screen.black { display: block; background: #000; }
         #empty { position: relative; z-index: 3; color: #bbb; font-size: 15px; }
         #status {
           z-index: 3;
@@ -120,6 +129,7 @@ internal val PRESENTATION_VIEWER_HTML: String =
     <body>
       <img id="page" alt="Current notebook page" hidden>
       <canvas id="overlay" aria-hidden="true"></canvas>
+      <div id="screen" aria-hidden="true"></div>
       <div id="empty">Waiting for the tablet…</div>
       <div id="status"></div>
       <script>
@@ -131,6 +141,7 @@ internal val PRESENTATION_VIEWER_HTML: String =
           const status = document.getElementById('status');
           const overlay = document.getElementById('overlay');
           const drawing = overlay.getContext('2d');
+          const screenLayer = document.getElementById('screen');
           const liveStrokes = new Map();
           let laser = null;
           let socket = null;
@@ -216,6 +227,13 @@ internal val PRESENTATION_VIEWER_HTML: String =
             drawOverlay();
           }
 
+          function setScreen(mode) {
+            screenLayer.classList.remove('white', 'black');
+            if (mode === 'white' || mode === 'black') {
+              screenLayer.classList.add(mode);
+            }
+          }
+
           function handleInk(stroke) {
             if (stroke.phase === 'start') {
               liveStrokes.set(stroke.id, {
@@ -262,6 +280,7 @@ internal val PRESENTATION_VIEWER_HTML: String =
             socket = new WebSocket(protocol + '//' + location.host + base + '/ws');
             socket.onopen = () => {
               retry = 1000;
+              setScreen('content');
               showStatus('Connected');
               loadSnapshot();
             };
@@ -274,6 +293,8 @@ internal val PRESENTATION_VIEWER_HTML: String =
                   handleInk(message.stroke);
                 } else if (message.type === 'laser') {
                   handleLaser(message);
+                } else if (message.type === 'screen') {
+                  setScreen(message.mode);
                 }
               } catch (error) {
                 // Ignore malformed or future messages.
@@ -282,6 +303,7 @@ internal val PRESENTATION_VIEWER_HTML: String =
             socket.onclose = () => {
               socket = null;
               clearOverlay();
+              setScreen('content');
               showStatus('Reconnecting…', true);
               scheduleReconnect();
             };

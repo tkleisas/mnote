@@ -49,6 +49,12 @@
     <string name="presentation_access_body">A browser on the same network is asking to view this presentation.</string>
     <string name="allow">Allow</string>
     <string name="deny">Deny</string>
+    <string name="presenter_page">Page %1$d/%2$d</string>
+    <string name="presenter_previous">Prev</string>
+    <string name="presenter_next">Next</string>
+    <string name="presenter_show">Show</string>
+    <string name="presenter_blank">Blank</string>
+    <string name="presenter_black">Black</string>
     <string name="presentation_keep_open">You can close this dialog and keep drawing. The viewer refreshes after each saved stroke or page change.</string>
     <string name="presentation_error">Could not start the presentation server.</string>
     <string name="presentation_network_hint">Check that the tablet is connected to Wi-Fi and try again.</string>

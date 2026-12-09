@@ -50,8 +50,9 @@ Out of scope for v1:
 - Browser presentation PoC: Ktor server on the tablet, high-resolution page
   snapshot plus live ink and laser, two clients, reconnect, Windows/Linux.
   Snapshot viewer, page-change refresh, vector live ink, laser, QR pairing,
-  explicit viewer approval, a two-viewer session, and reconnect/resync are
-  working; presenter view, blank controls, and venue fallbacks remain.
+  explicit viewer approval, a two-viewer session, reconnect/resync, and a
+  presenter bar with timer/navigation/blank controls are working; next-page
+  preload, speaker notes, and venue fallbacks remain.
 - Vector PDF PoC: ink + math + Greek text, opened in Chrome, Acrobat, Evince.
 
 Exit criteria: measured ink latency, chosen math renderer, a viewer working on

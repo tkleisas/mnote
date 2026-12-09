@@ -38,6 +38,9 @@ tablet and serve a real page to a PC browser without installing anything there.
 - Keep a persistent reconnecting indicator while the socket is down. The
   viewer reconnects with exponential backoff and reloads the current snapshot
   on success, which doubles as the resync path after a network gap.
+- Add a presenter bar while the session is live: elapsed timer, page position,
+  previous/next page, laser toggle, and Show/Blank/Black audience modes. The
+  screen mode is stored server-side and re-sent to a reconnecting viewer.
 
 ## Evidence
 
@@ -59,6 +62,9 @@ tablet and serve a real page to a PC browser without installing anything there.
   **Reconnecting…** state. A different page was selected while offline; after
   Wi-Fi returned the viewer reconnected in about 11 seconds and loaded the new
   page snapshot.
+- The presenter bar timer advanced during the session, Next moved the viewer to
+  the next page, and Blank/Black/Show switched the audience screen between
+  white, black, and the live page.
 - The page painter is shared with PDF export; the snapshot and PDF now use the
   same background and vector-ink drawing code.
 
@@ -77,7 +83,7 @@ tablet and serve a real page to a PC browser without installing anything there.
 
 ## Deferred
 
-- Presenter view, next-page preload, blank/black controls.
+- Full presenter view with a next-page preview/preload and speaker notes.
 - Per-client identity rather than session-wide approval, and recovery when the
   tablet's LAN address changes after reconnecting.
 - Hotspot/USB fallbacks and venue-Wi-Fi testing.

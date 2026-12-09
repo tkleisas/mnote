@@ -53,6 +53,7 @@ class PresentationServer(
     val state: StateFlow<PresentationServerState> = _state.asStateFlow()
     private val accessGate = PresentationAccessGate()
     val accessPending: StateFlow<Boolean> = accessGate.pending
+    private val screenMode = MutableStateFlow(PresentationScreenMode.CONTENT)
 
     private val events = MutableSharedFlow<PresentationEvent>(
         extraBufferCapacity = EVENT_BUFFER,
@@ -81,8 +82,9 @@ class PresentationServer(
             url = "http://$host:$port/s/$token/",
             token = token
         )
+        screenMode.value = PresentationScreenMode.CONTENT
         val newEngine = embeddedServer(CIO, host = "0.0.0.0", port = port) {
-            presentationModule(token, snapshotProvider, events, accessGate)
+            presentationModule(token, snapshotProvider, events, accessGate, screenMode)
         }
 
         runCatching {
@@ -124,6 +126,11 @@ class PresentationServer(
         events.tryEmit(PresentationEvent.Laser(x, y, visible))
     }
 
+    fun setScreenMode(mode: PresentationScreenMode) {
+        screenMode.value = mode
+        events.tryEmit(PresentationEvent.Screen(mode))
+    }
+
     companion object {
         const val DEFAULT_PORT: Int = 8080
         private const val STOP_GRACE_MILLIS = 500L
@@ -136,7 +143,8 @@ internal fun Application.presentationModule(
     token: String,
     snapshotProvider: PresentationSnapshotProvider,
     events: SharedFlow<PresentationEvent>,
-    accessGate: PresentationAccessGate = PresentationAccessGate().apply { grant() }
+    accessGate: PresentationAccessGate = PresentationAccessGate().apply { grant() },
+    screenMode: StateFlow<PresentationScreenMode> = MutableStateFlow(PresentationScreenMode.CONTENT)
 ) {
     install(WebSockets) {
         pingPeriod = 15.seconds
@@ -165,7 +173,7 @@ internal fun Application.presentationModule(
                     close(CloseReason(CloseReason.Codes.VIOLATED_POLICY, "Not authorised"))
                     return@webSocket
                 }
-                servePresentation(events)
+                servePresentation(events, screenMode)
             }
         }
     }
@@ -219,8 +227,21 @@ private suspend fun ApplicationCall.respondSnapshotOrNotFound(
     }
 }
 
-private suspend fun DefaultWebSocketServerSession.servePresentation(events: SharedFlow<PresentationEvent>) {
+private suspend fun DefaultWebSocketServerSession.servePresentation(
+    events: SharedFlow<PresentationEvent>,
+    screenMode: StateFlow<PresentationScreenMode>
+) {
     send(Frame.Text("""{"type":"hello"}"""))
+    if (screenMode.value != PresentationScreenMode.CONTENT) {
+        send(
+            Frame.Text(
+                PRESENTATION_JSON.encodeToString(
+                    PresentationEvent.serializer(),
+                    PresentationEvent.Screen(screenMode.value)
+                )
+            )
+        )
+    }
     val eventSender = launch {
         events.collect { event ->
             send(Frame.Text(PRESENTATION_JSON.encodeToString(PresentationEvent.serializer(), event)))

@@ -51,6 +51,18 @@ data class LiveInkEvent(
 )
 
 @Serializable
+enum class PresentationScreenMode {
+    @SerialName("content")
+    CONTENT,
+
+    @SerialName("white")
+    WHITE,
+
+    @SerialName("black")
+    BLACK
+}
+
+@Serializable
 sealed interface PresentationEvent {
     @Serializable
     @SerialName("refresh")
@@ -63,4 +75,8 @@ sealed interface PresentationEvent {
     @Serializable
     @SerialName("laser")
     data class Laser(val x: Float, val y: Float, val visible: Boolean) : PresentationEvent
+
+    @Serializable
+    @SerialName("screen")
+    data class Screen(val mode: PresentationScreenMode) : PresentationEvent
 }

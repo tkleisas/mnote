@@ -23,6 +23,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   the session is accepted and denial ending the session.
 - Persistent reconnecting state and snapshot resync after a network gap; the
   viewer reloads the current page when the socket returns.
+- Presenter bar with an elapsed timer, previous/next page navigation, laser
+  toggle, and Show/Blank/Black audience screen modes.
 
 ### Changed
 

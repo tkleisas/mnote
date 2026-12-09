@@ -15,6 +15,7 @@ import dev.mnote.core.model.NotebookRepository
 import dev.mnote.core.model.Page
 import dev.mnote.core.model.PageId
 import dev.mnote.core.model.PageSummary
+import dev.mnote.present.server.PresentationScreenMode
 import dev.mnote.present.server.PresentationSnapshot
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -38,6 +39,8 @@ data class EditorUiState(
     val exportStatus: ExportStatus = ExportStatus.IDLE,
     val presentation: PresentationUiState = PresentationUiState.Idle,
     val presentationAccessPending: Boolean = false,
+    val presentationStartedAtMillis: Long? = null,
+    val screenMode: PresentationScreenMode = PresentationScreenMode.CONTENT,
     val laserActive: Boolean = false
 ) {
     val toolConfig: InkToolConfig
@@ -89,6 +92,8 @@ class EditorViewModel(
                     it.copy(
                         presentation = current.presentation,
                         presentationAccessPending = current.accessPending,
+                        presentationStartedAtMillis = current.startedAtMillis,
+                        screenMode = current.screenMode,
                         laserActive = current.laserActive
                     )
                 }

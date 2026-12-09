@@ -147,6 +147,29 @@ class PresentationServerTest {
     }
 
     @Test
+    fun `websocket restores a black screen on connect`() = testApplication {
+        val screen = kotlinx.coroutines.flow.MutableStateFlow(PresentationScreenMode.BLACK)
+        application {
+            presentationModule(
+                token = token,
+                snapshotProvider = { snapshot },
+                events = emptyEvents(),
+                screenMode = screen
+            )
+        }
+        val wsClient = createClient { install(WebSockets) }
+
+        wsClient.webSocket("/s/$token/ws") {
+            val hello = withTimeout(5.seconds) { incoming.receive() } as Frame.Text
+            assertTrue(hello.readText().contains("hello"))
+
+            val screenMessage = withTimeout(5.seconds) { incoming.receive() } as Frame.Text
+            assertTrue(screenMessage.readText().contains("\"type\":\"screen\""))
+            assertTrue(screenMessage.readText().contains("\"mode\":\"black\""))
+        }
+    }
+
+    @Test
     fun `websocket forwards live ink and laser events`() = testApplication {
         val events = MutableSharedFlow<PresentationEvent>()
         application { presentationModule(token, { snapshot }, events) }

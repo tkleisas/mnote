@@ -71,7 +71,6 @@ fun EditorScreen(
             onBack = stopAndBack,
             onPages = { showPages = true },
             onPresent = { showPresentation = true },
-            onLaser = viewModel.presentation::toggleLaser,
             onExport = { exportLauncher.launch(suggestedPdfName(state.notebookTitle)) }
         )
     )
@@ -103,7 +102,6 @@ private data class EditorChrome(
     val onBack: () -> Unit,
     val onPages: () -> Unit,
     val onPresent: () -> Unit,
-    val onLaser: () -> Unit,
     val onExport: () -> Unit
 )
 
@@ -121,9 +119,7 @@ private fun EditorContent(
         topBar = {
             EditorTopBar(
                 title = state.notebookTitle,
-                chrome = chrome,
-                showLaser = state.presentation is PresentationUiState.Running,
-                laserActive = state.laserActive
+                chrome = chrome
             )
         },
         snackbarHost = { SnackbarHost(snackbarHostState) },
@@ -136,13 +132,22 @@ private fun EditorContent(
             )
         }
     ) { padding ->
-        EditorBody(
-            state = state,
-            viewModel = viewModel,
+        Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-        )
+        ) {
+            if (state.presentation is PresentationUiState.Running) {
+                PresenterBar(state = state, viewModel = viewModel)
+            }
+            EditorBody(
+                state = state,
+                viewModel = viewModel,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .weight(1f)
+            )
+        }
     }
 }
 
@@ -186,7 +191,7 @@ private fun PresentationHost(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun EditorTopBar(title: String, chrome: EditorChrome, showLaser: Boolean, laserActive: Boolean) {
+private fun EditorTopBar(title: String, chrome: EditorChrome) {
     TopAppBar(
         title = {
             Text(
@@ -199,20 +204,6 @@ private fun EditorTopBar(title: String, chrome: EditorChrome, showLaser: Boolean
             }
         },
         actions = {
-            if (showLaser) {
-                TextButton(onClick = chrome.onLaser) {
-                    Text(
-                        text = stringResource(
-                            if (laserActive) R.string.laser_on else R.string.laser
-                        ),
-                        color = if (laserActive) {
-                            MaterialTheme.colorScheme.primary
-                        } else {
-                            MaterialTheme.colorScheme.onSurface
-                        }
-                    )
-                }
-            }
             TextButton(onClick = chrome.onPresent) {
                 Text(stringResource(R.string.present))
             }

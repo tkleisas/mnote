@@ -2,6 +2,7 @@ package dev.mnote.app.ui.editor
 
 import dev.mnote.app.logging.AppLogger
 import dev.mnote.present.server.LiveInkEvent
+import dev.mnote.present.server.PresentationScreenMode
 import dev.mnote.present.server.PresentationServer
 import dev.mnote.present.server.PresentationSnapshot
 import dev.mnote.present.server.PresentationSnapshotProvider
@@ -23,6 +24,8 @@ internal class PresentationSession(
     data class UiState(
         val presentation: PresentationUiState = PresentationUiState.Idle,
         val accessPending: Boolean = false,
+        val startedAtMillis: Long? = null,
+        val screenMode: PresentationScreenMode = PresentationScreenMode.CONTENT,
         val laserActive: Boolean = false
     )
 
@@ -39,6 +42,8 @@ internal class PresentationSession(
             it.copy(
                 presentation = PresentationUiState.Starting,
                 accessPending = false,
+                startedAtMillis = null,
+                screenMode = PresentationScreenMode.CONTENT,
                 laserActive = false
             )
         }
@@ -60,7 +65,13 @@ internal class PresentationSession(
                             _state.update { it.copy(accessPending = pending) }
                         }
                     }
-                    _state.update { it.copy(presentation = PresentationUiState.Running(address.url)) }
+                    _state.update {
+                        it.copy(
+                            presentation = PresentationUiState.Running(address.url),
+                            startedAtMillis = System.currentTimeMillis(),
+                            screenMode = PresentationScreenMode.CONTENT
+                        )
+                    }
                 }
                 .onFailure { error ->
                     newServer.stop()
@@ -99,6 +110,12 @@ internal class PresentationSession(
 
     fun deactivateLaser() {
         _state.update { it.copy(laserActive = false) }
+    }
+
+    fun setScreenMode(mode: PresentationScreenMode) {
+        if (_state.value.presentation !is PresentationUiState.Running) return
+        _state.update { it.copy(screenMode = mode) }
+        server?.setScreenMode(mode)
     }
 
     fun notifyPageChanged() {

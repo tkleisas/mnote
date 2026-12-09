@@ -49,6 +49,12 @@
     <string name="presentation_access_body">Ένα πρόγραμμα περιήγησης στο ίδιο δίκτυο ζητά να δει την παρουσίαση.</string>
     <string name="allow">Αποδοχή</string>
     <string name="deny">Απόρριψη</string>
+    <string name="presenter_page">Σελίδα %1$d/%2$d</string>
+    <string name="presenter_previous">Προηγ.</string>
+    <string name="presenter_next">Επόμ.</string>
+    <string name="presenter_show">Προβολή</string>
+    <string name="presenter_blank">Κενό</string>
+    <string name="presenter_black">Μαύρο</string>
     <string name="presentation_keep_open">Μπορείτε να κλείσετε αυτό το παράθυρο και να συνεχίσετε να γράφετε. Η προβολή ανανεώνεται μετά από κάθε αποθηκευμένη πινελιά ή αλλαγή σελίδας.</string>
     <string name="presentation_error">Δεν ήταν δυνατή η έναρξη του διακομιστή παρουσίασης.</string>
     <string name="presentation_network_hint">Βεβαιωθείτε ότι το tablet είναι συνδεδεμένο σε Wi-Fi και δοκιμάστε ξανά.</string>
