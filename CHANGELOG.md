@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.8.1] - 2026-12-09
+
+### Fixed
+
+- Geometry rotation is now usable. The rotation handle sits outside the
+  shape's normal hit tolerance, so it could previously be treated as an empty
+  tap and clear the selection instead of starting a rotation. Rotation handles
+  are now hit-tested with priority, available in both Select and Edit points,
+  and show a live angle readout while dragging. The geometry hint now mentions
+  rotation and point editing.
+
 ## [0.8.0] - 2026-12-09
 
 ### Added
