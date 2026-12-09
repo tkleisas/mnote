@@ -50,6 +50,13 @@ interface NotebookRepository {
 
     suspend fun restoreGeometryShapes(pageId: PageId, shapes: List<GeometryShape>)
 
+    /**
+     * Atomically replaces the ink and geometry rows of one page.
+     * Used for composite undo/redo so a mid-operation failure cannot leave a
+     * partially restored page.
+     */
+    suspend fun replacePageInkAndShapes(pageId: PageId, inkStrokes: List<InkStroke>, shapes: List<GeometryShape>)
+
     suspend fun replaceInkStrokesWithShape(
         pageId: PageId,
         strokeIds: Set<ItemId>,

@@ -26,7 +26,7 @@ project. Please read the engineering baselines before opening a pull request.
 Requirements:
 
 - JDK 17 or newer (Android Studio's JBR 21 is fine)
-- Android SDK with platform 36
+- Android SDK with platform 37
 - A connected Android tablet for real ink testing
 
 ```bash

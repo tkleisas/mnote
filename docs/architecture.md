@@ -112,16 +112,16 @@ The SQLite file itself is an implementation detail. See
 
 See [ADR 0005](adr/0005-presentation.md).
 
-- Tablet runs a Ktor CIO server and shows a tokenised LAN URL. QR pairing is
-  deferred.
+- Tablet runs a Ktor CIO server and shows a tokenised LAN URL with QR pairing
+  and an explicit accept prompt.
 - Viewer is a small bundled web app; no PC installation.
 - The tablet renders the current page to a 2× WebP snapshot using the same
   painter as PDF export. The snapshot route is token-protected and `no-store`.
-- A WebSocket currently sends `refresh` after page selection, page addition,
-  ink save, and erase. Live ink deltas, laser pointer, blank/black/white, and
-  reconnect/resync are the next protocol step.
-- Live annotations will be vector overlays on top of the snapshot; the
-  snapshot is refreshed after committed edits.
+- A WebSocket sends `refresh` after page selection, page addition, ink save,
+  and erase. Live ink deltas, laser pointer, blank/black/white modes, and
+  reconnect/resync are implemented; the audience view is read-only.
+- Live annotations are vector overlays on top of the snapshot; the snapshot is
+  refreshed after committed edits.
 - Presenter view on the tablet shows current page, next page, speaker notes,
   timer, pen/laser controls. The audience sees only the clean page.
 - PoC details and limitations are recorded in
@@ -142,6 +142,14 @@ renderer-specific layout. The screen renderer shares a parser and layout with
 the SVG exporter; PDF export will translate that vector output into the page
 canvas rather than rasterise it. See [ADR 0004](adr/0004-math-rendering.md) and
 [ADR 0007](adr/0007-toolchain-agp9.md).
+
+Page items keep one global z-order across images, ink, geometry, and math. The
+editor layers, page painter used for thumbnails/PDF/presentation, and stored
+`z` values all render in that interleaved order rather than a fixed type order.
+Editor mutations and undo/redo are page-scoped: a completion for a page that is
+no longer displayed cannot change the current page's UI or history. Composite
+undo restores ink and geometry in one repository transaction. See
+[ADR 0016](adr/0016-page-mutations-and-z-order.md).
 
 Math blocks now also have a native visual editor. It owns the Compose palette,
 templates, slot navigation, and responsive half-screen dialog while reusing the

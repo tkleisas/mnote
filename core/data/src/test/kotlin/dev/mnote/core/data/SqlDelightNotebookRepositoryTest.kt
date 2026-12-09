@@ -415,6 +415,51 @@ class SqlDelightNotebookRepositoryTest {
     }
 
     @Test
+    fun `replacing ink and shapes updates both item families together`() = runTest {
+        inMemoryDatabase().use { testDb ->
+            val repository = repository(
+                database = testDb.database,
+                ids = UuidIdGenerator()
+            )
+            val created = repository.createNotebook(
+                title = "Atomic composite",
+                spec = PageSpec.A4_PORTRAIT,
+                template = PageTemplate.GRID
+            )
+            val stroke = repository.appendInkStrokes(
+                created.firstPage.id,
+                listOf(NewInkStroke(byteArrayOf(1, 2, 3), BrushSpec()))
+            ).single()
+            val shape = repository.appendGeometryShape(
+                created.firstPage.id,
+                NewGeometryShape(
+                    kind = GeometryKind.LINE,
+                    points = listOf(ShapePoint(0f, 0f), ShapePoint(10f, 0f)),
+                    style = GeometryStyle(
+                        strokeColorArgb = 0xFF1A1A1A.toInt(),
+                        strokeWidthPt = 2f
+                    )
+                )
+            )
+            val replacementStroke = stroke.copy(input = byteArrayOf(9, 9), z = 0)
+            val replacementShape = shape.copy(z = 1)
+
+            repository.replacePageInkAndShapes(
+                created.firstPage.id,
+                listOf(replacementStroke),
+                listOf(replacementShape)
+            )
+
+            val page = repository.getPage(created.firstPage.id)
+            assertNotNull(page)
+            assertEquals(1, page.inkStrokes.size)
+            assertContentEquals(byteArrayOf(9, 9), page.inkStrokes.single().input)
+            assertEquals(1, page.shapes.size)
+            assertEquals(shape.id, page.shapes.single().id)
+        }
+    }
+
+    @Test
     fun `geometry shapes can be added updated and deleted`() = runTest {
         inMemoryDatabase().use { testDb ->
             val repository = repository(

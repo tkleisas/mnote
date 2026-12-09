@@ -123,7 +123,8 @@ See [localization.md](localization.md).
 - No proprietary SDKs in the core or default build.
 - New dependencies require a reason, a licence check, and a version catalog entry.
 - No dynamic versions.
-- Maintain `THIRD_PARTY_NOTICES.md` and run a licence scan in CI.
+- Maintain `THIRD_PARTY_NOTICES.md`. New dependencies require a manual licence
+  review until an automated scanner is added to CI.
 
 ## 8. CI and Definition of Done
 

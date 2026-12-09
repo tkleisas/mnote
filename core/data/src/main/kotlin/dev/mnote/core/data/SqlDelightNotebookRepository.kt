@@ -516,6 +516,57 @@ class SqlDelightNotebookRepository(
         }
     }
 
+    override suspend fun replacePageInkAndShapes(
+        pageId: PageId,
+        inkStrokes: List<InkStroke>,
+        shapes: List<GeometryShape>
+    ) {
+        write {
+            val page = queries.selectPageById(pageId.value).executeAsOneOrNull() ?: return@write
+            val now = clock.instant().toEpochMilli()
+            database.transaction {
+                queries.selectPageItems(pageId.value).executeAsList().forEach { item ->
+                    if (item.kind == INK_ITEM_KIND || item.kind == GEOMETRY_ITEM_KIND) {
+                        queries.deletePageItem(pageId.value, item.id)
+                    }
+                }
+                inkStrokes.forEach { stroke ->
+                    queries.insertPageItem(
+                        stroke.id.value,
+                        pageId.value,
+                        stroke.z.toLong(),
+                        INK_ITEM_KIND,
+                        InkPayloadCodec.encode(
+                            NewInkStroke(input = stroke.input, brush = stroke.brush)
+                        ),
+                        null,
+                        null,
+                        null,
+                        null,
+                        stroke.createdAt.toEpochMilli()
+                    )
+                }
+                shapes.forEach { shape ->
+                    val bounds = GeometryMath.bounds(shape)
+                    queries.insertPageItem(
+                        shape.id.value,
+                        pageId.value,
+                        shape.z.toLong(),
+                        GEOMETRY_ITEM_KIND,
+                        GeometryPayloadCodec.encode(shape),
+                        bounds.left.toDouble(),
+                        bounds.top.toDouble(),
+                        bounds.right.toDouble(),
+                        bounds.bottom.toDouble(),
+                        shape.createdAt.toEpochMilli()
+                    )
+                }
+                queries.touchPage(now, pageId.value)
+                queries.touchNotebook(now, page.notebookId)
+            }
+        }
+    }
+
     override suspend fun replaceInkStrokesWithShape(
         pageId: PageId,
         strokeIds: Set<ItemId>,

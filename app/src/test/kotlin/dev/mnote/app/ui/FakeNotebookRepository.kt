@@ -33,6 +33,8 @@ class FakeNotebookRepository : NotebookRepository {
     var failNextAppend = false
     var failNextDelete = false
     var lastCreated: NotebookWithFirstPage? = null
+    var appendInkGate: kotlinx.coroutines.CompletableDeferred<Unit>? = null
+    var deleteInkGate: kotlinx.coroutines.CompletableDeferred<Unit>? = null
 
     override suspend fun createNotebook(title: String, spec: PageSpec, template: PageTemplate): NotebookWithFirstPage {
         if (failNextCreate) {
@@ -162,6 +164,7 @@ class FakeNotebookRepository : NotebookRepository {
     }
 
     override suspend fun appendInkStrokes(pageId: PageId, strokes: List<NewInkStroke>): List<InkStroke> {
+        appendInkGate?.await()
         if (failNextAppend) {
             failNextAppend = false
             error("append failed")
@@ -193,6 +196,7 @@ class FakeNotebookRepository : NotebookRepository {
     }
 
     override suspend fun deleteInkStrokes(pageId: PageId, strokeIds: Set<ItemId>) {
+        deleteInkGate?.await()
         val pageStrokes = strokes[pageId] ?: return
         pageStrokes.removeAll { it.id in strokeIds }
     }
@@ -289,6 +293,15 @@ class FakeNotebookRepository : NotebookRepository {
         list.removeAll { existing -> shapes.any { it.id == existing.id } }
         list += shapes
         list.sortBy { it.z }
+    }
+
+    override suspend fun replacePageInkAndShapes(
+        pageId: PageId,
+        inkStrokes: List<InkStroke>,
+        shapes: List<GeometryShape>
+    ) {
+        this.strokes[pageId] = inkStrokes.toMutableList()
+        this.shapes[pageId] = shapes.toMutableList()
     }
 
     override suspend fun importNotebook(archive: NotebookArchive): NotebookWithFirstPage {

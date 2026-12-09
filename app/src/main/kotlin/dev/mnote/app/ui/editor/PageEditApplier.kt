@@ -1,0 +1,141 @@
+package dev.mnote.app.ui.editor
+
+import dev.mnote.core.model.GeometryShape
+import dev.mnote.core.model.InkStroke
+import dev.mnote.core.model.NotebookRepository
+import dev.mnote.core.model.Page
+import dev.mnote.core.model.PageId
+
+/**
+ * Applies undo/redo edits to storage and to an in-memory page.
+ *
+ * Composite edits are restored with one repository transaction so a failure
+ * cannot leave a half-applied page.
+ */
+internal class PageEditApplier(private val repository: NotebookRepository) {
+    suspend fun apply(pageId: PageId, edit: PageEdit, undo: Boolean, currentPage: Page?) {
+        when (edit) {
+            is PageEdit.Ink -> applyStrokeEdit(pageId, edit.edit, undo)
+
+            is PageEdit.ShapeAdded -> if (undo) {
+                repository.deleteGeometryShape(pageId, edit.shape.id)
+            } else {
+                repository.restoreGeometryShapes(pageId, listOf(edit.shape))
+            }
+
+            is PageEdit.ShapeRemoved -> if (undo) {
+                repository.restoreGeometryShapes(pageId, listOf(edit.shape))
+            } else {
+                repository.deleteGeometryShape(pageId, edit.shape.id)
+            }
+
+            is PageEdit.ShapeUpdated -> repository.updateGeometryShape(
+                pageId,
+                if (undo) edit.before else edit.after
+            )
+
+            is PageEdit.Composite -> {
+                if (currentPage?.id == pageId) {
+                    val target = applyToPage(currentPage, edit, undo)
+                    repository.replacePageInkAndShapes(
+                        pageId,
+                        target.inkStrokes,
+                        target.shapes
+                    )
+                }
+            }
+        }
+    }
+
+    fun applyToPage(page: Page, edit: PageEdit, undo: Boolean): Page = when (edit) {
+        is PageEdit.Ink -> page.copy(
+            inkStrokes = applyEditToStrokes(page.inkStrokes, edit.edit, undo)
+        )
+
+        is PageEdit.ShapeAdded,
+        is PageEdit.ShapeRemoved,
+        is PageEdit.ShapeUpdated -> page.copy(
+            shapes = applyEditToShapes(page.shapes, edit, undo)
+        )
+
+        is PageEdit.Composite -> {
+            val edits = if (undo) edit.edits.asReversed() else edit.edits
+            edits.fold(page) { current, child ->
+                applyToPage(current, child, undo)
+            }
+        }
+    }
+
+    private suspend fun applyStrokeEdit(pageId: PageId, edit: StrokeEdit, undo: Boolean) {
+        val ids = edit.strokes.map { it.id }.toSet()
+        when (edit) {
+            is StrokeEdit.Added -> if (undo) {
+                repository.deleteInkStrokes(pageId, ids)
+            } else {
+                repository.restoreInkStrokes(pageId, edit.strokes)
+            }
+
+            is StrokeEdit.Removed -> if (undo) {
+                repository.restoreInkStrokes(pageId, edit.strokes)
+            } else {
+                repository.deleteInkStrokes(pageId, ids)
+            }
+
+            is StrokeEdit.Translated -> repository.updateInkStrokes(
+                pageId,
+                if (undo) edit.before else edit.after
+            )
+        }
+    }
+
+    private fun applyEditToShapes(shapes: List<GeometryShape>, edit: PageEdit, undo: Boolean): List<GeometryShape> =
+        when (edit) {
+            is PageEdit.ShapeAdded -> if (undo) {
+                shapes.filterNot { it.id == edit.shape.id }
+            } else {
+                (shapes + edit.shape).distinctBy { it.id }.sortedBy { it.z }
+            }
+
+            is PageEdit.ShapeRemoved -> if (undo) {
+                (shapes + edit.shape).distinctBy { it.id }.sortedBy { it.z }
+            } else {
+                shapes.filterNot { it.id == edit.shape.id }
+            }
+
+            is PageEdit.ShapeUpdated -> {
+                val target = if (undo) edit.before else edit.after
+                shapes.map { if (it.id == target.id) target else it }.sortedBy { it.z }
+            }
+
+            is PageEdit.Composite -> {
+                val edits = if (undo) edit.edits.asReversed() else edit.edits
+                edits.fold(shapes) { current, child ->
+                    applyEditToShapes(current, child, undo)
+                }
+            }
+
+            is PageEdit.Ink -> shapes
+        }
+
+    private fun applyEditToStrokes(strokes: List<InkStroke>, edit: StrokeEdit, undo: Boolean): List<InkStroke> {
+        val ids = edit.strokes.map { it.id }.toSet()
+        return when (edit) {
+            is StrokeEdit.Added -> if (undo) {
+                strokes.filterNot { it.id in ids }
+            } else {
+                (strokes + edit.strokes).distinctBy { it.id }.sortedBy { it.z }
+            }
+
+            is StrokeEdit.Removed -> if (undo) {
+                (strokes + edit.strokes).distinctBy { it.id }.sortedBy { it.z }
+            } else {
+                strokes.filterNot { it.id in ids }
+            }
+
+            is StrokeEdit.Translated -> {
+                val target = (if (undo) edit.before else edit.after).associateBy { it.id }
+                strokes.map { target[it.id] ?: it }.sortedBy { it.z }
+            }
+        }
+    }
+}

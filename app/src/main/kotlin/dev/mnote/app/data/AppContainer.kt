@@ -11,6 +11,8 @@ import dev.mnote.app.export.AndroidNotebookPdfExporter
 import dev.mnote.app.export.AndroidPagePngExporter
 import dev.mnote.app.export.NotebookPdfExporter
 import dev.mnote.app.export.PagePngExporter
+import dev.mnote.app.recognition.MathRecognitionService
+import dev.mnote.app.recognition.Pix2TextMathRecognitionService
 import dev.mnote.app.settings.DataStoreSettingsRepository
 import dev.mnote.app.settings.SettingsRepository
 import dev.mnote.app.settings.settingsDataStore
@@ -63,6 +65,10 @@ class AppContainer(context: Context) {
     val pdfImportStore: PdfImportStore = AndroidPdfImportStore(
         context = context.applicationContext,
         repository = notebookRepository
+    )
+
+    val mathRecognitionService: MathRecognitionService = Pix2TextMathRecognitionService(
+        context.applicationContext
     )
 
     private companion object {

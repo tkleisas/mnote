@@ -63,7 +63,7 @@ import com.hrm.latex.renderer.model.LatexConfig
 import com.hrm.latex.renderer.model.LatexTheme
 import dev.mnote.app.R
 import dev.mnote.app.recognition.MathImageLoader
-import dev.mnote.app.recognition.MathRecognitionProvider
+import dev.mnote.app.recognition.MathRecognitionService
 import dev.mnote.app.settings.MathEditorMode
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -82,6 +82,7 @@ fun MathBlockDialog(
     initialLatex: String,
     editing: Boolean,
     initialMode: MathEditorMode = MathEditorMode.VISUAL,
+    recognitionService: MathRecognitionService,
     onConfirm: (MathBlockDraft) -> Unit,
     onDelete: (() -> Unit)?,
     onDismiss: () -> Unit
@@ -120,9 +121,6 @@ fun MathBlockDialog(
     val exporter = rememberLatexExporter(exportConfig)
     val renderError = stringResource(R.string.math_render_error)
     val context = LocalContext.current
-    val recognitionService = remember(context.applicationContext) {
-        MathRecognitionProvider.get(context.applicationContext)
-    }
     val recognitionFailed = stringResource(R.string.math_recognition_failed)
     var showModelDialog by remember { mutableStateOf(false) }
     var downloadProgress by remember { mutableStateOf<Float?>(null) }

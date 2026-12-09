@@ -33,4 +33,4 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
 
       - name: Check
-        run: ./gradlew check :app:assembleDebug --no-daemon
+        run: ./gradlew check :app:assembleDebug :app:assembleRelease --no-daemon

@@ -35,7 +35,10 @@ object MnoteArchiveCodec {
     const val VERSION: Int = 1
     private const val MANIFEST_ENTRY = "manifest.json"
     private const val NOTEBOOK_ENTRY = "notebook.json"
-    private const val MAX_ARCHIVE_BYTES = 512L * 1024 * 1024
+    const val MAX_ARCHIVE_BYTES = 512L * 1024 * 1024
+    private const val MAX_ENTRY_BYTES = 512L * 1024 * 1024
+    private const val MAX_TOTAL_UNCOMPRESSED_BYTES = 512L * 1024 * 1024
+    private const val COPY_BUFFER_BYTES = 64 * 1024
     private const val ZIP_MAGIC_LENGTH = 4
 
     private val json = Json {
@@ -105,16 +108,41 @@ object MnoteArchiveCodec {
 
     private fun readEntries(bytes: ByteArray): Map<String, ByteArray> {
         val entries = mutableMapOf<String, ByteArray>()
+        var totalBytes = 0L
         ZipInputStream(ByteArrayInputStream(bytes)).use { zip ->
             while (true) {
                 val entry = zip.nextEntry ?: break
                 if (!entry.isDirectory) {
-                    entries[entry.name] = zip.readBytes()
+                    require(entry.name == MANIFEST_ENTRY || entry.name == NOTEBOOK_ENTRY) {
+                        "Unexpected notebook archive entry: ${entry.name}"
+                    }
+                    val data = zip.readBounded(MAX_ENTRY_BYTES)
+                    totalBytes += data.size
+                    require(totalBytes <= MAX_TOTAL_UNCOMPRESSED_BYTES) {
+                        "Notebook archive expands to too much data"
+                    }
+                    require(entries.put(entry.name, data) == null) {
+                        "Duplicate notebook archive entry: ${entry.name}"
+                    }
                 }
                 zip.closeEntry()
             }
         }
         return entries
+    }
+
+    private fun ZipInputStream.readBounded(limit: Long): ByteArray {
+        val output = ByteArrayOutputStream()
+        val buffer = ByteArray(COPY_BUFFER_BYTES)
+        var total = 0L
+        while (true) {
+            val read = read(buffer)
+            if (read < 0) break
+            total += read
+            require(total <= limit) { "Notebook archive entry is too large" }
+            output.write(buffer, 0, read)
+        }
+        return output.toByteArray()
     }
 
     private fun Notebook.toDto() = NotebookDto(

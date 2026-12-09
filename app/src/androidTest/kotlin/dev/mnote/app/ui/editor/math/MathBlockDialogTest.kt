@@ -1,5 +1,6 @@
 package dev.mnote.app.ui.editor.math
 
+import android.graphics.Bitmap
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -7,6 +8,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import dev.mnote.app.recognition.MathRecognitionService
 import dev.mnote.app.settings.MathEditorMode
 import org.junit.Rule
 import org.junit.Test
@@ -24,6 +26,7 @@ class MathBlockDialogTest {
                 initialLatex = "",
                 editing = false,
                 initialMode = MathEditorMode.VISUAL,
+                recognitionService = FakeRecognitionService,
                 onConfirm = {},
                 onDelete = null,
                 onDismiss = {}
@@ -43,6 +46,7 @@ class MathBlockDialogTest {
                 initialLatex = "",
                 editing = false,
                 initialMode = MathEditorMode.VISUAL,
+                recognitionService = FakeRecognitionService,
                 onConfirm = {},
                 onDelete = null,
                 onDismiss = {}
@@ -63,6 +67,7 @@ class MathBlockDialogTest {
                 initialLatex = "",
                 editing = false,
                 initialMode = MathEditorMode.VISUAL,
+                recognitionService = FakeRecognitionService,
                 onConfirm = {},
                 onDelete = null,
                 onDismiss = {}
@@ -89,6 +94,7 @@ class MathBlockDialogTest {
                 initialLatex = "",
                 editing = false,
                 initialMode = MathEditorMode.VISUAL,
+                recognitionService = FakeRecognitionService,
                 onConfirm = {},
                 onDelete = null,
                 onDismiss = {}
@@ -112,6 +118,7 @@ class MathBlockDialogTest {
                 initialLatex = "",
                 editing = false,
                 initialMode = MathEditorMode.VISUAL,
+                recognitionService = FakeRecognitionService,
                 onConfirm = {},
                 onDelete = null,
                 onDismiss = {}
@@ -137,6 +144,7 @@ class MathBlockDialogTest {
                 initialLatex = "\\frac{",
                 editing = false,
                 initialMode = MathEditorMode.VISUAL,
+                recognitionService = FakeRecognitionService,
                 onConfirm = {},
                 onDelete = null,
                 onDismiss = {}
@@ -156,6 +164,7 @@ class MathBlockDialogTest {
                 initialLatex = "x^2",
                 editing = true,
                 initialMode = MathEditorMode.VISUAL,
+                recognitionService = FakeRecognitionService,
                 onConfirm = {},
                 onDelete = {},
                 onDismiss = {}
@@ -168,4 +177,12 @@ class MathBlockDialogTest {
         composeTestRule.onNodeWithTag("math-mode-latex").assertIsDisplayed()
         composeTestRule.onNodeWithTag("math-palette").assertDoesNotExist()
     }
+}
+
+private object FakeRecognitionService : MathRecognitionService {
+    override fun isModelInstalled(): Boolean = false
+
+    override suspend fun downloadModel(onProgress: (downloadedBytes: Long, totalBytes: Long) -> Unit) = Unit
+
+    override suspend fun recognize(bitmap: Bitmap): String = ""
 }

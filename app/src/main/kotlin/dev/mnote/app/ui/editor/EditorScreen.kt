@@ -1,3 +1,5 @@
+@file:Suppress("LongMethod", "LongParameterList")
+
 package dev.mnote.app.ui.editor
 
 import android.content.pm.ApplicationInfo
@@ -42,6 +44,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.mnote.app.R
 import dev.mnote.app.export.NotebookPdfExporter
 import dev.mnote.app.export.PagePngExporter
+import dev.mnote.app.recognition.MathRecognitionService
 import dev.mnote.app.settings.ChromePreferences
 import dev.mnote.app.settings.MathEditorMode
 import dev.mnote.app.settings.PaletteMode
@@ -74,6 +77,7 @@ fun EditorScreen(
     pdfExporter: NotebookPdfExporter,
     pngExporter: PagePngExporter,
     settingsRepository: SettingsRepository,
+    mathRecognitionService: MathRecognitionService,
     onBack: () -> Unit
 ) {
     val viewModel: EditorViewModel = viewModel(
@@ -88,6 +92,7 @@ fun EditorScreen(
     EditorScreenContent(
         viewModel = viewModel,
         settingsRepository = settingsRepository,
+        mathRecognitionService = mathRecognitionService,
         onBack = onBack
     )
 }
@@ -97,6 +102,7 @@ fun EditorScreen(
 private fun EditorScreenContent(
     viewModel: EditorViewModel,
     settingsRepository: SettingsRepository,
+    mathRecognitionService: MathRecognitionService,
     onBack: () -> Unit
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -157,7 +163,9 @@ private fun EditorScreenContent(
                 },
                 onPresent = { showPresentation = true },
                 onExport = { exportLauncher.launch(suggestedPdfName(state.notebookTitle)) },
-                onExportPng = { pngLauncher.launch(suggestedPngName(state.notebookTitle)) }
+                onExportPng = { pngLauncher.launch(suggestedPngName(state.notebookTitle)) },
+                onSelectPage = viewModel::selectPage,
+                onAddPage = viewModel::addPage
             ),
             callbacks = chromeCallbacks(scope, settingsRepository) { focusMode = it }
         ),
@@ -199,6 +207,7 @@ private fun EditorScreenContent(
         page = state.page,
         editing = editingMath,
         initialMode = mathEditorMode,
+        recognitionService = mathRecognitionService,
         viewModel = viewModel,
         onDismiss = {
             showMath = false
@@ -243,7 +252,9 @@ private data class EditorActions(
     val onMath: () -> Unit,
     val onPresent: () -> Unit,
     val onExport: () -> Unit,
-    val onExportPng: () -> Unit
+    val onExportPng: () -> Unit,
+    val onSelectPage: (PageId) -> Unit,
+    val onAddPage: () -> Unit
 )
 
 private fun chromeCallbacks(
@@ -384,6 +395,29 @@ private fun EditorChromeOverlay(state: EditorUiState, viewModel: EditorViewModel
             modifier = Modifier.align(Alignment.TopStart)
         )
         val presenting = state.presentation is PresentationUiState.Running
+        val pageIndex = state.page?.let { page ->
+            state.pages.indexOfFirst { it.id == page.id }
+        } ?: -1
+        if (!presenting && pageIndex >= 0) {
+            PageNavigator(
+                currentIndex = pageIndex,
+                pageCount = state.pages.size,
+                onPrevious = {
+                    state.pages.getOrNull(pageIndex - 1)?.let { page ->
+                        chrome.actions.onSelectPage(page.id)
+                    }
+                },
+                onNext = {
+                    state.pages.getOrNull(pageIndex + 1)?.let { page ->
+                        chrome.actions.onSelectPage(page.id)
+                    }
+                },
+                onAdd = chrome.actions.onAddPage,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 4.dp)
+            )
+        }
         if (presenting) {
             PresenterOverlay(
                 state = state,
@@ -485,6 +519,7 @@ private fun MathBlockHost(
     page: Page?,
     editing: MathBlock?,
     initialMode: MathEditorMode,
+    recognitionService: MathRecognitionService,
     viewModel: EditorViewModel,
     onDismiss: () -> Unit
 ) {
@@ -493,6 +528,7 @@ private fun MathBlockHost(
         initialLatex = editing?.latex.orEmpty(),
         editing = editing != null,
         initialMode = initialMode,
+        recognitionService = recognitionService,
         onConfirm = { draft ->
             if (editing == null) {
                 viewModel.insertMathBlock(draft)

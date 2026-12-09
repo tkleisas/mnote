@@ -48,6 +48,8 @@ class AndroidPdfImportStore(
         val title = displayName(source)
         val pages = mutableListOf<Page>()
         val now = Instant.now()
+        var totalPixels = 0L
+        var totalPngBytes = 0L
         contentResolver.openFileDescriptor(source, "r")?.use { descriptor ->
             PdfRenderer(descriptor).use { renderer ->
                 require(renderer.pageCount > 0) { "The PDF has no pages" }
@@ -56,7 +58,16 @@ class AndroidPdfImportStore(
                 }
                 repeat(renderer.pageCount) { index ->
                     renderer.openPage(index).use { pdfPage ->
-                        pages += renderPage(pdfPage, index, now)
+                        val rendered = renderPage(pdfPage, index, now)
+                        totalPixels += rendered.pixels
+                        totalPngBytes += rendered.pngBytes
+                        require(
+                            totalPixels <= MAX_TOTAL_PIXELS &&
+                                totalPngBytes <= MAX_TOTAL_PNG_BYTES
+                        ) {
+                            "The PDF is too large to import safely; split it into smaller files"
+                        }
+                        pages += rendered.page
                     }
                 }
             }
@@ -78,7 +89,9 @@ class AndroidPdfImportStore(
         )
     }
 
-    private fun renderPage(pdfPage: PdfRenderer.Page, index: Int, now: Instant): Page {
+    private data class RenderedPage(val page: Page, val pixels: Long, val pngBytes: Long)
+
+    private fun renderPage(pdfPage: PdfRenderer.Page, index: Int, now: Instant): RenderedPage {
         val scale = minOf(
             RENDER_SCALE,
             MAX_BITMAP_DIMENSION / max(pdfPage.width, pdfPage.height).toFloat()
@@ -99,7 +112,7 @@ class AndroidPdfImportStore(
                 bitmap.compress(Bitmap.CompressFormat.PNG, PNG_QUALITY, output)
                 output.toByteArray()
             }
-            return Page(
+            val page = Page(
                 id = PageId(UUID.randomUUID().toString()),
                 notebookId = NotebookId(PDF_IMPORT_ID),
                 position = index,
@@ -119,6 +132,11 @@ class AndroidPdfImportStore(
                         createdAt = now
                     )
                 )
+            )
+            return RenderedPage(
+                page = page,
+                pixels = width.toLong() * height.toLong(),
+                pngBytes = png.size.toLong()
             )
         } finally {
             bitmap.recycle()
@@ -147,7 +165,9 @@ class AndroidPdfImportStore(
         const val PDF_IMPORT_ID = "pdf-import"
         const val RENDER_SCALE = 2f
         const val MAX_BITMAP_DIMENSION = 4096f
-        const val MAX_PDF_PAGES = 200
+        const val MAX_PDF_PAGES = 100
+        const val MAX_TOTAL_PIXELS = 80_000_000L
+        const val MAX_TOTAL_PNG_BYTES = 128L * 1024 * 1024
         const val PNG_QUALITY = 100
     }
 }
