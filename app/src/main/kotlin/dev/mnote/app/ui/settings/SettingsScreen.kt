@@ -37,6 +37,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.mnote.app.R
 import dev.mnote.app.perf.InkPageBenchmark
+import dev.mnote.app.settings.MathEditorMode
 import dev.mnote.app.settings.NotebookChipMode
 import dev.mnote.app.settings.PaletteMode
 import dev.mnote.app.settings.PaletteSide
@@ -88,6 +89,10 @@ private fun SettingsContent(state: SettingsUiState, viewModel: SettingsViewModel
             .padding(horizontal = 24.dp, vertical = 16.dp)
     ) {
         PageSetupSettings(state = state, viewModel = viewModel)
+        Spacer(modifier = Modifier.height(24.dp))
+        HorizontalDivider()
+        Spacer(modifier = Modifier.height(24.dp))
+        MathEditorSettings(state = state, viewModel = viewModel)
         Spacer(modifier = Modifier.height(24.dp))
         HorizontalDivider()
         Spacer(modifier = Modifier.height(24.dp))
@@ -145,6 +150,25 @@ private fun PageSetupSettings(state: SettingsUiState, viewModel: SettingsViewMod
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant
     )
+}
+
+@Composable
+private fun MathEditorSettings(state: SettingsUiState, viewModel: SettingsViewModel) {
+    SettingsSection(title = stringResource(R.string.settings_math_editor_title)) {
+        Text(
+            text = stringResource(R.string.settings_math_editor_body),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        MathEditorMode.entries.forEach { mode ->
+            SettingsOption(
+                label = stringResource(mode.labelRes()),
+                selected = state.mathEditorMode == mode,
+                onClick = { viewModel.setMathEditorMode(mode) }
+            )
+        }
+    }
 }
 
 @Composable
@@ -329,6 +353,11 @@ private fun PageTemplate.labelRes(): Int = when (this) {
     PageTemplate.GRID -> R.string.template_grid
     PageTemplate.LINED -> R.string.template_lined
     PageTemplate.AXES -> R.string.template_axes
+}
+
+private fun MathEditorMode.labelRes(): Int = when (this) {
+    MathEditorMode.VISUAL -> R.string.math_editor_visual
+    MathEditorMode.LATEX -> R.string.math_editor_latex
 }
 
 private fun PaletteMode.labelRes(): Int = when (this) {

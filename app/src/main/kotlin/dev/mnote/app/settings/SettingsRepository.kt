@@ -6,10 +6,12 @@ import dev.mnote.core.model.PageSetup
 import dev.mnote.core.model.PageTemplate
 import kotlinx.coroutines.flow.Flow
 
+@Suppress("TooManyFunctions")
 interface SettingsRepository {
     val pageSetup: Flow<PageSetup>
     val pageTemplate: Flow<PageTemplate>
     val chromePreferences: Flow<ChromePreferences>
+    val mathEditorMode: Flow<MathEditorMode>
 
     suspend fun currentPageSetup(): PageSetup
 
@@ -17,11 +19,15 @@ interface SettingsRepository {
 
     suspend fun currentChromePreferences(): ChromePreferences
 
+    suspend fun currentMathEditorMode(): MathEditorMode
+
     suspend fun setPageFormat(format: PageFormat)
 
     suspend fun setOrientation(orientation: PageOrientation)
 
     suspend fun setPageTemplate(template: PageTemplate)
+
+    suspend fun setMathEditorMode(mode: MathEditorMode)
 
     suspend fun setPaletteMode(mode: PaletteMode)
 

@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import dev.mnote.app.settings.ChromePreferences
+import dev.mnote.app.settings.MathEditorMode
 import dev.mnote.app.settings.NotebookChipMode
 import dev.mnote.app.settings.PaletteMode
 import dev.mnote.app.settings.PaletteSide
@@ -23,6 +24,7 @@ data class SettingsUiState(
     val pageSetup: PageSetup = PageSetup(),
     val pageTemplate: PageTemplate = PageTemplate.DOTTED,
     val chrome: ChromePreferences = ChromePreferences(),
+    val mathEditorMode: MathEditorMode = MathEditorMode.VISUAL,
     val isLoading: Boolean = true
 )
 
@@ -35,12 +37,14 @@ class SettingsViewModel(private val repository: SettingsRepository) : ViewModel(
             combine(
                 repository.pageSetup,
                 repository.pageTemplate,
-                repository.chromePreferences
-            ) { setup, template, chrome ->
+                repository.chromePreferences,
+                repository.mathEditorMode
+            ) { setup, template, chrome, mathEditorMode ->
                 SettingsUiState(
                     pageSetup = setup,
                     pageTemplate = template,
                     chrome = chrome,
+                    mathEditorMode = mathEditorMode,
                     isLoading = false
                 )
             }.collect { _state.value = it }
@@ -62,6 +66,12 @@ class SettingsViewModel(private val repository: SettingsRepository) : ViewModel(
     fun setPageTemplate(template: PageTemplate) {
         viewModelScope.launch {
             repository.setPageTemplate(template)
+        }
+    }
+
+    fun setMathEditorMode(mode: MathEditorMode) {
+        viewModelScope.launch {
+            repository.setMathEditorMode(mode)
         }
     }
 

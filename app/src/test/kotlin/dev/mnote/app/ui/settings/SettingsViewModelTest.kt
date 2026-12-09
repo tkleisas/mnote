@@ -2,6 +2,7 @@ package dev.mnote.app.ui.settings
 
 import dev.mnote.app.settings.ChromePreferences
 import dev.mnote.app.settings.FakeSettingsRepository
+import dev.mnote.app.settings.MathEditorMode
 import dev.mnote.app.settings.NotebookChipMode
 import dev.mnote.app.settings.PaletteMode
 import dev.mnote.app.settings.PaletteSide
@@ -30,6 +31,7 @@ class SettingsViewModelTest {
         assertEquals(setup, viewModel.state.value.pageSetup)
         assertEquals(PageTemplate.DOTTED, viewModel.state.value.pageTemplate)
         assertEquals(ChromePreferences(), viewModel.state.value.chrome)
+        assertEquals(MathEditorMode.VISUAL, viewModel.state.value.mathEditorMode)
     }
 
     @Test
@@ -76,5 +78,16 @@ class SettingsViewModelTest {
             repository.chromePreferences.value,
             viewModel.state.value.chrome
         )
+    }
+
+    @Test
+    fun `math editor mode is written through the repository`() {
+        val repository = FakeSettingsRepository()
+        val viewModel = SettingsViewModel(repository)
+
+        viewModel.setMathEditorMode(MathEditorMode.LATEX)
+
+        assertEquals(MathEditorMode.LATEX, repository.mathEditorMode.value)
+        assertEquals(MathEditorMode.LATEX, viewModel.state.value.mathEditorMode)
     }
 }

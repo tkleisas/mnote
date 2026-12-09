@@ -35,16 +35,19 @@ class DataStoreSettingsRepositoryTest {
 
             assertEquals(PageSetup(), repository.currentPageSetup())
             assertEquals(PageTemplate.DOTTED, repository.currentPageTemplate())
+            assertEquals(MathEditorMode.VISUAL, repository.currentMathEditorMode())
 
             repository.setPageFormat(PageFormat.SLIDE_16_9)
             repository.setOrientation(PageOrientation.LANDSCAPE)
             repository.setPageTemplate(PageTemplate.GRID)
+            repository.setMathEditorMode(MathEditorMode.LATEX)
 
             assertEquals(
                 PageSetup(PageFormat.SLIDE_16_9, PageOrientation.LANDSCAPE),
                 repository.currentPageSetup()
             )
             assertEquals(PageTemplate.GRID, repository.currentPageTemplate())
+            assertEquals(MathEditorMode.LATEX, repository.currentMathEditorMode())
         } finally {
             scope.cancel()
         }

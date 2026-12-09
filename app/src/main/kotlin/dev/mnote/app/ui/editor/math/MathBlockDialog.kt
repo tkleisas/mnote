@@ -1,80 +1,141 @@
-@file:Suppress("MagicNumber")
+@file:Suppress("LongMethod", "LongParameterList", "MagicNumber")
 
 package dev.mnote.app.ui.editor.math
 
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.hrm.latex.renderer.Latex
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import com.hrm.latex.renderer.editor.EditorState
 import com.hrm.latex.renderer.export.SvgExportConfig
 import com.hrm.latex.renderer.export.SvgTextMode
 import com.hrm.latex.renderer.export.rememberLatexExporter
 import com.hrm.latex.renderer.model.LatexConfig
 import com.hrm.latex.renderer.model.LatexTheme
 import dev.mnote.app.R
+import dev.mnote.app.settings.MathEditorMode
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private val quickSymbols = listOf(
-    "\\frac{a}{b}",
-    "x^{2}",
-    "\\sqrt{x}",
-    "\\alpha",
-    "\\beta",
-    "\\pi",
-    "\\int_{a}^{b}",
-    "\\sum_{n=1}^{\\infty}"
-)
-
-@Suppress("LongMethod")
+/**
+ * Math block editor with a live preview.
+ *
+ * The layout is intentionally dialog-free at the edges: the editor takes half of
+ * the display and the other half keeps the live formula visible. In landscape
+ * the split is horizontal; in portrait it is vertical and the preview collapses
+ * to a compact strip while the keyboard is open.
+ */
 @Composable
 fun MathBlockDialog(
     initialLatex: String,
     editing: Boolean,
+    initialMode: MathEditorMode = MathEditorMode.VISUAL,
     onConfirm: (MathBlockDraft) -> Unit,
     onDelete: (() -> Unit)?,
     onDismiss: () -> Unit
 ) {
+    var mode by rememberSaveable(initialMode) {
+        mutableStateOf(
+            if (MathLatexSupport.hasBlockingErrors(initialLatex)) {
+                MathEditorMode.LATEX
+            } else {
+                initialMode
+            }
+        )
+    }
     var latex by rememberSaveable(initialLatex) { mutableStateOf(initialLatex) }
+    var cursor by rememberSaveable(initialLatex) { mutableIntStateOf(initialLatex.length) }
     var error by remember { mutableStateOf<String?>(null) }
     var exporting by remember { mutableStateOf(false) }
+    var sourceValue by remember {
+        mutableStateOf(
+            TextFieldValue(
+                text = latex,
+                selection = TextRange(cursor.coerceIn(0, latex.length))
+            )
+        )
+    }
+
+    val editorState = remember { EditorState(latex) }
     val scope = rememberCoroutineScope()
-    val config = remember {
+    val exportConfig = remember {
         LatexConfig(
             fontSize = 20.sp,
             theme = LatexTheme.light(),
             accessibilityEnabled = true
         )
     }
-    val exporter = rememberLatexExporter(config)
+    val exporter = rememberLatexExporter(exportConfig)
     val renderError = stringResource(R.string.math_render_error)
+
+    fun switchMode(newMode: MathEditorMode) {
+        if (newMode == mode) return
+        if (newMode == MathEditorMode.VISUAL) {
+            val text = sourceValue.text
+            val newCursor = sourceValue.selection.start.coerceIn(0, text.length)
+            editorState.updateText(text)
+            editorState.moveCursorTo(newCursor)
+            latex = text
+            cursor = newCursor
+        } else {
+            sourceValue = TextFieldValue(
+                text = latex,
+                selection = TextRange(cursor.coerceIn(0, latex.length))
+            )
+        }
+        mode = newMode
+    }
+
+    fun insertPaletteItem(item: MathPaletteItem) {
+        val start = editorState.cursorOffset
+        editorState.insert(item.latex)
+        editorState.moveCursorTo(
+            (start + item.cursorOffset).coerceIn(0, editorState.text.length)
+        )
+    }
 
     fun submit() {
         if (latex.isBlank() || exporting) return
@@ -84,7 +145,7 @@ fun MathBlockDialog(
             val result = withContext(Dispatchers.Default) {
                 exporter.exportSvg(
                     latex,
-                    config,
+                    exportConfig,
                     SvgExportConfig(
                         scale = 1f,
                         transparentBackground = true,
@@ -108,78 +169,290 @@ fun MathBlockDialog(
         }
     }
 
-    AlertDialog(
+    Dialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.math_block_title)) },
-        text = {
-            Column(
-                modifier = Modifier
-                    .heightIn(max = 520.dp)
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                OutlinedTextField(
-                    value = latex,
-                    onValueChange = { latex = it },
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text(stringResource(R.string.math_latex_label)) },
-                    minLines = 3
-                )
-                Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    quickSymbols.forEach { symbol ->
-                        TextButton(onClick = { latex += symbol }) {
-                            Text(symbol)
-                        }
-                    }
+        properties = DialogProperties(
+            dismissOnBackPress = true,
+            dismissOnClickOutside = false,
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false
+        )
+    ) {
+        val split = mathEditorSplit(LocalConfiguration.current.orientation)
+        val layoutIsLandscape = split == MathEditorSplit.SIDE_BY_SIDE
+        val density = LocalDensity.current
+        val keyboardVisible = WindowInsets.ime.getBottom(density) > 0
+        val compactPreview = shouldCompactPreview(split, keyboardVisible)
+
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .safeDrawingPadding()
+        ) {
+            if (layoutIsLandscape) {
+                Row(modifier = Modifier.fillMaxSize()) {
+                    MathPreviewPane(
+                        latex = latex,
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .testTag("math-editor-preview")
+                    )
+                    MathEditorPanel(
+                        mode = mode,
+                        latex = latex,
+                        editing = editing,
+                        editorState = editorState,
+                        sourceValue = sourceValue,
+                        exporting = exporting,
+                        error = error,
+                        landscape = true,
+                        onSourceValueChange = { value ->
+                            sourceValue = value
+                            latex = value.text
+                            cursor = value.selection.start
+                        },
+                        onModeChange = ::switchMode,
+                        onPaletteInsert = ::insertPaletteItem,
+                        onVisualStateChange = { text, newCursor ->
+                            latex = text
+                            cursor = newCursor
+                        },
+                        onShowSource = { switchMode(MathEditorMode.LATEX) },
+                        onConfirm = ::submit,
+                        onDelete = onDelete,
+                        onDismiss = onDismiss,
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .imePadding()
+                            .testTag("math-editor-panel")
+                    )
                 }
-                Card(
-                    shape = RoundedCornerShape(8.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color.White)
-                ) {
-                    Column(modifier = Modifier.padding(12.dp)) {
-                        Text(
-                            text = stringResource(R.string.math_preview),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = Color(0xFF555555)
+            } else {
+                Column(modifier = Modifier.fillMaxSize()) {
+                    if (compactPreview) {
+                        MathCompactPreview(
+                            latex = latex,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("math-editor-preview")
                         )
-                        if (latex.isBlank()) {
-                            Text(
-                                stringResource(R.string.math_preview_empty),
-                                color = Color(0xFF666666)
-                            )
-                        } else {
-                            Latex(latex = latex, config = config)
-                        }
+                    } else {
+                        MathPreviewPane(
+                            latex = latex,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .weight(0.9f)
+                                .testTag("math-editor-preview")
+                        )
                     }
-                }
-                error?.let {
-                    Text(it, color = MaterialTheme.colorScheme.error)
+                    MathEditorPanel(
+                        mode = mode,
+                        latex = latex,
+                        editing = editing,
+                        editorState = editorState,
+                        sourceValue = sourceValue,
+                        exporting = exporting,
+                        error = error,
+                        landscape = false,
+                        onSourceValueChange = { value ->
+                            sourceValue = value
+                            latex = value.text
+                            cursor = value.selection.start
+                        },
+                        onModeChange = ::switchMode,
+                        onPaletteInsert = ::insertPaletteItem,
+                        onVisualStateChange = { text, newCursor ->
+                            latex = text
+                            cursor = newCursor
+                        },
+                        onShowSource = { switchMode(MathEditorMode.LATEX) },
+                        onConfirm = ::submit,
+                        onDelete = onDelete,
+                        onDismiss = onDismiss,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(if (compactPreview) 1f else 1.1f)
+                            .imePadding()
+                            .testTag("math-editor-panel")
+                    )
                 }
             }
-        },
-        confirmButton = {
-            TextButton(onClick = ::submit, enabled = latex.isNotBlank() && !exporting) {
+        }
+    }
+}
+
+@Composable
+private fun MathEditorPanel(
+    mode: MathEditorMode,
+    latex: String,
+    editing: Boolean,
+    editorState: EditorState,
+    sourceValue: TextFieldValue,
+    exporting: Boolean,
+    error: String?,
+    landscape: Boolean,
+    onSourceValueChange: (TextFieldValue) -> Unit,
+    onModeChange: (MathEditorMode) -> Unit,
+    onPaletteInsert: (MathPaletteItem) -> Unit,
+    onVisualStateChange: (String, Int) -> Unit,
+    onShowSource: () -> Unit,
+    onConfirm: () -> Unit,
+    onDelete: (() -> Unit)?,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val shape = if (landscape) {
+        RoundedCornerShape(topStart = 24.dp, bottomStart = 24.dp)
+    } else {
+        RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
+    }
+
+    Surface(
+        modifier = modifier,
+        shape = shape,
+        color = MaterialTheme.colorScheme.surface,
+        tonalElevation = 6.dp
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            MathEditorHeader(mode = mode, onModeChange = onModeChange)
+
+            if (mode == MathEditorMode.VISUAL) {
+                MathVisualEditor(
+                    editorState = editorState,
+                    config = remember {
+                        LatexConfig(
+                            fontSize = 20.sp,
+                            theme = LatexTheme.light(),
+                            accessibilityEnabled = true
+                        )
+                    },
+                    onStateChange = onVisualStateChange,
+                    onShowSource = onShowSource
+                )
+                MathPalette(
+                    onInsert = onPaletteInsert,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                        .testTag("math-palette")
+                )
+            } else {
+                OutlinedTextField(
+                    value = sourceValue,
+                    onValueChange = onSourceValueChange,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                    label = { Text(stringResource(R.string.math_latex_label)) },
+                    textStyle = TextStyle(
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = 15.sp
+                    ),
+                    minLines = 6,
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = androidx.compose.ui.text.input.KeyboardType.Text
+                    ),
+                    supportingText = {
+                        Text(stringResource(R.string.math_editor_source_hint))
+                    }
+                )
+            }
+
+            error?.let {
+                Text(it, color = MaterialTheme.colorScheme.error)
+            }
+
+            MathEditorActions(
+                editing = editing,
+                exporting = exporting,
+                latex = latex,
+                onConfirm = onConfirm,
+                onDelete = onDelete,
+                onDismiss = onDismiss
+            )
+        }
+    }
+}
+
+@Composable
+private fun MathEditorHeader(mode: MathEditorMode, onModeChange: (MathEditorMode) -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Text(
+            text = stringResource(R.string.math_block_title),
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.weight(1f)
+        )
+        FilterChip(
+            selected = mode == MathEditorMode.VISUAL,
+            onClick = { onModeChange(MathEditorMode.VISUAL) },
+            label = { Text(stringResource(R.string.math_editor_visual)) },
+            modifier = Modifier.testTag("math-mode-visual")
+        )
+        FilterChip(
+            selected = mode == MathEditorMode.LATEX,
+            onClick = { onModeChange(MathEditorMode.LATEX) },
+            label = { Text(stringResource(R.string.math_editor_latex)) },
+            modifier = Modifier.testTag("math-mode-latex")
+        )
+    }
+}
+
+@Composable
+private fun MathEditorActions(
+    editing: Boolean,
+    exporting: Boolean,
+    latex: String,
+    onConfirm: () -> Unit,
+    onDelete: (() -> Unit)?,
+    onDismiss: () -> Unit
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        if (onDelete != null) {
+            TextButton(
+                onClick = onDelete,
+                enabled = !exporting
+            ) {
+                Text(stringResource(R.string.math_delete))
+            }
+        }
+        Spacer(modifier = Modifier.weight(1f))
+        TextButton(
+            onClick = onDismiss,
+            enabled = !exporting
+        ) {
+            Text(stringResource(R.string.cancel))
+        }
+        Button(
+            onClick = onConfirm,
+            enabled = latex.isNotBlank() && !exporting
+        ) {
+            if (exporting) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(18.dp),
+                    strokeWidth = 2.dp,
+                    color = MaterialTheme.colorScheme.onPrimary
+                )
+            } else {
                 Text(
                     stringResource(
                         if (editing) R.string.math_update else R.string.math_insert
                     )
                 )
             }
-        },
-        dismissButton = {
-            Row {
-                if (onDelete != null) {
-                    TextButton(onClick = onDelete) {
-                        Text(stringResource(R.string.math_delete))
-                    }
-                }
-                TextButton(onClick = onDismiss) {
-                    Text(stringResource(R.string.cancel))
-                }
-            }
         }
-    )
+    }
 }

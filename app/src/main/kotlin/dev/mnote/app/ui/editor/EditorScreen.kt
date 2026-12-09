@@ -43,6 +43,7 @@ import dev.mnote.app.R
 import dev.mnote.app.export.NotebookPdfExporter
 import dev.mnote.app.export.PagePngExporter
 import dev.mnote.app.settings.ChromePreferences
+import dev.mnote.app.settings.MathEditorMode
 import dev.mnote.app.settings.PaletteMode
 import dev.mnote.app.settings.PaletteSide
 import dev.mnote.app.settings.SettingsRepository
@@ -101,6 +102,9 @@ private fun EditorScreenContent(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val preferences by settingsRepository.chromePreferences.collectAsStateWithLifecycle(
         initialValue = ChromePreferences()
+    )
+    val mathEditorMode by settingsRepository.mathEditorMode.collectAsStateWithLifecycle(
+        initialValue = MathEditorMode.VISUAL
     )
     var showPages by rememberSaveable { mutableStateOf(false) }
     var showNotes by rememberSaveable { mutableStateOf(false) }
@@ -194,6 +198,7 @@ private fun EditorScreenContent(
         show = showMath,
         page = state.page,
         editing = editingMath,
+        initialMode = mathEditorMode,
         viewModel = viewModel,
         onDismiss = {
             showMath = false
@@ -479,6 +484,7 @@ private fun MathBlockHost(
     show: Boolean,
     page: Page?,
     editing: MathBlock?,
+    initialMode: MathEditorMode,
     viewModel: EditorViewModel,
     onDismiss: () -> Unit
 ) {
@@ -486,6 +492,7 @@ private fun MathBlockHost(
     MathBlockDialog(
         initialLatex = editing?.latex.orEmpty(),
         editing = editing != null,
+        initialMode = initialMode,
         onConfirm = { draft ->
             if (editing == null) {
                 viewModel.insertMathBlock(draft)

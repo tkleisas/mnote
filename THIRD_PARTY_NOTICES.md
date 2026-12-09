@@ -14,7 +14,7 @@ planned for the core build. Licences must be reviewed before adding a release.
 | Kotest | Apache-2.0 | assertions/property tests |
 | Turbine | Apache-2.0 | Flow tests |
 | Detekt, ktlint, Spotless, Kover, Konsist | Apache-2.0 / MPL-2.0 | build quality tooling |
-| huarangmeng/latex | MIT | LaTeX parsing, layout, live preview, SVG export |
+| huarangmeng/latex | MIT | LaTeX parsing, AST/source mapping, layout map, cursor/slot primitives, live preview, SVG export |
 | KaTeX fonts (`latex-fonts-katex`) | SIL OFL 1.1 | math glyphs bundled with the renderer |
 
 No proprietary SDK is part of the default build. Any optional proprietary

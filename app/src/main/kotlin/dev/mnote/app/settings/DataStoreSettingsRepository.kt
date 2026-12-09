@@ -35,11 +35,16 @@ class DataStoreSettingsRepository(private val dataStore: DataStore<Preferences>)
     override val chromePreferences: Flow<ChromePreferences> = safeData
         .map { preferences -> preferences.toChromePreferences() }
 
+    override val mathEditorMode: Flow<MathEditorMode> = safeData
+        .map { preferences -> preferences.toMathEditorMode() }
+
     override suspend fun currentPageSetup(): PageSetup = pageSetup.first()
 
     override suspend fun currentPageTemplate(): PageTemplate = pageTemplate.first()
 
     override suspend fun currentChromePreferences(): ChromePreferences = chromePreferences.first()
+
+    override suspend fun currentMathEditorMode(): MathEditorMode = mathEditorMode.first()
 
     override suspend fun setPageFormat(format: PageFormat) {
         dataStore.edit { preferences ->
@@ -56,6 +61,12 @@ class DataStoreSettingsRepository(private val dataStore: DataStore<Preferences>)
     override suspend fun setPageTemplate(template: PageTemplate) {
         dataStore.edit { preferences ->
             preferences[TEMPLATE_KEY] = template.name
+        }
+    }
+
+    override suspend fun setMathEditorMode(mode: MathEditorMode) {
+        dataStore.edit { preferences ->
+            preferences[MATH_EDITOR_MODE_KEY] = mode.name
         }
     }
 
@@ -117,6 +128,10 @@ class DataStoreSettingsRepository(private val dataStore: DataStore<Preferences>)
         ?.let { stored -> PageTemplate.entries.firstOrNull { it.name == stored } }
         ?: PageTemplate.DOTTED
 
+    private fun Preferences.toMathEditorMode(): MathEditorMode = this[MATH_EDITOR_MODE_KEY]
+        ?.let { stored -> MathEditorMode.entries.firstOrNull { it.name == stored } }
+        ?: MathEditorMode.VISUAL
+
     private fun Preferences.toChromePreferences(): ChromePreferences = ChromePreferences(
         paletteMode = this[PALETTE_MODE_KEY]
             ?.let { stored -> PaletteMode.entries.firstOrNull { it.name == stored } }
@@ -137,6 +152,7 @@ class DataStoreSettingsRepository(private val dataStore: DataStore<Preferences>)
         val FORMAT_KEY = stringPreferencesKey("page_format")
         val ORIENTATION_KEY = stringPreferencesKey("page_orientation")
         val TEMPLATE_KEY = stringPreferencesKey("page_template")
+        val MATH_EDITOR_MODE_KEY = stringPreferencesKey("math_editor_mode")
         val PALETTE_MODE_KEY = stringPreferencesKey("chrome_palette_mode")
         val PALETTE_SIDE_KEY = stringPreferencesKey("chrome_palette_side")
         val CHIP_MODE_KEY = stringPreferencesKey("chrome_chip_mode")

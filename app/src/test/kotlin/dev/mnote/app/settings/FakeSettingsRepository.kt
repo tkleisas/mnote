@@ -12,7 +12,8 @@ import kotlinx.coroutines.flow.update
 class FakeSettingsRepository(
     initial: PageSetup = PageSetup(),
     initialTemplate: PageTemplate = PageTemplate.DOTTED,
-    initialChrome: ChromePreferences = ChromePreferences()
+    initialChrome: ChromePreferences = ChromePreferences(),
+    initialMathEditorMode: MathEditorMode = MathEditorMode.VISUAL
 ) : SettingsRepository {
     private val _pageSetup = MutableStateFlow(initial)
     override val pageSetup: StateFlow<PageSetup> = _pageSetup.asStateFlow()
@@ -23,11 +24,16 @@ class FakeSettingsRepository(
     private val _chromePreferences = MutableStateFlow(initialChrome)
     override val chromePreferences: StateFlow<ChromePreferences> = _chromePreferences.asStateFlow()
 
+    private val _mathEditorMode = MutableStateFlow(initialMathEditorMode)
+    override val mathEditorMode: StateFlow<MathEditorMode> = _mathEditorMode.asStateFlow()
+
     override suspend fun currentPageSetup(): PageSetup = _pageSetup.value
 
     override suspend fun currentPageTemplate(): PageTemplate = _pageTemplate.value
 
     override suspend fun currentChromePreferences(): ChromePreferences = _chromePreferences.value
+
+    override suspend fun currentMathEditorMode(): MathEditorMode = _mathEditorMode.value
 
     override suspend fun setPageFormat(format: PageFormat) {
         _pageSetup.update { it.copy(format = format) }
@@ -39,6 +45,10 @@ class FakeSettingsRepository(
 
     override suspend fun setPageTemplate(template: PageTemplate) {
         _pageTemplate.value = template
+    }
+
+    override suspend fun setMathEditorMode(mode: MathEditorMode) {
+        _mathEditorMode.value = mode
     }
 
     override suspend fun setPaletteMode(mode: PaletteMode) {

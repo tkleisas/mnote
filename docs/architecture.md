@@ -143,6 +143,15 @@ the SVG exporter; PDF export will translate that vector output into the page
 canvas rather than rasterise it. See [ADR 0004](adr/0004-math-rendering.md) and
 [ADR 0007](adr/0007-toolchain-agp9.md).
 
+Math blocks now also have a native visual editor. It owns the Compose palette,
+templates, slot navigation, and responsive half-screen dialog while reusing the
+renderer's MIT parser, source mapping, layout map, and cursor primitives. The
+editor is side-by-side in landscape and stacked in portrait, with a compact
+preview while the IME is visible. The LaTeX tab is always available, and
+formulas with blocking parser diagnostics open there. The AST and layout map are
+transient; the stored string and cached vector SVG stay unchanged. See
+[ADR 0014](adr/0014-visual-math-editor.md).
+
 Handwriting-to-typeset math is behind a `MathRecognitionService` interface and is
 not required for v1. No proprietary recogniser enters the core build.
 
