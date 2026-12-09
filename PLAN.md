@@ -49,9 +49,9 @@ Out of scope for v1:
   output, font/Greek coverage, and licence. See ADR 0004.
 - Browser presentation PoC: Ktor server on the tablet, high-resolution page
   snapshot plus live ink and laser, two clients, reconnect, Windows/Linux.
-  Snapshot viewer, page-change refresh, vector live ink, laser, QR pairing, and
-  a two-viewer session are working; the explicit accept prompt, reconnect/resync
-  after a network gap, and presenter view remain.
+  Snapshot viewer, page-change refresh, vector live ink, laser, QR pairing,
+  explicit viewer approval, and a two-viewer session are working;
+  reconnect/resync after a network gap and presenter view remain.
 - Vector PDF PoC: ink + math + Greek text, opened in Chrome, Acrobat, Evince.
 
 Exit criteria: measured ink latency, chosen math renderer, a viewer working on

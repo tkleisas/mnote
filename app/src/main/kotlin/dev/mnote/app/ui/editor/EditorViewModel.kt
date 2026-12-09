@@ -15,17 +15,13 @@ import dev.mnote.core.model.NotebookRepository
 import dev.mnote.core.model.Page
 import dev.mnote.core.model.PageId
 import dev.mnote.core.model.PageSummary
-import dev.mnote.present.server.LiveInkEvent
-import dev.mnote.present.server.PresentationServer
 import dev.mnote.present.server.PresentationSnapshot
-import dev.mnote.present.server.PresentationSnapshotProvider
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -41,6 +37,7 @@ data class EditorUiState(
     val error: EditorError? = null,
     val exportStatus: ExportStatus = ExportStatus.IDLE,
     val presentation: PresentationUiState = PresentationUiState.Idle,
+    val presentationAccessPending: Boolean = false,
     val laserActive: Boolean = false
 ) {
     val toolConfig: InkToolConfig
@@ -78,11 +75,25 @@ class EditorViewModel(
     private val _state = MutableStateFlow(EditorUiState())
     val state: StateFlow<EditorUiState> = _state.asStateFlow()
     private var lastDrawingTool: DrawingTool = DrawingTool.PEN
-    private var presentationServer: PresentationServer? = null
-    private var presentationJob: Job? = null
+    internal val presentation = PresentationSession(
+        scope = viewModelScope,
+        snapshotProvider = { snapshotForPresentation() },
+        logger = logger
+    )
 
     init {
         load()
+        viewModelScope.launch {
+            presentation.state.collect { current ->
+                _state.update {
+                    it.copy(
+                        presentation = current.presentation,
+                        presentationAccessPending = current.accessPending,
+                        laserActive = current.laserActive
+                    )
+                }
+            }
+        }
     }
 
     fun load() {
@@ -240,78 +251,32 @@ class EditorViewModel(
         if (tool != DrawingTool.ERASER) {
             lastDrawingTool = tool
         }
+        presentation.deactivateLaser()
         _state.update { it.copy(tool = tool, laserActive = false) }
     }
 
     fun selectColor(colorArgb: Int) {
+        presentation.deactivateLaser()
         _state.update { current ->
             current.copy(
                 inkColorArgb = colorArgb,
                 // A colour has no effect on the eraser. Selecting one is an
                 // intent to draw again, so restore the last drawing tool.
-                tool = if (current.tool == DrawingTool.ERASER) lastDrawingTool else current.tool
+                tool = if (current.tool == DrawingTool.ERASER) lastDrawingTool else current.tool,
+                laserActive = false
             )
         }
     }
 
     fun selectSize(sizePt: Float) {
+        presentation.deactivateLaser()
         _state.update { current ->
             current.copy(
                 inkSizePt = sizePt,
-                tool = if (current.tool == DrawingTool.ERASER) lastDrawingTool else current.tool
+                tool = if (current.tool == DrawingTool.ERASER) lastDrawingTool else current.tool,
+                laserActive = false
             )
         }
-    }
-
-    fun startPresentation() {
-        if (presentationServer != null || presentationJob?.isActive == true) return
-        _state.update { it.copy(presentation = PresentationUiState.Starting) }
-        _state.update { it.copy(laserActive = false) }
-        presentationJob = viewModelScope.launch {
-            val job = coroutineContext.job
-            val server = PresentationServer(
-                snapshotProvider = PresentationSnapshotProvider { snapshotForPresentation() }
-            )
-            server.start()
-                .onSuccess { address ->
-                    if (!job.isActive) {
-                        server.stop()
-                        return@onSuccess
-                    }
-                    presentationServer = server
-                    _state.update { it.copy(presentation = PresentationUiState.Running(address.url)) }
-                }
-                .onFailure { error ->
-                    server.stop()
-                    if (job.isActive) {
-                        logger.error("Failed to start presentation", error)
-                        _state.update { it.copy(presentation = PresentationUiState.Failed) }
-                    }
-                }
-        }
-    }
-
-    fun stopPresentation() {
-        presentationJob?.cancel()
-        presentationJob = null
-        presentationServer?.stop()
-        presentationServer = null
-        _state.update {
-            it.copy(presentation = PresentationUiState.Idle, laserActive = false)
-        }
-    }
-
-    fun toggleLaser() {
-        if (_state.value.presentation !is PresentationUiState.Running) return
-        _state.update { it.copy(laserActive = !it.laserActive) }
-    }
-
-    fun sendLiveInk(event: LiveInkEvent) {
-        presentationServer?.broadcastLiveInk(event)
-    }
-
-    fun sendLaser(x: Float, y: Float, visible: Boolean) {
-        presentationServer?.broadcastLaser(x, y, visible)
     }
 
     private suspend fun snapshotForPresentation(): PresentationSnapshot? {
@@ -325,14 +290,11 @@ class EditorViewModel(
     }
 
     private fun notifyPresentation() {
-        presentationServer?.notifyPageChanged()
+        presentation.notifyPageChanged()
     }
 
     override fun onCleared() {
-        presentationJob?.cancel()
-        presentationJob = null
-        presentationServer?.stop()
-        presentationServer = null
+        presentation.close()
         super.onCleared()
     }
 

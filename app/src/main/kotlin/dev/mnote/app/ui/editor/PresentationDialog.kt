@@ -62,6 +62,25 @@ fun PresentationDialog(state: PresentationUiState, onStart: () -> Unit, onStop: 
 }
 
 @Composable
+fun PresentationAccessDialog(onAllow: () -> Unit, onDeny: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDeny,
+        title = { Text(stringResource(R.string.presentation_access_title)) },
+        text = { Text(stringResource(R.string.presentation_access_body)) },
+        confirmButton = {
+            TextButton(onClick = onAllow) {
+                Text(stringResource(R.string.allow))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDeny) {
+                Text(stringResource(R.string.deny))
+            }
+        }
+    )
+}
+
+@Composable
 private fun PresentationContent(state: PresentationUiState) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         when (state) {

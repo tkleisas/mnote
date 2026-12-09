@@ -58,7 +58,7 @@ fun EditorScreen(
     )
 
     val stopAndBack = {
-        viewModel.stopPresentation()
+        viewModel.presentation.stop()
         onBack()
     }
     BackHandler(onBack = stopAndBack)
@@ -71,7 +71,7 @@ fun EditorScreen(
             onBack = stopAndBack,
             onPages = { showPages = true },
             onPresent = { showPresentation = true },
-            onLaser = viewModel::toggleLaser,
+            onLaser = viewModel.presentation::toggleLaser,
             onExport = { exportLauncher.launch(suggestedPdfName(state.notebookTitle)) }
         )
     )
@@ -90,6 +90,13 @@ fun EditorScreen(
         viewModel = viewModel,
         onDismiss = { showPresentation = false }
     )
+
+    if (state.presentationAccessPending) {
+        PresentationAccessDialog(
+            onAllow = { viewModel.presentation.respondToAccess(true) },
+            onDeny = { viewModel.presentation.respondToAccess(false) }
+        )
+    }
 }
 
 private data class EditorChrome(
@@ -171,8 +178,8 @@ private fun PresentationHost(
     if (!show) return
     PresentationDialog(
         state = state,
-        onStart = viewModel::startPresentation,
-        onStop = viewModel::stopPresentation,
+        onStart = viewModel.presentation::start,
+        onStop = viewModel.presentation::stop,
         onDismiss = onDismiss
     )
 }
@@ -239,8 +246,8 @@ private fun EditorBody(state: EditorUiState, viewModel: EditorViewModel, modifie
                 callbacks = InkCallbacks(
                     onStrokesFinished = viewModel::saveStrokes,
                     onErase = viewModel::eraseStrokes,
-                    onLiveInk = viewModel::sendLiveInk,
-                    onLaser = viewModel::sendLaser
+                    onLiveInk = viewModel.presentation::sendLiveInk,
+                    onLaser = viewModel.presentation::sendLaser
                 ),
                 liveInkEnabled = state.presentation is PresentationUiState.Running,
                 laserActive = state.laserActive,

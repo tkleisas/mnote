@@ -19,6 +19,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   code for opening the viewer, in English and Greek, plus a laser toggle while
   presenting.
 - Multiple browser viewers receive page refreshes simultaneously.
+- Explicit tablet approval for presentation viewers, with a waiting page until
+  the session is accepted and denial ending the session.
 
 ### Changed
 

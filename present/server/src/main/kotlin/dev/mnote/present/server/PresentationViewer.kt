@@ -1,5 +1,66 @@
 package dev.mnote.present.server
 
+internal val PRESENTATION_WAITING_HTML: String =
+    """
+    <!doctype html>
+    <html lang="en">
+    <head>
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width, initial-scale=1">
+      <meta http-equiv="refresh" content="2">
+      <title>Waiting for approval</title>
+      <style>
+        html, body {
+          margin: 0;
+          height: 100%;
+          background: #111;
+          color: #eee;
+          font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+        }
+        body { display: grid; place-items: center; text-align: center; padding: 24px; }
+        h1 { font-size: 20px; font-weight: 600; margin: 0 0 8px; }
+        p { color: #aaa; max-width: 520px; margin: 0; line-height: 1.5; }
+      </style>
+    </head>
+    <body>
+      <main>
+        <h1>Waiting for approval on the tablet…</h1>
+        <p>The presentation will open automatically after the tablet accepts this viewer.</p>
+      </main>
+    </body>
+    </html>
+    """.trimIndent()
+
+internal val PRESENTATION_DENIED_HTML: String =
+    """
+    <!doctype html>
+    <html lang="en">
+    <head>
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width, initial-scale=1">
+      <title>Presentation access denied</title>
+      <style>
+        html, body {
+          margin: 0;
+          height: 100%;
+          background: #111;
+          color: #eee;
+          font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+        }
+        body { display: grid; place-items: center; text-align: center; padding: 24px; }
+        h1 { font-size: 20px; font-weight: 600; margin: 0 0 8px; }
+        p { color: #aaa; max-width: 520px; margin: 0; line-height: 1.5; }
+      </style>
+    </head>
+    <body>
+      <main>
+        <h1>Presentation access denied</h1>
+        <p>The tablet denied this viewer. Start a new presentation session to try again.</p>
+      </main>
+    </body>
+    </html>
+    """.trimIndent()
+
 internal val PRESENTATION_VIEWER_HTML: String =
     """
     <!doctype html>

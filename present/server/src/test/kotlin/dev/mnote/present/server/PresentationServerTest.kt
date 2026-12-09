@@ -87,6 +87,49 @@ class PresentationServerTest {
     }
 
     @Test
+    fun `viewer waits for tablet approval before opening`() = testApplication {
+        val gate = PresentationAccessGate()
+        application { presentationModule(token, { snapshot }, emptyEvents(), gate) }
+
+        val waiting = client.get("/s/$token/")
+
+        assertEquals(HttpStatusCode.OK, waiting.status)
+        assertTrue(waiting.bodyAsText().contains("Waiting for approval"))
+        assertTrue(gate.pending.value)
+
+        gate.grant()
+        val viewer = client.get("/s/$token/")
+
+        assertEquals(HttpStatusCode.OK, viewer.status)
+        assertTrue(viewer.bodyAsText().contains("<title>mnote presentation</title>"))
+        assertEquals(false, gate.pending.value)
+    }
+
+    @Test
+    fun `denied viewer is forbidden`() = testApplication {
+        val gate = PresentationAccessGate().apply { deny() }
+        application { presentationModule(token, { snapshot }, emptyEvents(), gate) }
+
+        val response = client.get("/s/$token/")
+
+        assertEquals(HttpStatusCode.Forbidden, response.status)
+        assertTrue(response.bodyAsText().contains("access denied"))
+    }
+
+    @Test
+    fun `snapshot requires approval`() = testApplication {
+        val gate = PresentationAccessGate()
+        application { presentationModule(token, { snapshot }, emptyEvents(), gate) }
+
+        val blocked = client.get("/s/$token/snapshot.webp")
+        assertEquals(HttpStatusCode.Forbidden, blocked.status)
+
+        gate.grant()
+        val allowed = client.get("/s/$token/snapshot.webp")
+        assertEquals(HttpStatusCode.OK, allowed.status)
+    }
+
+    @Test
     fun `websocket announces the session and forwards refreshes`() = testApplication {
         val events = MutableSharedFlow<PresentationEvent>()
         application { presentationModule(token, { snapshot }, events) }

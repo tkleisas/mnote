@@ -51,6 +51,8 @@ class PresentationServer(
 ) {
     private val _state = MutableStateFlow<PresentationServerState>(PresentationServerState.Stopped)
     val state: StateFlow<PresentationServerState> = _state.asStateFlow()
+    private val accessGate = PresentationAccessGate()
+    val accessPending: StateFlow<Boolean> = accessGate.pending
 
     private val events = MutableSharedFlow<PresentationEvent>(
         extraBufferCapacity = EVENT_BUFFER,
@@ -80,7 +82,7 @@ class PresentationServer(
             token = token
         )
         val newEngine = embeddedServer(CIO, host = "0.0.0.0", port = port) {
-            presentationModule(token, snapshotProvider, events)
+            presentationModule(token, snapshotProvider, events, accessGate)
         }
 
         runCatching {
@@ -100,6 +102,14 @@ class PresentationServer(
         engine = null
         address = null
         _state.value = PresentationServerState.Stopped
+    }
+
+    fun grantAccess() {
+        accessGate.grant()
+    }
+
+    fun denyAccess() {
+        accessGate.deny()
     }
 
     fun notifyPageChanged() {
@@ -125,7 +135,8 @@ class PresentationServer(
 internal fun Application.presentationModule(
     token: String,
     snapshotProvider: PresentationSnapshotProvider,
-    events: SharedFlow<PresentationEvent>
+    events: SharedFlow<PresentationEvent>,
+    accessGate: PresentationAccessGate = PresentationAccessGate().apply { grant() }
 ) {
     install(WebSockets) {
         pingPeriod = 15.seconds
@@ -141,13 +152,17 @@ internal fun Application.presentationModule(
         }
 
         route("/s/{token}") {
-            get { call.respondViewerOrNotFound(token) }
-            get("/") { call.respondViewerOrNotFound(token) }
-            get("/snapshot.webp") { call.respondSnapshotOrNotFound(token, snapshotProvider) }
+            get { call.respondViewerOrNotFound(token, accessGate) }
+            get("/") { call.respondViewerOrNotFound(token, accessGate) }
+            get("/snapshot.webp") {
+                call.respondSnapshotOrNotFound(token, snapshotProvider, accessGate)
+            }
 
             webSocket("/ws") {
-                if (call.parameters["token"] != token) {
-                    close(CloseReason(CloseReason.Codes.VIOLATED_POLICY, "Invalid token"))
+                if (call.parameters["token"] != token ||
+                    accessGate.state.value != PresentationAccessState.GRANTED
+                ) {
+                    close(CloseReason(CloseReason.Codes.VIOLATED_POLICY, "Not authorised"))
                     return@webSocket
                 }
                 servePresentation(events)
@@ -156,30 +171,52 @@ internal fun Application.presentationModule(
     }
 }
 
-private suspend fun ApplicationCall.respondViewerOrNotFound(token: String) {
+private suspend fun ApplicationCall.respondViewerOrNotFound(token: String, accessGate: PresentationAccessGate) {
     if (parameters["token"] != token) {
         respond(HttpStatusCode.NotFound)
         return
     }
     response.header(HttpHeaders.CacheControl, "no-store")
-    respondText(PRESENTATION_VIEWER_HTML, ContentType.Text.Html)
+    when (accessGate.state.value) {
+        PresentationAccessState.PENDING -> {
+            accessGate.requestAccess()
+            respondText(PRESENTATION_WAITING_HTML, ContentType.Text.Html)
+        }
+
+        PresentationAccessState.GRANTED -> {
+            respondText(PRESENTATION_VIEWER_HTML, ContentType.Text.Html)
+        }
+
+        PresentationAccessState.DENIED -> {
+            respondText(
+                PRESENTATION_DENIED_HTML,
+                ContentType.Text.Html,
+                HttpStatusCode.Forbidden
+            )
+        }
+    }
 }
 
 private suspend fun ApplicationCall.respondSnapshotOrNotFound(
     token: String,
-    snapshotProvider: PresentationSnapshotProvider
+    snapshotProvider: PresentationSnapshotProvider,
+    accessGate: PresentationAccessGate
 ) {
     if (parameters["token"] != token) {
         respond(HttpStatusCode.NotFound)
         return
     }
+    if (accessGate.state.value != PresentationAccessState.GRANTED) {
+        respond(HttpStatusCode.Forbidden)
+        return
+    }
     val snapshot = snapshotProvider.snapshot()
     if (snapshot == null) {
         respond(HttpStatusCode.NotFound)
-        return
+    } else {
+        response.header(HttpHeaders.CacheControl, "no-store")
+        respondBytes(snapshot.bytes, ContentType.parse(snapshot.mimeType))
     }
-    response.header(HttpHeaders.CacheControl, "no-store")
-    respondBytes(snapshot.bytes, ContentType.parse(snapshot.mimeType))
 }
 
 private suspend fun DefaultWebSocketServerSession.servePresentation(events: SharedFlow<PresentationEvent>) {
