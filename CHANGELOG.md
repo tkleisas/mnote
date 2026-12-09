@@ -7,6 +7,40 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-09
+
+### Added
+
+- Static geometry as first-class page items: line, arrow, rectangle, ellipse,
+  circle, polygon, arc, angle, point, and label, with stroke colour and width
+  from the ink palette.
+- Geometry toolbar for selecting and constructing shapes. Drag to draw lines,
+  arrows, boxes, ellipses, and circles; tap successive points for polygons,
+  arcs, and angles; tap to place points or open the label dialog.
+- Snapping engine covering the 5 mm grid, existing vertices, line-segment
+  intersections, horizontal/vertical directions, and 15° angle steps. A palette
+  toggle enables or disables snapping for the session.
+- Derived measurements in millimetres and degrees for lines, arrows, rectangles,
+  ellipses, circles, polygons, arcs, and angles, rendered alongside the shape.
+  A Fill toggle fills closed shapes.
+- Selection tool with tap-to-select, drag-to-move, uniform scale from the
+  bottom-right handle, and delete from the top-right handle.
+- Unified ink and geometry undo/redo. Shape insertion, moves, resizes, and
+  deletions are restored with their original IDs, z-order, and creation time.
+- Vector geometry rendering in the editor, PDF export, and presentation
+  snapshots, including measurement text. PDF exports contain no raster shape
+  images.
+- SQLite persistence for geometry items with CBOR payloads, repository append,
+  update, delete, and restore operations, and payload, repository, ViewModel,
+  undo/redo, renderer, and selection-gesture tests.
+
+### Deferred
+
+- Dedicated ruler, protractor, and compass overlays. The line, angle, and circle
+  tools already provide their basic snapping and measurement workflows.
+- Shape rotation and rough-shape recognition. Rectangles and ellipses remain
+  axis-aligned in this release.
+
 ## [0.4.0] - 2026-12-09
 
 ### Added

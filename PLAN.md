@@ -111,12 +111,21 @@ work; `\text{}` covers mixed text inside formulas for now.
 
 ### 0.5.0 — geometry
 
-Target: 4–6 weeks.
+Completed. Geometry is a static construction model persisted as page items:
+line/arrow, rectangle, ellipse/circle, polygon, arc, angle, point, and label,
+with grid, point, intersection, horizontal/vertical, and angle snapping; derived
+millimetre/degree measurements; move, uniform scale, and delete with unified
+ink/geometry undo/redo; and shared vector rendering in the editor, PDF, and
+presentation. Dedicated instrument overlays and rough-shape recognition are
+0.5.x follow-ups; dynamic constraints remain post-v1.
 
-- Line/arrow, rectangle, ellipse/circle, polygon, arc, angle, point, label.
-- Grid, point, intersection, horizontal/vertical, and angle snapping.
-- Measurements, ruler, protractor, compass.
-- Selection transforms and rough-shape recognition.
+- [x] Line/arrow, rectangle, ellipse/circle, polygon, arc, angle, point, label.
+- [x] Grid, point, intersection, horizontal/vertical, and angle snapping.
+- [x] Measurements, with line/angle/circle tools covering the basic ruler,
+  protractor, and compass workflows.
+- [x] Selection move and uniform scale, plus delete, with undo/redo.
+- [ ] Dedicated ruler, protractor, and compass overlays deferred to 0.5.x.
+- [ ] Rough-shape recognition deferred to 0.5.x.
 
 ### 0.6.0 — export and interoperability
 
