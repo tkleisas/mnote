@@ -58,11 +58,14 @@ Target: 1–2 weeks.
 - [x] Keep the screen awake while presenting.
 - [x] Recover from a tablet LAN-address change: regenerate the URL/QR and show
   reconnect guidance.
-- [ ] Test at least one venue fallback. Automatic hotspot support can follow in
-  `0.2.x`; USB tethering may remain documented.
-- [ ] Record final presentation evidence and tag `v0.2.0`.
+- [ ] Venue-fallback test deferred to the next real presentation session:
+  exercise hotspot or USB tethering on the target PC. This does not block
+  `v0.2.0`; automatic hotspot support can follow in `0.2.x`.
+- [x] Record final presentation evidence and tag `v0.2.0`.
 
 Per-client approval, hotspot automation, and USB fallback can ship in `0.2.x`.
+Venue-fallback testing is explicitly postponed until the next opportunity; the
+presentation dialog carries the manual guidance in the meantime.
 
 ### 0.3.0 — editor core
 
