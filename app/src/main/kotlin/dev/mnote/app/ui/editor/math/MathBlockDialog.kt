@@ -1,7 +1,11 @@
-@file:Suppress("LongMethod", "LongParameterList", "MagicNumber")
+@file:Suppress("CyclomaticComplexMethod", "LongMethod", "LongParameterList", "MagicNumber")
 
 package dev.mnote.app.ui.editor.math
 
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -37,9 +41,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
@@ -55,6 +62,8 @@ import com.hrm.latex.renderer.export.rememberLatexExporter
 import com.hrm.latex.renderer.model.LatexConfig
 import com.hrm.latex.renderer.model.LatexTheme
 import dev.mnote.app.R
+import dev.mnote.app.recognition.MathImageLoader
+import dev.mnote.app.recognition.MathRecognitionProvider
 import dev.mnote.app.settings.MathEditorMode
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -110,6 +119,107 @@ fun MathBlockDialog(
     }
     val exporter = rememberLatexExporter(exportConfig)
     val renderError = stringResource(R.string.math_render_error)
+    val context = LocalContext.current
+    val recognitionService = remember(context.applicationContext) {
+        MathRecognitionProvider.get(context.applicationContext)
+    }
+    val recognitionFailed = stringResource(R.string.math_recognition_failed)
+    var showModelDialog by remember { mutableStateOf(false) }
+    var downloadProgress by remember { mutableStateOf<Float?>(null) }
+    var downloadError by remember { mutableStateOf(false) }
+    var recognizing by remember { mutableStateOf(false) }
+    var recognitionNotice by remember { mutableStateOf<Int?>(null) }
+    var recognitionError by remember { mutableStateOf<String?>(null) }
+
+    suspend fun recognizeImage(uri: Uri) {
+        if (recognizing) return
+        recognizing = true
+        recognitionNotice = null
+        recognitionError = null
+        val result = runCatching {
+            val bitmap = MathImageLoader.load(context, uri)
+            try {
+                recognitionService.recognize(bitmap)
+            } finally {
+                bitmap.recycle()
+            }
+        }
+        recognizing = false
+        result.onSuccess { text ->
+            if (text.isBlank()) {
+                recognitionError = recognitionFailed
+            } else {
+                editorState.updateText(text)
+                editorState.moveCursorTo(text.length)
+                latex = text
+                cursor = text.length
+                sourceValue = TextFieldValue(text, TextRange(text.length))
+                mode = if (MathLatexSupport.hasBlockingErrors(text)) {
+                    MathEditorMode.LATEX
+                } else {
+                    MathEditorMode.VISUAL
+                }
+                recognitionNotice = R.string.math_recognition_success
+            }
+        }.onFailure {
+            recognitionError = recognitionFailed
+        }
+    }
+
+    val photoPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia()
+    ) { uri ->
+        if (uri != null) {
+            scope.launch { recognizeImage(uri) }
+        }
+    }
+
+    fun openPicker() {
+        photoPicker.launch(
+            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+        )
+    }
+
+    fun startModelDownload() {
+        if (downloadProgress != null) return
+        downloadError = false
+        downloadProgress = 0f
+        scope.launch {
+            val result = runCatching {
+                var lastPercent = -1
+                recognitionService.downloadModel { downloaded, total ->
+                    val percent = if (total > 0) ((downloaded * 100) / total).toInt() else 0
+                    if (percent != lastPercent) {
+                        lastPercent = percent
+                        scope.launch(Dispatchers.Main) {
+                            downloadProgress = if (total > 0) {
+                                downloaded.toFloat() / total
+                            } else {
+                                0f
+                            }
+                        }
+                    }
+                }
+            }
+            downloadProgress = null
+            if (result.isSuccess) {
+                showModelDialog = false
+                openPicker()
+            } else {
+                downloadError = true
+            }
+        }
+    }
+
+    fun onFromImage() {
+        if (recognizing || downloadProgress != null) return
+        if (recognitionService.isModelInstalled()) {
+            openPicker()
+        } else {
+            downloadError = false
+            showModelDialog = true
+        }
+    }
 
     fun switchMode(newMode: MathEditorMode) {
         if (newMode == mode) return
@@ -215,12 +325,16 @@ fun MathBlockDialog(
                         exporting = exporting,
                         error = error,
                         landscape = true,
+                        recognizing = recognizing,
+                        recognitionNotice = recognitionNotice,
+                        recognitionError = recognitionError,
                         onSourceValueChange = { value ->
                             sourceValue = value
                             latex = value.text
                             cursor = value.selection.start
                         },
                         onModeChange = ::switchMode,
+                        onFromImage = ::onFromImage,
                         onQuickInsert = ::insertRawText,
                         onPaletteInsert = ::insertPaletteItem,
                         onVisualStateChange = { text, newCursor ->
@@ -265,12 +379,16 @@ fun MathBlockDialog(
                         exporting = exporting,
                         error = error,
                         landscape = false,
+                        recognizing = recognizing,
+                        recognitionNotice = recognitionNotice,
+                        recognitionError = recognitionError,
                         onSourceValueChange = { value ->
                             sourceValue = value
                             latex = value.text
                             cursor = value.selection.start
                         },
                         onModeChange = ::switchMode,
+                        onFromImage = ::onFromImage,
                         onQuickInsert = ::insertRawText,
                         onPaletteInsert = ::insertPaletteItem,
                         onVisualStateChange = { text, newCursor ->
@@ -291,6 +409,17 @@ fun MathBlockDialog(
             }
         }
     }
+
+    if (showModelDialog) {
+        MathRecognitionModelDialog(
+            progress = downloadProgress,
+            error = downloadError,
+            onDownload = ::startModelDownload,
+            onDismiss = {
+                if (downloadProgress == null) showModelDialog = false
+            }
+        )
+    }
 }
 
 @Composable
@@ -303,8 +432,12 @@ private fun MathEditorPanel(
     exporting: Boolean,
     error: String?,
     landscape: Boolean,
+    recognizing: Boolean,
+    recognitionNotice: Int?,
+    recognitionError: String?,
     onSourceValueChange: (TextFieldValue) -> Unit,
     onModeChange: (MathEditorMode) -> Unit,
+    onFromImage: () -> Unit,
     onQuickInsert: (String) -> Unit,
     onPaletteInsert: (MathPaletteItem) -> Unit,
     onVisualStateChange: (String, Int) -> Unit,
@@ -332,7 +465,17 @@ private fun MathEditorPanel(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            MathEditorHeader(mode = mode, onModeChange = onModeChange)
+            MathEditorHeader(
+                mode = mode,
+                onModeChange = onModeChange,
+                onFromImage = onFromImage,
+                imageEnabled = !recognizing
+            )
+            MathRecognitionStatus(
+                recognizing = recognizing,
+                noticeRes = recognitionNotice,
+                error = recognitionError
+            )
 
             if (mode == MathEditorMode.VISUAL) {
                 MathVisualEditor(
@@ -402,7 +545,13 @@ private fun MathEditorPanel(
 }
 
 @Composable
-private fun MathEditorHeader(mode: MathEditorMode, onModeChange: (MathEditorMode) -> Unit) {
+private fun MathEditorHeader(
+    mode: MathEditorMode,
+    onModeChange: (MathEditorMode) -> Unit,
+    onFromImage: () -> Unit,
+    imageEnabled: Boolean
+) {
+    val imageDescription = stringResource(R.string.math_editor_image_description)
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
@@ -413,6 +562,15 @@ private fun MathEditorHeader(mode: MathEditorMode, onModeChange: (MathEditorMode
             style = MaterialTheme.typography.titleMedium,
             modifier = Modifier.weight(1f)
         )
+        TextButton(
+            onClick = onFromImage,
+            enabled = imageEnabled,
+            modifier = Modifier
+                .testTag("math-image")
+                .semantics { contentDescription = imageDescription }
+        ) {
+            Text(stringResource(R.string.math_editor_image))
+        }
         FilterChip(
             selected = mode == MathEditorMode.VISUAL,
             onClick = { onModeChange(MathEditorMode.VISUAL) },

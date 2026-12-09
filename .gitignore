@@ -17,6 +17,8 @@ captures/
 *.class
 *.log
 *.hprof
+*.onnx
+*.tflite
 *.jks
 *.keystore
 .env

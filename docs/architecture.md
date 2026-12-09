@@ -152,8 +152,13 @@ formulas with blocking parser diagnostics open there. The AST and layout map are
 transient; the stored string and cached vector SVG stay unchanged. See
 [ADR 0014](adr/0014-visual-math-editor.md).
 
-Handwriting-to-typeset math is behind a `MathRecognitionService` interface and is
-not required for v1. No proprietary recogniser enters the core build.
+Handwriting-to-typeset math is behind a `MathRecognitionService` interface. The
+first implementation is an optional, on-device Pix2Text-MFR int8 ONNX model:
+the user downloads the ~41 MB weights explicitly, the app verifies pinned
+checksums, and recognition runs locally with ONNX Runtime. The recognized LaTeX
+opens in the visual editor for correction before insertion. Model weights are
+not committed or bundled in the core APK. No proprietary recogniser enters the
+core build. See [ADR 0015](adr/0015-image-to-latex.md).
 
 Geometry v1 is static construction plus snapping and measurement: line/arrow,
 rectangle, ellipse/circle, polygon, arc, angle, point, label; grid/point/

@@ -76,6 +76,7 @@
     <string name="about_title">Σχετικά</string>
     <string name="about_version">Έκδοση %1$s (%2$d)</string>
     <string name="about_license">Ελεύθερο λογισμικό υπό την GNU GPL v3.0 ή νεότερη.</string>
+    <string name="about_recognition_model">Αναγνώριση εικόνας: Pix2Text-MFR (MIT), προαιρετικό μοντέλο στη συσκευή.</string>
     <string name="about_credits_title">Συντελεστές</string>
     <string name="about_credit_software">Μηχανικός λογισμικού: DeepSeek V4.1 Flash (πράκτορας AI)</string>
     <string name="about_credit_product">Διαχείριση έργου, σχεδιασμός, διασφάλιση ποιότητας: Tasos Kleisas</string>
@@ -107,6 +108,8 @@
     <string name="math_editor_decimal_point">Υποδιαστολή</string>
     <string name="math_editor_decimal_comma">Υποδιαστολή με κόμμα</string>
     <string name="math_editor_minus">Μείον</string>
+    <string name="math_editor_image">Εικόνα</string>
+    <string name="math_editor_image_description">Αναγνώριση τύπου από εικόνα</string>
     <string name="math_editor_variable">Μεταβλητή %1$s</string>
     <string name="math_editor_operator_plus">Συν</string>
     <string name="math_editor_operator_equals">Ίσον</string>
@@ -119,6 +122,15 @@
     <string name="math_editor_parse_warning">Αυτός ο τύπος δεν μπόρεσε να αναλυθεί οπτικά.</string>
     <string name="math_editor_open_source">Άνοιγμα LaTeX</string>
     <string name="math_editor_source_hint">Το LaTeX αποθηκεύεται ως πηγή αλήθειας. Επιστρέψτε στον Οπτικό επεξεργαστή όταν είναι δυνατόν.</string>
+    <string name="math_recognition_recognizing">Αναγνώριση τύπου…</string>
+    <string name="math_recognition_success">Ο τύπος αναγνωρίστηκε. Ελέγξτε τον πριν την αποθήκευση.</string>
+    <string name="math_recognition_failed">Δεν ήταν δυνατή η αναγνώριση της εικόνας. Δοκιμάστε μια καθαρή, σφιχτά κομμένη εικόνα τύπου.</string>
+    <string name="math_recognition_model_title">Μοντέλο αναγνώρισης εικόνας</string>
+    <string name="math_recognition_model_body">Το Pix2Text-MFR (MIT) εκτελείται εξ ολοκλήρου σε αυτό το tablet. Κατεβάστε το μοντέλο των 41 MB μία φορά. Η εικόνα δεν φεύγει ποτέ από τη συσκευή.</string>
+    <string name="math_recognition_model_license">Pix2Text-MFR © Breezedeus· TrOCR © Microsoft. Άδεια MIT.</string>
+    <string name="math_recognition_model_download">Λήψη μοντέλου</string>
+    <string name="math_recognition_model_downloading">Λήψη μοντέλου… %1$d%%</string>
+    <string name="math_recognition_model_download_failed">Δεν ήταν δυνατή η λήψη του μοντέλου αναγνώρισης.</string>
     <string name="math_palette_structures">Δομές</string>
     <string name="math_palette_accents">Διακοσμητικά</string>
     <string name="math_palette_greek">Ελληνικά</string>

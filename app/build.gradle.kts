@@ -15,8 +15,8 @@ android {
         applicationId = "dev.mnote.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 15
-        versionName = "0.9.4"
+        versionCode = 16
+        versionName = "0.10.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -24,6 +24,9 @@ android {
     buildTypes {
         release {
             isMinifyEnabled = false
+            ndk {
+                abiFilters += listOf("arm64-v8a", "armeabi-v7a")
+            }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
@@ -95,6 +98,7 @@ dependencies {
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.huarangmeng.latex.renderer)
     implementation(libs.huarangmeng.latex.fonts.katex)
+    implementation(libs.onnxruntime.android)
 
     testImplementation(kotlin("test"))
     testImplementation(libs.junit4)

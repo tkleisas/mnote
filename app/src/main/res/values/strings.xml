@@ -76,6 +76,7 @@
     <string name="about_title">About</string>
     <string name="about_version">Version %1$s (%2$d)</string>
     <string name="about_license">Free software under the GNU GPL v3.0 or later.</string>
+    <string name="about_recognition_model">Image recognition: Pix2Text-MFR (MIT), optional on-device model.</string>
     <string name="about_credits_title">Credits</string>
     <string name="about_credit_software">Software engineer: DeepSeek V4.1 Flash (AI agent)</string>
     <string name="about_credit_product">Project manager, designer, QA: Tasos Kleisas</string>
@@ -107,6 +108,8 @@
     <string name="math_editor_decimal_point">Decimal point</string>
     <string name="math_editor_decimal_comma">Decimal comma</string>
     <string name="math_editor_minus">Minus</string>
+    <string name="math_editor_image">Image</string>
+    <string name="math_editor_image_description">Recognize formula from image</string>
     <string name="math_editor_variable">Variable %1$s</string>
     <string name="math_editor_operator_plus">Plus</string>
     <string name="math_editor_operator_equals">Equals</string>
@@ -119,6 +122,15 @@
     <string name="math_editor_parse_warning">This formula could not be parsed visually.</string>
     <string name="math_editor_open_source">Open LaTeX</string>
     <string name="math_editor_source_hint">LaTeX is saved as the source of truth. Switch back to Visual when possible.</string>
+    <string name="math_recognition_recognizing">Recognizing formula…</string>
+    <string name="math_recognition_success">Recognized formula. Check it before saving.</string>
+    <string name="math_recognition_failed">Could not recognize this image. Try a clear, tightly cropped formula.</string>
+    <string name="math_recognition_model_title">Image recognition model</string>
+    <string name="math_recognition_model_body">Pix2Text-MFR (MIT) runs entirely on this tablet. Download the 41 MB model once. The image never leaves the device.</string>
+    <string name="math_recognition_model_license">Pix2Text-MFR © Breezedeus; TrOCR © Microsoft. MIT licence.</string>
+    <string name="math_recognition_model_download">Download model</string>
+    <string name="math_recognition_model_downloading">Downloading model… %1$d%%</string>
+    <string name="math_recognition_model_download_failed">Could not download the recognition model.</string>
     <string name="math_palette_structures">Structures</string>
     <string name="math_palette_accents">Accents</string>
     <string name="math_palette_greek">Greek</string>

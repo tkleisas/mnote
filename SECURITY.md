@@ -25,5 +25,8 @@ We will acknowledge receipt as soon as practical and coordinate disclosure.
   random session token and an explicit accept prompt, but it is not designed to be
   exposed directly to the public internet.
 - The viewer is read-only and cannot modify notes.
+- Image recognition runs locally. The optional recognition-model download
+  contacts Hugging Face only after explicit user consent; formula images are
+  never uploaded.
 - Release signing keys are never stored in the repository.
 - Users should keep their devices and Android security patches up to date.
