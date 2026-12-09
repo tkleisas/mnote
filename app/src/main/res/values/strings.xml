@@ -39,6 +39,11 @@
     <string name="template_grid">Grid</string>
     <string name="template_lined">Lined</string>
     <string name="template_axes">Axes</string>
+    <string name="developer_title">Developer</string>
+    <string name="ink_benchmark_description">Render a synthetic 1,000-stroke page at 2× scale and measure the cold and warm draw times.</string>
+    <string name="run_ink_benchmark">Run ink benchmark</string>
+    <string name="benchmark_running">Running…</string>
+    <string name="ink_benchmark_result">%1$d strokes (%5$s): decode %2$d ms, cache %3$d ms, total %4$d ms</string>
     <string name="page_size_a4">A4</string>
     <string name="page_size_16_10">Screen 16:10</string>
     <string name="page_size_16_9">Screen 16:9</string>

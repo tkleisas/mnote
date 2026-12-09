@@ -104,6 +104,11 @@ Benchmarks are established from M0 measurements and run on the target tablet:
 Budgets are recorded in the repository and regressions beyond the agreed margin
 fail the benchmark job. Macrobenchmark/baseline profiles arrive with M1.
 
+The debug Settings screen exposes a synthetic 1,000-stroke page benchmark at 2×
+scale. Initial Lenovo Tab Plus baseline (2026-12-09): 514 ms stroke decoding plus
+311 ms dry-ink cache build, 825 ms total. This is a one-off page-open cost; the
+cache then appends new saves incrementally.
+
 ## CI
 
 Every pull request:

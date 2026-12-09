@@ -26,6 +26,21 @@ internal object PageCanvasPainter {
     private val axisColor = Color.rgb(196, 189, 176)
 
     fun draw(canvas: Canvas, page: Page, scale: Float = 1f) {
+        drawBackground(canvas, page, scale)
+        if (page.inkStrokes.isEmpty()) return
+
+        val inkMatrix = Matrix().apply { setScale(scale, scale) }
+        val renderer = CanvasStrokeRenderer.create()
+        page.inkStrokes.forEach { inkStroke ->
+            inkStroke.toInkStroke()?.let { stroke ->
+                canvas.withMatrix(inkMatrix) {
+                    renderer.draw(this, stroke, inkMatrix)
+                }
+            }
+        }
+    }
+
+    fun drawBackground(canvas: Canvas, page: Page, scale: Float = 1f) {
         canvas.drawColor(Color.WHITE)
 
         canvas.save()
@@ -52,18 +67,6 @@ internal object PageCanvasPainter {
             }
         }
         canvas.restore()
-
-        if (page.inkStrokes.isEmpty()) return
-
-        val inkMatrix = Matrix().apply { setScale(scale, scale) }
-        val renderer = CanvasStrokeRenderer.create()
-        page.inkStrokes.forEach { inkStroke ->
-            inkStroke.toInkStroke()?.let { stroke ->
-                canvas.withMatrix(inkMatrix) {
-                    renderer.draw(this, stroke, inkMatrix)
-                }
-            }
-        }
     }
 
     private fun drawDots(canvas: Canvas, page: Page, paint: Paint) {

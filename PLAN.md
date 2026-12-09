@@ -78,7 +78,9 @@ Target: 3–4 weeks. In progress: undo/redo is implemented.
 - [x] Pan/zoom with a page-fit control and a hand tool.
 - [x] Page thumbnails in the page manager.
 - [x] Dry-ink cache at fit scale with incremental stroke appends.
-- [ ] Benchmark page opening with 1,000 strokes.
+- [x] Benchmark page opening with 1,000 strokes: 825 ms total at 2× on the
+  target tablet (514 ms decode + 311 ms cache build). Async page decoding/cache
+  preparation is follow-up work.
 - [x] Delete and duplicate pages, with page selection from the page manager.
 - [x] Notebook rename.
 - [x] Page-template selection for new notebooks: blank, dotted, grid, lined,

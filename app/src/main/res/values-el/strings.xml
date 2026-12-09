@@ -39,6 +39,11 @@
     <string name="template_grid">Πλέγμα</string>
     <string name="template_lined">Γραμμές</string>
     <string name="template_axes">Άξονες</string>
+    <string name="developer_title">Για προγραμματιστές</string>
+    <string name="ink_benchmark_description">Απόδοση συνθετικής σελίδας 1.000 πινελιών σε κλίμακα 2× και μέτρηση κρύου και ζεστού χρόνου σχεδίασης.</string>
+    <string name="run_ink_benchmark">Εκτέλεση benchmark μελάνης</string>
+    <string name="benchmark_running">Εκτελείται…</string>
+    <string name="ink_benchmark_result">%1$d πινελιές (%5$s): αποκωδικοποίηση %2$d ms, cache %3$d ms, σύνολο %4$d ms</string>
     <string name="page_size_a4">A4</string>
     <string name="page_size_16_10">Οθόνη 16:10</string>
     <string name="page_size_16_9">Οθόνη 16:9</string>

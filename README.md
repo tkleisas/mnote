@@ -9,7 +9,8 @@ browser on the local network — no cloud account and no companion app required.
 pen/highlighter/eraser, lasso selection with move/delete, undo/redo, page
 zoom/pan, page add/duplicate/delete/reorder with thumbnails, notebook
 rename/delete, page-background templates, a first-run welcome state, a fit-scale
-dry-ink cache, and vector PDF export are in place. The M0
+dry-ink cache, a debug 1,000-stroke render benchmark, and vector PDF export are
+in place. The M0
 math bake-off selected `huarangmeng/latex` 1.7.6. A token-protected browser
 viewer now serves live page snapshots, vector live ink, a laser pointer, QR
 pairing, explicit tablet approval, and reconnect/resync from the tablet, with a

@@ -53,6 +53,9 @@ internal fun InkPage(
         }
     }
     var lassoState by remember(page.id) { mutableStateOf(LassoState()) }
+    var decodedHistoryRevision by remember(page.id) {
+        mutableStateOf(options.historyRevision)
+    }
     val dryInkCache = remember(page.id, pageScale, options.cacheDryInk) {
         if (options.cacheDryInk) DryInkCache() else null
     }
@@ -64,6 +67,7 @@ internal fun InkPage(
         finishedStrokes.clear()
         finishedStrokes.addAll(page.inkStrokes.mapNotNull { it.toInkStroke() })
         lassoState = LassoState()
+        decodedHistoryRevision = options.historyRevision
     }
     LaunchedEffect(toolConfig.tool) {
         if (toolConfig.tool != DrawingTool.LASSO) {
@@ -98,7 +102,7 @@ internal fun InkPage(
             strokes = finishedStrokes,
             lassoState = lassoState,
             cache = dryInkCache,
-            historyRevision = options.historyRevision
+            cacheRevision = decodedHistoryRevision
         )
 
         when {
@@ -211,7 +215,7 @@ private fun DryInkCanvas(
     strokes: List<Stroke>,
     lassoState: LassoState,
     cache: DryInkCache?,
-    historyRevision: Int
+    cacheRevision: Int
 ) {
     val renderer = remember { CanvasStrokeRenderer.create() }
     val dryInkMatrix = remember(pageScale) {
@@ -241,7 +245,13 @@ private fun DryInkCanvas(
                 }
             }
         } else {
-            cache.ensure(page, pageScale, historyRevision)
+            cache.ensure(
+                page = page,
+                pageScale = pageScale,
+                historyRevision = cacheRevision,
+                strokes = strokes,
+                persistedCount = page.inkStrokes.size
+            )
             cache.draw(nativeCanvas)
             for (index in page.inkStrokes.size until strokes.size) {
                 val matrix = matrixFor(

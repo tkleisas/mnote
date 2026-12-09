@@ -31,8 +31,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   create-notebook action when the library is empty.
 - Dry-ink page cache at fit scale: committed page content is rendered once and
   newly saved strokes are appended incrementally. Undo/redo, erase, moves, page
-  changes, and scale changes rebuild or bypass the cache. Cache rebuilds log
-  stroke count and duration for later performance measurements.
+  changes, and scale changes rebuild or bypass the cache. Cache rebuilds reuse
+  already-decoded strokes and log stroke count and duration.
+- Debug-only 1,000-stroke page benchmark in Settings. Current Lenovo Tab Plus
+  baseline at 2× scale: 514 ms decode + 311 ms cache build = 825 ms total.
 
 ## [0.2.0] - 2026-12-09
 
