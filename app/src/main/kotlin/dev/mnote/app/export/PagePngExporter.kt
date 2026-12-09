@@ -9,7 +9,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 interface PagePngExporter {
-    suspend fun export(page: Page, destination: Uri)
+    suspend fun export(page: Page, destination: Uri, showMeasurements: Boolean = true)
 }
 
 class AndroidPagePngExporter(
@@ -20,8 +20,10 @@ class AndroidPagePngExporter(
 ) : PagePngExporter {
     private val contentResolver = context.applicationContext.contentResolver
 
-    override suspend fun export(page: Page, destination: Uri) {
-        val bytes = withContext(computeDispatcher) { renderer.renderPng(page) }
+    override suspend fun export(page: Page, destination: Uri, showMeasurements: Boolean) {
+        val bytes = withContext(computeDispatcher) {
+            renderer.renderPng(page, showMeasurements)
+        }
         withContext(ioDispatcher) {
             val output = contentResolver.openOutputStream(destination)
                 ?: error("Could not open $destination for writing")

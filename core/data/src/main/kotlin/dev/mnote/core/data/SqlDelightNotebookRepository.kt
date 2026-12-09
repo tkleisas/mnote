@@ -501,6 +501,50 @@ class SqlDelightNotebookRepository(
         }
     }
 
+    override suspend fun replaceInkStrokesWithShape(
+        pageId: PageId,
+        strokeIds: Set<ItemId>,
+        shape: NewGeometryShape
+    ): GeometryShape = write {
+        val now = clock.instant()
+        val nowMillis = now.toEpochMilli()
+        val id = ItemId(idGenerator.newId())
+        var z = 0
+        val bounds = GeometryMath.bounds(shape.kind, shape.points, shape.text)
+        database.transaction {
+            val page = queries.selectPageById(pageId.value).executeAsOneOrNull()
+                ?: error("Page ${pageId.value} does not exist")
+            strokeIds.forEach { strokeId ->
+                queries.deletePageItem(pageId.value, strokeId.value)
+            }
+            z = queries.nextPageItemZ(pageId.value).executeAsOne().toInt()
+            queries.insertPageItem(
+                id.value,
+                pageId.value,
+                z.toLong(),
+                GEOMETRY_ITEM_KIND,
+                GeometryPayloadCodec.encode(shape),
+                bounds.left.toDouble(),
+                bounds.top.toDouble(),
+                bounds.right.toDouble(),
+                bounds.bottom.toDouble(),
+                nowMillis
+            )
+            queries.touchPage(nowMillis, pageId.value)
+            queries.touchNotebook(nowMillis, page.notebookId)
+        }
+        GeometryShape(
+            id = id,
+            z = z,
+            kind = shape.kind,
+            points = shape.points,
+            style = shape.style,
+            text = shape.text,
+            createdAt = now,
+            rotationDegrees = shape.rotationDegrees
+        )
+    }
+
     override suspend fun importNotebook(archive: NotebookArchive): NotebookWithFirstPage = write {
         val sourceNotebook = archive.notebook
         val title = sourceNotebook.title.trim()
@@ -786,7 +830,8 @@ class SqlDelightNotebookRepository(
             points = decoded.points,
             style = decoded.style,
             text = decoded.text,
-            createdAt = Instant.ofEpochMilli(createdAt)
+            createdAt = Instant.ofEpochMilli(createdAt),
+            rotationDegrees = decoded.rotationDegrees
         )
     }
 

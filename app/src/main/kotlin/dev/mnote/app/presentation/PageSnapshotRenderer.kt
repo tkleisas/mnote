@@ -9,24 +9,31 @@ import kotlin.math.ceil
 
 class PageSnapshotRenderer(private val scale: Float = DEFAULT_SCALE) {
     @Suppress("DEPRECATION")
-    fun render(page: Page): ByteArray = renderBitmap(
+    fun render(page: Page, showMeasurements: Boolean = true): ByteArray = renderBitmap(
         page = page,
         format = Bitmap.CompressFormat.WEBP,
-        quality = WEBP_QUALITY
+        quality = WEBP_QUALITY,
+        showMeasurements = showMeasurements
     )
 
-    fun renderPng(page: Page): ByteArray = renderBitmap(
+    fun renderPng(page: Page, showMeasurements: Boolean = true): ByteArray = renderBitmap(
         page = page,
         format = Bitmap.CompressFormat.PNG,
-        quality = 100
+        quality = 100,
+        showMeasurements = showMeasurements
     )
 
-    private fun renderBitmap(page: Page, format: Bitmap.CompressFormat, quality: Int): ByteArray {
+    private fun renderBitmap(
+        page: Page,
+        format: Bitmap.CompressFormat,
+        quality: Int,
+        showMeasurements: Boolean
+    ): ByteArray {
         val width = ceil(page.spec.widthPt * scale).toInt().coerceAtLeast(1)
         val height = ceil(page.spec.heightPt * scale).toInt().coerceAtLeast(1)
         val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         try {
-            PageCanvasPainter.draw(Canvas(bitmap), page, scale)
+            PageCanvasPainter.draw(Canvas(bitmap), page, scale, showMeasurements)
             val output = ByteArrayOutputStream()
             bitmap.compress(format, quality, output)
             return output.toByteArray()

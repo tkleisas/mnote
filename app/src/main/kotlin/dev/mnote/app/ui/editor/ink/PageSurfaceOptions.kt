@@ -17,6 +17,8 @@ internal data class PageSurfaceOptions(
     val geometryActions: GeometryActions = GeometryActions(),
     val snapEnabled: Boolean = true,
     val fillShapes: Boolean = false,
+    val showMeasurements: Boolean = true,
+    val showGuides: Boolean = false,
     val onPageAreaFractionChanged: ((Float) -> Unit)? = null
 )
 
@@ -28,5 +30,7 @@ internal data class InkPageOptions(
     val mathActions: MathBlockActions,
     val geometryActions: GeometryActions,
     val snapEnabled: Boolean,
-    val fillShapes: Boolean
+    val fillShapes: Boolean,
+    val showMeasurements: Boolean,
+    val showGuides: Boolean
 )

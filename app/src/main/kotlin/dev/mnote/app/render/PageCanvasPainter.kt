@@ -27,7 +27,7 @@ internal object PageCanvasPainter {
     private val lineColor = Color.rgb(227, 221, 210)
     private val axisColor = Color.rgb(196, 189, 176)
 
-    fun draw(canvas: Canvas, page: Page, scale: Float = 1f) {
+    fun draw(canvas: Canvas, page: Page, scale: Float = 1f, showMeasurements: Boolean = true) {
         drawBackground(canvas, page, scale)
         ImageBlockRenderer.draw(canvas, page.images, scale)
         if (page.inkStrokes.isNotEmpty()) {
@@ -42,7 +42,7 @@ internal object PageCanvasPainter {
             }
         }
         page.shapes.forEach { shape ->
-            GeometryRenderer.draw(canvas, shape, scale)
+            GeometryRenderer.draw(canvas, shape, scale, showMeasurements)
         }
         page.mathBlocks.forEach { block ->
             MathBlockRenderer.draw(canvas, block, scale)

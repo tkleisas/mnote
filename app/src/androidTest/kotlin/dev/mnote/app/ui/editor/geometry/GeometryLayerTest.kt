@@ -158,6 +158,74 @@ class GeometryLayerTest {
     }
 
     @Test
+    fun tappingALabelWithTheLabelToolRequestsAnEdit() {
+        var edited: GeometryShape? = null
+        val label = GeometryShape(
+            id = ItemId("label-1"),
+            z = 0,
+            kind = GeometryKind.LABEL,
+            points = listOf(ShapePoint(100f, 100f)),
+            style = style,
+            text = "A",
+            createdAt = Instant.EPOCH
+        )
+        composeTestRule.setContent {
+            Box(modifier = Modifier.size(300.dp)) {
+                GeometryLayer(
+                    page = page(listOf(label)),
+                    pageScale = 1f,
+                    options = GeometryLayerOptions(
+                        toolConfig = tool(DrawingTool.LABEL),
+                        snapEnabled = false,
+                        fillShapes = false,
+                        actions = GeometryActions(onEditLabel = { edited = it })
+                    )
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithTag("geometry-layer").performTouchInput {
+            click(Offset(100f, 100f))
+        }
+
+        composeTestRule.runOnIdle {
+            assertEquals(label.id, edited?.id)
+        }
+    }
+
+    @Test
+    fun tappingTheDuplicateHandleRequestsACopy() {
+        var duplicated: GeometryShape? = null
+        val shape = line()
+        composeTestRule.setContent {
+            Box(modifier = Modifier.size(300.dp)) {
+                GeometryLayer(
+                    page = page(listOf(shape)),
+                    pageScale = 1f,
+                    options = GeometryLayerOptions(
+                        toolConfig = tool(DrawingTool.SELECT),
+                        snapEnabled = false,
+                        fillShapes = false,
+                        actions = GeometryActions(onDuplicate = { duplicated = it })
+                    )
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithTag("geometry-layer").performTouchInput {
+            click(Offset(100f, 50f))
+        }
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("geometry-layer").performTouchInput {
+            click(Offset(50f, 50f))
+        }
+
+        composeTestRule.runOnIdle {
+            assertEquals(shape.id, duplicated?.id)
+        }
+    }
+
+    @Test
     fun draggingASelectedShapeRequestsAnUpdate() {
         var updated: GeometryShape? = null
         val shape = line()

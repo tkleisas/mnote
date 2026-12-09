@@ -34,45 +34,71 @@ object GeometryMath {
 
     fun distance(first: ShapePoint, second: ShapePoint): Float = hypot(first.x - second.x, first.y - second.y)
 
-    fun bounds(shape: GeometryShape): ShapeBounds = bounds(shape.kind, shape.points, shape.text)
+    fun bounds(shape: GeometryShape): ShapeBounds = bounds(shape.kind, shape.points, shape.text, shape.rotationDegrees)
 
-    fun bounds(kind: GeometryKind, points: List<ShapePoint>, text: String? = null): ShapeBounds = when (kind) {
-        GeometryKind.LABEL -> labelBounds(points[0], text)
+    fun bounds(
+        kind: GeometryKind,
+        points: List<ShapePoint>,
+        text: String? = null,
+        rotationDegrees: Float = 0f
+    ): ShapeBounds {
+        val base = when (kind) {
+            GeometryKind.LABEL -> labelBounds(points[0], text)
 
-        GeometryKind.POINT -> ShapeBounds(
-            points[0].x - POINT_RADIUS_PT,
-            points[0].y - POINT_RADIUS_PT,
-            points[0].x + POINT_RADIUS_PT,
-            points[0].y + POINT_RADIUS_PT
-        )
+            GeometryKind.POINT -> ShapeBounds(
+                points[0].x - POINT_RADIUS_PT,
+                points[0].y - POINT_RADIUS_PT,
+                points[0].x + POINT_RADIUS_PT,
+                points[0].y + POINT_RADIUS_PT
+            )
 
-        GeometryKind.CIRCLE,
-        GeometryKind.ARC -> {
-            val center = points[0]
-            val radius = distance(center, points[1])
-            ShapeBounds(
-                center.x - radius,
-                center.y - radius,
-                center.x + radius,
-                center.y + radius
+            GeometryKind.CIRCLE,
+            GeometryKind.ARC -> {
+                val center = points[0]
+                val radius = distance(center, points[1])
+                ShapeBounds(
+                    center.x - radius,
+                    center.y - radius,
+                    center.x + radius,
+                    center.y + radius
+                )
+            }
+
+            else -> ShapeBounds(
+                left = points.minOf { it.x },
+                top = points.minOf { it.y },
+                right = points.maxOf { it.x },
+                bottom = points.maxOf { it.y }
             )
         }
-
-        else -> ShapeBounds(
-            left = points.minOf { it.x },
-            top = points.minOf { it.y },
-            right = points.maxOf { it.x },
-            bottom = points.maxOf { it.y }
-        )
+        return if (rotationDegrees != 0f && kind in RotatableBoxKinds) {
+            rotatedBounds(base, rotationDegrees)
+        } else {
+            base
+        }
     }
 
-    fun vertices(shape: GeometryShape): List<ShapePoint> = shape.points
+    fun vertices(shape: GeometryShape): List<ShapePoint> = when {
+        shape.kind == GeometryKind.RECTANGLE && shape.rotationDegrees != 0f ->
+            rotatePoints(rectangleCorners(shape.points), center(shape), shape.rotationDegrees)
+
+        else -> shape.points
+    }
 
     fun segments(shape: GeometryShape): List<GeometrySegment> = when (shape.kind) {
         GeometryKind.LINE,
         GeometryKind.ARROW -> listOf(GeometrySegment(shape.points[0], shape.points[1]))
 
-        GeometryKind.RECTANGLE -> rectangleCorners(shape.points).let { corners ->
+        GeometryKind.RECTANGLE -> {
+            val corners = if (shape.rotationDegrees != 0f) {
+                rotatePoints(
+                    rectangleCorners(shape.points),
+                    center(shape),
+                    shape.rotationDegrees
+                )
+            } else {
+                rectangleCorners(shape.points)
+            }
             listOf(
                 GeometrySegment(corners[0], corners[1]),
                 GeometrySegment(corners[1], corners[2]),
@@ -113,53 +139,70 @@ object GeometryMath {
         )
     }
 
-    fun containsFill(point: ShapePoint, shape: GeometryShape): Boolean = containsFill(point, shape.kind, shape.points)
+    fun containsFill(point: ShapePoint, shape: GeometryShape): Boolean =
+        containsFill(point, shape.kind, shape.points, shape.rotationDegrees)
 
-    fun containsFill(point: ShapePoint, kind: GeometryKind, points: List<ShapePoint>): Boolean = when (kind) {
-        GeometryKind.RECTANGLE -> bounds(kind, points).contains(point)
+    fun containsFill(
+        point: ShapePoint,
+        kind: GeometryKind,
+        points: List<ShapePoint>,
+        rotationDegrees: Float = 0f
+    ): Boolean {
+        val localPoint = localPoint(point, kind, points, rotationDegrees)
+        return when (kind) {
+            GeometryKind.RECTANGLE -> bounds(kind, points).contains(localPoint)
 
-        GeometryKind.CIRCLE -> distance(point, points[0]) <= distance(points[0], points[1])
+            GeometryKind.CIRCLE -> distance(localPoint, points[0]) <=
+                distance(points[0], points[1])
 
-        GeometryKind.ELLIPSE -> {
-            val bounds = bounds(kind, points)
-            val radiusX = bounds.width / 2f
-            val radiusY = bounds.height / 2f
-            if (radiusX <= 0f || radiusY <= 0f) {
-                false
-            } else {
-                val dx = (point.x - bounds.centerX) / radiusX
-                val dy = (point.y - bounds.centerY) / radiusY
-                dx * dx + dy * dy <= 1f
+            GeometryKind.ELLIPSE -> {
+                val bounds = bounds(kind, points)
+                val radiusX = bounds.width / 2f
+                val radiusY = bounds.height / 2f
+                if (radiusX <= 0f || radiusY <= 0f) {
+                    false
+                } else {
+                    val dx = (localPoint.x - bounds.centerX) / radiusX
+                    val dy = (localPoint.y - bounds.centerY) / radiusY
+                    dx * dx + dy * dy <= 1f
+                }
             }
+
+            GeometryKind.POLYGON -> polygonContains(localPoint, points)
+
+            else -> false
         }
-
-        GeometryKind.POLYGON -> polygonContains(point, points)
-
-        else -> false
     }
 
     fun distanceTo(point: ShapePoint, shape: GeometryShape): Float =
-        distanceTo(point, shape.kind, shape.points, shape.text)
+        distanceTo(point, shape.kind, shape.points, shape.text, shape.rotationDegrees)
 
-    fun distanceTo(point: ShapePoint, kind: GeometryKind, points: List<ShapePoint>, text: String? = null): Float =
-        when (kind) {
+    fun distanceTo(
+        point: ShapePoint,
+        kind: GeometryKind,
+        points: List<ShapePoint>,
+        text: String? = null,
+        rotationDegrees: Float = 0f
+    ): Float {
+        val localPoint = localPoint(point, kind, points, rotationDegrees)
+        return when (kind) {
             GeometryKind.LINE,
             GeometryKind.ARROW,
             GeometryKind.RECTANGLE,
             GeometryKind.POLYGON,
             GeometryKind.ANGLE -> segmentsFor(kind, points)
-                .minOfOrNull { segmentDistance(point, it) }
+                .minOfOrNull { segmentDistance(localPoint, it) }
                 ?: Float.MAX_VALUE
 
-            GeometryKind.ELLIPSE -> ellipseDistance(point, points)
+            GeometryKind.ELLIPSE -> ellipseDistance(localPoint, points)
 
             GeometryKind.CIRCLE -> abs(
-                distance(point, points[0]) - distance(points[0], points[1])
+                distance(localPoint, points[0]) - distance(points[0], points[1])
             )
 
-            GeometryKind.ARC -> arcDistance(point, points)
+            GeometryKind.ARC -> arcDistance(localPoint, points)
 
-            GeometryKind.POINT -> distance(point, points[0])
+            GeometryKind.POINT -> distance(localPoint, points[0])
 
             GeometryKind.LABEL -> if (bounds(kind, points, text).contains(point)) {
                 0f
@@ -174,6 +217,7 @@ object GeometryMath {
                 }
             }
         }
+    }
 
     fun segmentDistance(point: ShapePoint, segment: GeometrySegment): Float {
         val dx = segment.end.x - segment.start.x
@@ -251,21 +295,78 @@ object GeometryMath {
         )
     }
 
-    fun rotated(shape: GeometryShape, pivot: ShapePoint, degrees: Float): GeometryShape {
+    fun rotated(shape: GeometryShape, pivot: ShapePoint, degrees: Float): GeometryShape = when {
+        shape.kind == GeometryKind.POINT || shape.kind == GeometryKind.LABEL -> shape
+
+        shape.kind in RotatableBoxKinds -> shape.copy(
+            rotationDegrees = normalizeDegrees(shape.rotationDegrees + degrees)
+        )
+
+        else -> shape.copy(points = rotatePoints(shape.points, pivot, degrees))
+    }
+
+    fun center(shape: GeometryShape): ShapePoint {
+        val bounds = bounds(shape.kind, shape.points, shape.text)
+        return ShapePoint(bounds.centerX, bounds.centerY)
+    }
+
+    private fun localPoint(
+        point: ShapePoint,
+        kind: GeometryKind,
+        points: List<ShapePoint>,
+        rotationDegrees: Float
+    ): ShapePoint {
+        if (rotationDegrees == 0f || kind !in RotatableBoxKinds) return point
+        val bounds = bounds(kind, points)
+        return rotatePoint(
+            point,
+            ShapePoint(bounds.centerX, bounds.centerY),
+            -rotationDegrees
+        )
+    }
+
+    private fun rotatedBounds(bounds: ShapeBounds, degrees: Float): ShapeBounds {
+        val center = ShapePoint(bounds.centerX, bounds.centerY)
+        val corners = rotatePoints(
+            listOf(
+                ShapePoint(bounds.left, bounds.top),
+                ShapePoint(bounds.right, bounds.top),
+                ShapePoint(bounds.right, bounds.bottom),
+                ShapePoint(bounds.left, bounds.bottom)
+            ),
+            center,
+            degrees
+        )
+        return ShapeBounds(
+            left = corners.minOf { it.x },
+            top = corners.minOf { it.y },
+            right = corners.maxOf { it.x },
+            bottom = corners.maxOf { it.y }
+        )
+    }
+
+    private fun rotatePoints(points: List<ShapePoint>, pivot: ShapePoint, degrees: Float): List<ShapePoint> =
+        points.map { rotatePoint(it, pivot, degrees) }
+
+    private fun rotatePoint(point: ShapePoint, pivot: ShapePoint, degrees: Float): ShapePoint {
         val radians = Math.toRadians(degrees.toDouble())
         val cosValue = cos(radians).toFloat()
         val sinValue = sin(radians).toFloat()
-        return shape.copy(
-            points = shape.points.map {
-                val dx = it.x - pivot.x
-                val dy = it.y - pivot.y
-                ShapePoint(
-                    pivot.x + dx * cosValue - dy * sinValue,
-                    pivot.y + dx * sinValue + dy * cosValue
-                )
-            }
+        val dx = point.x - pivot.x
+        val dy = point.y - pivot.y
+        return ShapePoint(
+            pivot.x + dx * cosValue - dy * sinValue,
+            pivot.y + dx * sinValue + dy * cosValue
         )
     }
+
+    private fun normalizeDegrees(degrees: Float): Float {
+        var normalized = degrees % 360f
+        if (normalized < 0f) normalized += 360f
+        return normalized
+    }
+
+    private val RotatableBoxKinds = setOf(GeometryKind.RECTANGLE, GeometryKind.ELLIPSE)
 
     private fun segmentsFor(kind: GeometryKind, points: List<ShapePoint>): List<GeometrySegment> = when (kind) {
         GeometryKind.LINE,

@@ -257,6 +257,28 @@ class FakeNotebookRepository : NotebookRepository {
         shapes[pageId]?.removeAll { it.id == shapeId }
     }
 
+    override suspend fun replaceInkStrokesWithShape(
+        pageId: PageId,
+        strokeIds: Set<ItemId>,
+        shape: NewGeometryShape
+    ): GeometryShape {
+        strokes[pageId]?.removeAll { it.id in strokeIds }
+        val saved = GeometryShape(
+            id = ItemId(id("shape")),
+            z = strokes[pageId].orEmpty().size +
+                mathBlocks[pageId].orEmpty().size +
+                shapes[pageId].orEmpty().size,
+            kind = shape.kind,
+            points = shape.points,
+            style = shape.style,
+            text = shape.text,
+            createdAt = Instant.parse("2026-12-08T10:03:00Z"),
+            rotationDegrees = shape.rotationDegrees
+        )
+        shapes.getOrPut(pageId) { mutableListOf() } += saved
+        return saved
+    }
+
     override suspend fun restoreGeometryShapes(pageId: PageId, shapes: List<GeometryShape>) {
         if (shapes.isEmpty()) return
         val list = this.shapes.getOrPut(pageId) { mutableListOf() }

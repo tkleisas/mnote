@@ -441,6 +441,16 @@ private fun GeometryOptions(state: EditorUiState, actions: GeometryPaletteAction
             onClick = { actions.onFillShapesChange(!state.fillShapes) },
             label = { Text(stringResource(R.string.geometry_fill)) }
         )
+        FilterChip(
+            selected = state.showMeasurements,
+            onClick = { actions.onMeasurementsChange(!state.showMeasurements) },
+            label = { Text(stringResource(R.string.geometry_measure)) }
+        )
+        FilterChip(
+            selected = state.showGuides,
+            onClick = { actions.onGuidesChange(!state.showGuides) },
+            label = { Text(stringResource(R.string.geometry_guides)) }
+        )
     }
     Text(
         text = stringResource(R.string.geometry_hint),

@@ -10,5 +10,7 @@ internal data class LassoActions(
     val onSelectionChange: (LassoSelection?) -> Unit,
     val onDragOffsetChange: (Offset) -> Unit,
     val onMove: (Set<Int>, Offset) -> Unit,
+    val onDuplicate: (Set<Int>) -> Unit,
+    val onRecognize: (Int) -> Unit,
     val onDelete: (Set<Int>) -> Unit
 )

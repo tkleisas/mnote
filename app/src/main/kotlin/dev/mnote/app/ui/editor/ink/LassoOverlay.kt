@@ -5,6 +5,7 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -82,8 +83,22 @@ internal fun LassoOverlay(
                 tonalElevation = 4.dp,
                 shadowElevation = 8.dp
             ) {
-                TextButton(onClick = { actions.onDelete(selection.indices) }) {
-                    Text(stringResource(R.string.delete_selection))
+                Row {
+                    if (selection.indices.size == 1) {
+                        TextButton(
+                            onClick = {
+                                selection.indices.firstOrNull()?.let(actions.onRecognize)
+                            }
+                        ) {
+                            Text(stringResource(R.string.recognize_selection))
+                        }
+                    }
+                    TextButton(onClick = { actions.onDuplicate(selection.indices) }) {
+                        Text(stringResource(R.string.duplicate_selection))
+                    }
+                    TextButton(onClick = { actions.onDelete(selection.indices) }) {
+                        Text(stringResource(R.string.delete_selection))
+                    }
                 }
             }
         }

@@ -152,6 +152,8 @@ internal fun InkPage(
                 toolConfig = toolConfig,
                 snapEnabled = options.snapEnabled,
                 fillShapes = options.fillShapes,
+                showMeasurements = options.showMeasurements,
+                showGuides = options.showGuides,
                 actions = options.geometryActions
             ),
             interactive = !options.laserActive
@@ -222,6 +224,14 @@ private fun LassoLayer(
                         ?.translated(offset.x, offset.y)
                         ?.let { strokes[index] = it }
                 }
+                onStateChange(LassoState())
+            },
+            onDuplicate = { indices ->
+                callbacks.onDuplicateStrokes(indices)
+                onStateChange(LassoState())
+            },
+            onRecognize = { index ->
+                callbacks.onRecognizeStroke(index)
                 onStateChange(LassoState())
             },
             onDelete = { indices ->

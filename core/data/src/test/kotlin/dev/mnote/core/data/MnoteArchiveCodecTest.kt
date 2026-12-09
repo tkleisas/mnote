@@ -68,7 +68,8 @@ class MnoteArchiveCodecTest {
                 strokeWidthPt = 2f,
                 fillColorArgb = 0x221A1A1A
             ),
-            createdAt = now
+            createdAt = now,
+            rotationDegrees = 30f
         )
         val image = ImageBlock(
             id = ItemId("image-1"),
@@ -113,6 +114,7 @@ class MnoteArchiveCodecTest {
         assertEquals(GeometryKind.RECTANGLE, page.shapes.single().kind)
         assertEquals(0x221A1A1A, page.shapes.single().style.fillColorArgb)
         assertEquals(90f, page.shapes.single().points.last().x)
+        assertEquals(30f, page.shapes.single().rotationDegrees)
         assertEquals("image-1", page.images.single().id.value)
         assertEquals(120f, page.images.single().width)
     }

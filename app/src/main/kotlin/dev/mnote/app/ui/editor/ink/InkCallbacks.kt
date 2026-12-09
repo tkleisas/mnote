@@ -8,6 +8,8 @@ internal data class InkCallbacks(
     val onStrokesFinished: (List<NewInkStroke>) -> Unit,
     val onErase: (List<ByteArray>) -> Unit,
     val onMoveStrokes: (Map<ItemId, ByteArray>) -> Unit,
+    val onDuplicateStrokes: (Set<Int>) -> Unit,
+    val onRecognizeStroke: (Int) -> Unit,
     val onLiveInk: (LiveInkEvent) -> Unit,
     val onLaser: (Float, Float, Boolean) -> Unit
 )

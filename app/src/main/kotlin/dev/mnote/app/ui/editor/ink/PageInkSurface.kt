@@ -98,7 +98,9 @@ internal fun PageInkSurface(
                     mathActions = options.mathActions,
                     geometryActions = options.geometryActions,
                     snapEnabled = options.snapEnabled,
-                    fillShapes = options.fillShapes
+                    fillShapes = options.fillShapes,
+                    showMeasurements = options.showMeasurements,
+                    showGuides = options.showGuides
                 ),
                 onPan = { dx, dy ->
                     val current = options.pageView

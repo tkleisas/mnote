@@ -38,10 +38,12 @@ data class GeometryShape(
     val points: List<ShapePoint>,
     val style: GeometryStyle,
     val text: String? = null,
-    val createdAt: Instant
+    val createdAt: Instant,
+    val rotationDegrees: Float = 0f
 ) {
     init {
         require(z >= 0) { "Geometry z-index must not be negative" }
+        require(rotationDegrees.isFinite()) { "Geometry rotation must be finite" }
         validateGeometry(kind = kind, points = points, text = text)
     }
 }
@@ -50,9 +52,11 @@ data class NewGeometryShape(
     val kind: GeometryKind,
     val points: List<ShapePoint>,
     val style: GeometryStyle,
-    val text: String? = null
+    val text: String? = null,
+    val rotationDegrees: Float = 0f
 ) {
     init {
+        require(rotationDegrees.isFinite()) { "Geometry rotation must be finite" }
         validateGeometry(kind = kind, points = points, text = text)
     }
 }

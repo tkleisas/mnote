@@ -13,7 +13,9 @@ internal data class PaletteActions(
 
 internal data class GeometryPaletteActions(
     val onSnapEnabledChange: (Boolean) -> Unit,
-    val onFillShapesChange: (Boolean) -> Unit
+    val onFillShapesChange: (Boolean) -> Unit,
+    val onMeasurementsChange: (Boolean) -> Unit,
+    val onGuidesChange: (Boolean) -> Unit
 )
 
 internal data class ZoomActions(val onZoomIn: () -> Unit, val onZoomOut: () -> Unit, val onFit: () -> Unit)

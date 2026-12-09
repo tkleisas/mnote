@@ -39,13 +39,14 @@ import dev.mnote.core.model.GeometrySnapOptions
 import dev.mnote.core.model.GeometrySnapping
 import dev.mnote.core.model.GeometryStyle
 import dev.mnote.core.model.ItemId
+import dev.mnote.core.model.MM_TO_PAGE_PT
 import dev.mnote.core.model.NewGeometryShape
 import dev.mnote.core.model.Page
 import dev.mnote.core.model.ShapePoint
 import kotlin.math.max
 import kotlin.math.min
 
-private enum class SelectionDrag { NONE, MOVE, RESIZE }
+private enum class SelectionDrag { NONE, MOVE, RESIZE, ROTATE }
 
 private val FillableKinds = setOf(
     GeometryKind.RECTANGLE,
@@ -59,6 +60,7 @@ private const val MIN_POLYGON_VERTEX_PT = 4f
 private const val HIT_TOLERANCE_PX = 14f
 private const val HANDLE_RADIUS_PX = 11f
 private const val DELETE_RADIUS_PX = 13f
+private const val ROTATE_HANDLE_OFFSET_PX = 24f
 private const val SELECTION_COLOR = 0xFF1565C0.toInt()
 
 @Composable
@@ -72,6 +74,8 @@ internal fun GeometryLayer(
     val toolConfig = options.toolConfig
     val snapEnabled = options.snapEnabled
     val fillShapes = options.fillShapes
+    val showMeasurements = options.showMeasurements
+    val showGuides = options.showGuides
     val actions = options.actions
     var draftKind by remember(page.id) { mutableStateOf<GeometryKind?>(null) }
     val draftPoints = remember(page.id) { mutableStateListOf<ShapePoint>() }
@@ -260,7 +264,15 @@ internal fun GeometryLayer(
             }
 
             DrawingTool.LABEL -> {
-                actions.onLabel(snapFirst(raw))
+                val existing = page.shapes.asReversed().firstOrNull {
+                    it.kind == GeometryKind.LABEL &&
+                        GeometryMath.distanceTo(raw, it) <= HIT_TOLERANCE_PX / pageScale
+                }
+                if (existing != null) {
+                    actions.onEditLabel(existing)
+                } else {
+                    actions.onLabel(snapFirst(raw))
+                }
                 clearDraft()
             }
 
@@ -292,6 +304,12 @@ internal fun GeometryLayer(
                         if (current != null && isDeleteHandle(current, pagePoint, pageScale)) {
                             actions.onDelete(current)
                             selectedId = null
+                        } else if (
+                            current != null &&
+                            isDuplicateHandle(current, pagePoint, pageScale)
+                        ) {
+                            actions.onDuplicate(current)
+                            selectedId = null
                         } else {
                             val outlineHit = page.shapes.asReversed().firstOrNull {
                                 GeometryMath.distanceTo(pagePoint, it) <=
@@ -312,11 +330,20 @@ internal fun GeometryLayer(
                                 selectedId = null
                             } else {
                                 selectedId = hit.id
-                                val mode = if (isResizeHandle(hit, pagePoint, pageScale)) {
-                                    SelectionDrag.RESIZE
-                                } else {
-                                    SelectionDrag.MOVE
+                                val mode = when {
+                                    isRotateHandle(hit, pagePoint, pageScale) ->
+                                        SelectionDrag.ROTATE
+
+                                    isResizeHandle(hit, pagePoint, pageScale) ->
+                                        SelectionDrag.RESIZE
+
+                                    else -> SelectionDrag.MOVE
                                 }
+                                val center = GeometryMath.center(hit)
+                                val startAngle = GeometryMath.segmentAngleDegrees(
+                                    center,
+                                    pagePoint
+                                )
                                 var dragged = false
                                 drag(down.id) { change ->
                                     dragged = true
@@ -332,6 +359,21 @@ internal fun GeometryLayer(
                                         )
 
                                         SelectionDrag.RESIZE -> resizeShape(hit, currentPoint, page)
+
+                                        SelectionDrag.ROTATE -> clampShapeToPage(
+                                            GeometryMath.rotated(
+                                                hit,
+                                                center,
+                                                signedAngleDelta(
+                                                    GeometryMath.segmentAngleDegrees(
+                                                        center,
+                                                        currentPoint
+                                                    ),
+                                                    startAngle
+                                                )
+                                            ),
+                                            page
+                                        )
 
                                         SelectionDrag.NONE -> hit
                                     }
@@ -394,13 +436,22 @@ internal fun GeometryLayer(
     ) {
         Canvas(modifier = Modifier.fillMaxSize()) {
             val canvas = drawContext.canvas.nativeCanvas
+            if (showGuides) {
+                drawGuides(
+                    canvas = canvas,
+                    page = page,
+                    pageScale = pageScale,
+                    draftKind = draftKind,
+                    draftPoints = draftPoints
+                )
+            }
             page.shapes.forEach { shape ->
                 val display = if (shape.id == selectedId && dragPreview != null) {
                     dragPreview!!
                 } else {
                     shape
                 }
-                GeometryRenderer.draw(canvas, display, pageScale)
+                GeometryRenderer.draw(canvas, display, pageScale, showMeasurements)
             }
             draftKind?.let { kind ->
                 GeometryRenderer.drawDraft(
@@ -493,19 +544,128 @@ private fun resizeShape(shape: GeometryShape, current: ShapePoint, page: Page): 
     return GeometryMath.scaled(shape, ShapePoint(bounds.left, bounds.top), factor)
 }
 
-private fun selectionHandles(shape: GeometryShape): Pair<ShapePoint, ShapePoint> {
+private data class SelectionHandles(
+    val delete: ShapePoint,
+    val duplicate: ShapePoint,
+    val rotate: ShapePoint,
+    val resize: ShapePoint
+)
+
+private fun selectionHandles(shape: GeometryShape, pageScale: Float): SelectionHandles {
     val bounds = GeometryMath.bounds(shape)
-    return ShapePoint(bounds.right, bounds.top) to ShapePoint(bounds.right, bounds.bottom)
+    val rotateOffset = ROTATE_HANDLE_OFFSET_PX / pageScale
+    return SelectionHandles(
+        delete = ShapePoint(bounds.right, bounds.top),
+        duplicate = ShapePoint(bounds.left, bounds.top),
+        rotate = ShapePoint(bounds.centerX, bounds.bottom + rotateOffset),
+        resize = ShapePoint(bounds.right, bounds.bottom)
+    )
 }
 
-private fun isDeleteHandle(shape: GeometryShape, point: ShapePoint, pageScale: Float): Boolean {
-    val (delete, _) = selectionHandles(shape)
-    return GeometryMath.distance(delete, point) <= DELETE_RADIUS_PX / pageScale
+private fun isDeleteHandle(shape: GeometryShape, point: ShapePoint, pageScale: Float): Boolean =
+    GeometryMath.distance(selectionHandles(shape, pageScale).delete, point) <=
+        DELETE_RADIUS_PX / pageScale
+
+private fun isDuplicateHandle(shape: GeometryShape, point: ShapePoint, pageScale: Float): Boolean =
+    GeometryMath.distance(selectionHandles(shape, pageScale).duplicate, point) <=
+        HANDLE_RADIUS_PX / pageScale
+
+private fun isRotateHandle(shape: GeometryShape, point: ShapePoint, pageScale: Float): Boolean =
+    GeometryMath.distance(selectionHandles(shape, pageScale).rotate, point) <=
+        HANDLE_RADIUS_PX / pageScale
+
+private fun isResizeHandle(shape: GeometryShape, point: ShapePoint, pageScale: Float): Boolean =
+    GeometryMath.distance(selectionHandles(shape, pageScale).resize, point) <=
+        HANDLE_RADIUS_PX / pageScale
+
+private fun signedAngleDelta(current: Float, start: Float): Float {
+    var delta = current - start
+    while (delta > 180f) delta -= 360f
+    while (delta < -180f) delta += 360f
+    return delta
 }
 
-private fun isResizeHandle(shape: GeometryShape, point: ShapePoint, pageScale: Float): Boolean {
-    val (_, resize) = selectionHandles(shape)
-    return GeometryMath.distance(resize, point) <= HANDLE_RADIUS_PX / pageScale
+private fun drawGuides(
+    canvas: android.graphics.Canvas,
+    page: Page,
+    pageScale: Float,
+    draftKind: GeometryKind?,
+    draftPoints: List<ShapePoint>
+) {
+    canvas.save()
+    canvas.scale(pageScale, pageScale)
+    drawRuler(canvas, page, pageScale)
+    if (draftKind == GeometryKind.ANGLE && draftPoints.isNotEmpty()) {
+        drawProtractor(canvas, draftPoints[0], pageScale)
+    }
+    canvas.restore()
+}
+
+private fun drawRuler(canvas: android.graphics.Canvas, page: Page, pageScale: Float) {
+    val band = 20f / pageScale
+    val bandPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        color = android.graphics.Color.argb(210, 255, 255, 255)
+        style = android.graphics.Paint.Style.FILL
+    }
+    val tick = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        color = SELECTION_COLOR
+        strokeWidth = 0.8f / pageScale
+    }
+    val text = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        color = SELECTION_COLOR
+        textSize = 7f / pageScale
+    }
+    canvas.drawRect(0f, 0f, page.spec.widthPt, band, bandPaint)
+    var millimetres = 0
+    var x = 0f
+    while (x <= page.spec.widthPt) {
+        val length = when {
+            millimetres % 10 == 0 -> 9f / pageScale
+            millimetres % 5 == 0 -> 6f / pageScale
+            else -> 3f / pageScale
+        }
+        canvas.drawLine(x, 0f, x, length, tick)
+        if (millimetres % 10 == 0) {
+            canvas.drawText(
+                (millimetres / 10).toString(),
+                x + 1f / pageScale,
+                band - 2f / pageScale,
+                text
+            )
+        }
+        x += MM_TO_PAGE_PT
+        millimetres++
+    }
+    var y = 0f
+    while (y <= page.spec.heightPt) {
+        canvas.drawLine(0f, y, 4f / pageScale, y, tick)
+        y += MM_TO_PAGE_PT
+    }
+}
+
+private fun drawProtractor(canvas: android.graphics.Canvas, vertex: ShapePoint, pageScale: Float) {
+    val radius = 46f / pageScale
+    val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        color = SELECTION_COLOR
+        style = android.graphics.Paint.Style.STROKE
+        strokeWidth = 0.8f / pageScale
+    }
+    canvas.drawCircle(vertex.x, vertex.y, radius, paint)
+    var degrees = 0
+    while (degrees < 360) {
+        val radians = Math.toRadians(degrees.toDouble())
+        val cosValue = kotlin.math.cos(radians).toFloat()
+        val sinValue = kotlin.math.sin(radians).toFloat()
+        val length = if (degrees % 45 == 0) 9f / pageScale else 5f / pageScale
+        canvas.drawLine(
+            vertex.x + (radius - length) * cosValue,
+            vertex.y + (radius - length) * sinValue,
+            vertex.x + radius * cosValue,
+            vertex.y + radius * sinValue,
+            paint
+        )
+        degrees += 15
+    }
 }
 
 private fun drawSelection(canvas: android.graphics.Canvas, shape: GeometryShape, pageScale: Float) {
@@ -529,7 +689,7 @@ private fun drawSelection(canvas: android.graphics.Canvas, shape: GeometryShape,
         bounds.bottom + margin,
         paint
     )
-    val (delete, resize) = selectionHandles(shape)
+    val handles = selectionHandles(shape, pageScale)
     val handleRadius = HANDLE_RADIUS_PX / pageScale
     val fill = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.White.toArgb()
@@ -538,27 +698,63 @@ private fun drawSelection(canvas: android.graphics.Canvas, shape: GeometryShape,
     val outline = android.graphics.Paint(paint).apply {
         pathEffect = null
     }
-    canvas.drawCircle(delete.x, delete.y, DELETE_RADIUS_PX / pageScale, fill)
-    canvas.drawCircle(delete.x, delete.y, DELETE_RADIUS_PX / pageScale, outline)
-    val cross = android.graphics.Paint(outline).apply {
+    val icon = android.graphics.Paint(outline).apply {
         strokeWidth = 1.6f / pageScale
     }
     val crossSize = 4f / pageScale
+
+    canvas.drawCircle(handles.delete.x, handles.delete.y, DELETE_RADIUS_PX / pageScale, fill)
+    canvas.drawCircle(handles.delete.x, handles.delete.y, DELETE_RADIUS_PX / pageScale, outline)
     canvas.drawLine(
-        delete.x - crossSize,
-        delete.y - crossSize,
-        delete.x + crossSize,
-        delete.y + crossSize,
-        cross
+        handles.delete.x - crossSize,
+        handles.delete.y - crossSize,
+        handles.delete.x + crossSize,
+        handles.delete.y + crossSize,
+        icon
     )
     canvas.drawLine(
-        delete.x - crossSize,
-        delete.y + crossSize,
-        delete.x + crossSize,
-        delete.y - crossSize,
-        cross
+        handles.delete.x - crossSize,
+        handles.delete.y + crossSize,
+        handles.delete.x + crossSize,
+        handles.delete.y - crossSize,
+        icon
     )
-    canvas.drawCircle(resize.x, resize.y, handleRadius, fill)
-    canvas.drawCircle(resize.x, resize.y, handleRadius, outline)
+
+    val duplicateSize = 4f / pageScale
+    canvas.drawCircle(handles.duplicate.x, handles.duplicate.y, handleRadius, fill)
+    canvas.drawCircle(handles.duplicate.x, handles.duplicate.y, handleRadius, outline)
+    canvas.drawRect(
+        handles.duplicate.x - duplicateSize,
+        handles.duplicate.y - duplicateSize,
+        handles.duplicate.x,
+        handles.duplicate.y,
+        icon
+    )
+    canvas.drawRect(
+        handles.duplicate.x,
+        handles.duplicate.y,
+        handles.duplicate.x + duplicateSize,
+        handles.duplicate.y + duplicateSize,
+        icon
+    )
+
+    canvas.drawCircle(handles.rotate.x, handles.rotate.y, handleRadius, fill)
+    canvas.drawCircle(handles.rotate.x, handles.rotate.y, handleRadius, outline)
+    val arrowRadius = 4f / pageScale
+    canvas.drawArc(
+        android.graphics.RectF(
+            handles.rotate.x - arrowRadius,
+            handles.rotate.y - arrowRadius,
+            handles.rotate.x + arrowRadius,
+            handles.rotate.y + arrowRadius
+        ),
+        40f,
+        270f,
+        false,
+        icon
+    )
+
+    canvas.drawCircle(handles.resize.x, handles.resize.y, handleRadius, fill)
+    canvas.drawCircle(handles.resize.x, handles.resize.y, handleRadius, outline)
     canvas.restore()
 }

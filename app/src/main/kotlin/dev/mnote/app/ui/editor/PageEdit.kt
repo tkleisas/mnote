@@ -10,4 +10,10 @@ internal sealed interface PageEdit {
     data class ShapeRemoved(val shape: GeometryShape) : PageEdit
 
     data class ShapeUpdated(val before: GeometryShape, val after: GeometryShape) : PageEdit
+
+    data class Composite(val edits: List<PageEdit>) : PageEdit {
+        init {
+            require(edits.isNotEmpty()) { "A composite edit needs at least one child" }
+        }
+    }
 }

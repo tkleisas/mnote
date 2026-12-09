@@ -60,6 +60,8 @@ data class EditorUiState(
     val inkHistoryRevision: Int = 0,
     val snapEnabled: Boolean = true,
     val fillShapes: Boolean = false,
+    val showMeasurements: Boolean = true,
+    val showGuides: Boolean = false,
     val pageView: PageViewState = PageViewState(),
     val pageThumbnails: Map<PageId, ByteArray> = emptyMap()
 ) {
@@ -87,7 +89,8 @@ enum class EditorError {
     SAVE_FAILED,
     ERASE_FAILED,
     NOTES_FAILED,
-    HISTORY_FAILED
+    HISTORY_FAILED,
+    RECOGNITION_FAILED
 }
 
 @Suppress("TooManyFunctions")
@@ -423,27 +426,8 @@ class EditorViewModel(
                         if (_state.value.page?.id == page.id) {
                             _state.update { current ->
                                 val currentPage = current.page ?: return@update current
-                                val updatedPage = when (edit) {
-                                    is PageEdit.Ink -> currentPage.copy(
-                                        inkStrokes = applyEditToStrokes(
-                                            currentPage.inkStrokes,
-                                            edit.edit,
-                                            undo
-                                        )
-                                    )
-
-                                    is PageEdit.ShapeAdded,
-                                    is PageEdit.ShapeRemoved,
-                                    is PageEdit.ShapeUpdated -> currentPage.copy(
-                                        shapes = applyEditToShapes(
-                                            currentPage.shapes,
-                                            edit,
-                                            undo
-                                        )
-                                    )
-                                }
                                 current.copy(
-                                    page = updatedPage,
+                                    page = applyPageEditToPage(currentPage, edit, undo),
                                     inkHistoryRevision = current.inkHistoryRevision + 1,
                                     error = null
                                 )
@@ -485,6 +469,30 @@ class EditorViewModel(
                 pageId,
                 if (undo) edit.before else edit.after
             )
+
+            is PageEdit.Composite -> {
+                val edits = if (undo) edit.edits.asReversed() else edit.edits
+                edits.forEach { child -> applyPageEdit(pageId, child, undo) }
+            }
+        }
+    }
+
+    private fun applyPageEditToPage(page: Page, edit: PageEdit, undo: Boolean): Page = when (edit) {
+        is PageEdit.Ink -> page.copy(
+            inkStrokes = applyEditToStrokes(page.inkStrokes, edit.edit, undo)
+        )
+
+        is PageEdit.ShapeAdded,
+        is PageEdit.ShapeRemoved,
+        is PageEdit.ShapeUpdated -> page.copy(
+            shapes = applyEditToShapes(page.shapes, edit, undo)
+        )
+
+        is PageEdit.Composite -> {
+            val edits = if (undo) edit.edits.asReversed() else edit.edits
+            edits.fold(page) { current, child ->
+                applyPageEditToPage(current, child, undo)
+            }
         }
     }
 
@@ -527,6 +535,13 @@ class EditorViewModel(
             is PageEdit.ShapeUpdated -> {
                 val target = if (undo) edit.before else edit.after
                 shapes.map { if (it.id == target.id) target else it }.sortedBy { it.z }
+            }
+
+            is PageEdit.Composite -> {
+                val edits = if (undo) edit.edits.asReversed() else edit.edits
+                edits.fold(shapes) { current, child ->
+                    applyEditToShapes(current, child, undo)
+                }
             }
 
             is PageEdit.Ink -> shapes
@@ -749,7 +764,10 @@ class EditorViewModel(
                 if (summary.id in _state.value.pageThumbnails) return@forEach
                 val page = repository.getPage(summary.id) ?: return@forEach
                 val bytes = withContext(Dispatchers.Default) {
-                    thumbnailRenderer.render(page)
+                    thumbnailRenderer.render(
+                        page,
+                        _state.value.showMeasurements
+                    )
                 }
                 if (_state.value.pages.any { it.id == summary.id }) {
                     _state.update {
@@ -833,7 +851,9 @@ class EditorViewModel(
 
     private suspend fun snapshotForPresentation(): PresentationSnapshot? {
         val page = _state.value.page ?: return null
-        val bytes = withContext(Dispatchers.Default) { snapshotRenderer.render(page) }
+        val bytes = withContext(Dispatchers.Default) {
+            snapshotRenderer.render(page, _state.value.showMeasurements)
+        }
         return PresentationSnapshot(
             bytes = bytes,
             mimeType = PageSnapshotRenderer.MIME_TYPE,
@@ -841,7 +861,8 @@ class EditorViewModel(
         )
     }
 
-    private fun Page.snapshotRevision(): String = "${id.value}:${inkStrokes.size}:${mathBlocks.size}:${shapes.size}"
+    private fun Page.snapshotRevision(): String =
+        "${id.value}:${inkStrokes.size}:${mathBlocks.size}:${shapes.size}:${images.size}"
 
     private fun notifyPageChanged() {
         if (_state.value.presentation !is PresentationUiState.Running) return
@@ -886,7 +907,7 @@ class EditorViewModel(
                 .onSuccess { page ->
                     if (page == null) return@onSuccess
                     val bytes = withContext(Dispatchers.Default) {
-                        previewRenderer.render(page)
+                        previewRenderer.render(page, _state.value.showMeasurements)
                     }
                     val state = _state.value
                     if (state.page?.id == current.id &&
@@ -902,7 +923,9 @@ class EditorViewModel(
     private suspend fun snapshotForNextPresentationPage(): PresentationSnapshot? {
         val nextId = currentPageState()?.nextPageId
         val page = nextId?.let { repository.getPage(PageId(it)) } ?: return null
-        val bytes = withContext(Dispatchers.Default) { snapshotRenderer.render(page) }
+        val bytes = withContext(Dispatchers.Default) {
+            snapshotRenderer.render(page, _state.value.showMeasurements)
+        }
         return PresentationSnapshot(
             bytes = bytes,
             mimeType = PageSnapshotRenderer.MIME_TYPE,
@@ -924,7 +947,8 @@ class EditorViewModel(
                 exporter.export(
                     notebookId = notebookId,
                     title = _state.value.notebookTitle,
-                    destination = destination
+                    destination = destination,
+                    showMeasurements = _state.value.showMeasurements
                 )
             }.onSuccess {
                 _state.update { it.copy(exportStatus = ExportStatus.SUCCESS) }

@@ -46,7 +46,8 @@ class GeometryPayloadTest {
                 ShapePoint(0f, 10f)
             ),
             style = style,
-            createdAt = Instant.EPOCH
+            createdAt = Instant.EPOCH,
+            rotationDegrees = 45f
         )
 
         val decoded = GeometryPayloadCodec.decode(GeometryPayloadCodec.encode(shape)).shape
@@ -54,5 +55,6 @@ class GeometryPayloadTest {
         assertEquals(shape.kind, decoded.kind)
         assertEquals(shape.points, decoded.points)
         assertEquals(shape.style, decoded.style)
+        assertEquals(45f, decoded.rotationDegrees)
     }
 }

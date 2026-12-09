@@ -24,7 +24,8 @@ private data class GeometryPayload(
     val strokeColorArgb: Int,
     val strokeWidthPt: Float,
     val fillColorArgb: Int? = null,
-    val text: String? = null
+    val text: String? = null,
+    val rotationDegrees: Float = 0f
 )
 
 internal data class DecodedGeometry(val shape: NewGeometryShape)
@@ -45,7 +46,8 @@ internal object GeometryPayloadCodec {
             strokeColorArgb = shape.style.strokeColorArgb,
             strokeWidthPt = shape.style.strokeWidthPt,
             fillColorArgb = shape.style.fillColorArgb,
-            text = shape.text
+            text = shape.text,
+            rotationDegrees = shape.rotationDegrees
         )
     )
 
@@ -57,7 +59,8 @@ internal object GeometryPayloadCodec {
             strokeColorArgb = shape.style.strokeColorArgb,
             strokeWidthPt = shape.style.strokeWidthPt,
             fillColorArgb = shape.style.fillColorArgb,
-            text = shape.text
+            text = shape.text,
+            rotationDegrees = shape.rotationDegrees
         )
     )
 
@@ -75,7 +78,8 @@ internal object GeometryPayloadCodec {
                     strokeWidthPt = decoded.strokeWidthPt,
                     fillColorArgb = decoded.fillColorArgb
                 ),
-                text = decoded.text
+                text = decoded.text,
+                rotationDegrees = decoded.rotationDegrees
             )
         )
     }

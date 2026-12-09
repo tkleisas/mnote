@@ -467,9 +467,43 @@ class EditorViewModelTest {
 
         viewModel.setSnapEnabled(false)
         viewModel.setFillShapes(true)
+        viewModel.setShowMeasurements(false)
+        viewModel.setShowGuides(true)
 
         assertFalse(viewModel.state.value.snapEnabled)
         assertTrue(viewModel.state.value.fillShapes)
+        assertFalse(viewModel.state.value.showMeasurements)
+        assertTrue(viewModel.state.value.showGuides)
+    }
+
+    @Test
+    fun `duplicating a shape offsets it and can be undone`() = runTest {
+        val repository = FakeNotebookRepository()
+        val created = repository.createNotebook(
+            "Geometry",
+            PageSpec.A4_PORTRAIT,
+            PageTemplate.GRID
+        )
+        val viewModel = EditorViewModel(created.notebook.id, repository)
+        viewModel.insertGeometryShape(
+            NewGeometryShape(
+                kind = GeometryKind.LINE,
+                points = listOf(ShapePoint(10f, 10f), ShapePoint(100f, 10f)),
+                style = GeometryStyle(
+                    strokeColorArgb = 0xFF1A1A1A.toInt(),
+                    strokeWidthPt = 2f
+                )
+            )
+        )
+        val original = requireNotNull(viewModel.state.value.page?.shapes?.single())
+
+        viewModel.duplicateGeometryShape(original)
+
+        val shapes = viewModel.state.value.page?.shapes.orEmpty()
+        assertEquals(2, shapes.size)
+        assertEquals(original.points.first().x + 10f, shapes.last().points.first().x)
+        viewModel.undo()
+        assertEquals(1, viewModel.state.value.page?.shapes?.size)
     }
 
     @Test

@@ -223,7 +223,8 @@ object MnoteArchiveCodec {
         strokeWidthPt = style.strokeWidthPt,
         fillColorArgb = style.fillColorArgb,
         text = text,
-        createdAt = createdAt.toString()
+        createdAt = createdAt.toString(),
+        rotationDegrees = rotationDegrees
     )
 
     private fun ImageBlock.toDto() = ImageDto(
@@ -259,7 +260,8 @@ object MnoteArchiveCodec {
             fillColorArgb = fillColorArgb
         ),
         text = text,
-        createdAt = Instant.parse(createdAt)
+        createdAt = Instant.parse(createdAt),
+        rotationDegrees = rotationDegrees
     )
 
     @Serializable
@@ -341,7 +343,8 @@ object MnoteArchiveCodec {
         val strokeWidthPt: Float,
         val fillColorArgb: Int?,
         val text: String?,
-        val createdAt: String
+        val createdAt: String,
+        val rotationDegrees: Float = 0f
     )
 
     @Serializable

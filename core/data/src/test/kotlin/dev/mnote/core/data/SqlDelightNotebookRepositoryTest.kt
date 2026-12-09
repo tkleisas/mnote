@@ -430,6 +430,50 @@ class SqlDelightNotebookRepositoryTest {
 
     @Suppress("LongMethod")
     @Test
+    fun `replacing ink with a recognized shape removes the stroke and adds geometry`() = runTest {
+        inMemoryDatabase().use { testDb ->
+            val repository = repository(
+                database = testDb.database,
+                ids = SequenceIdGenerator(
+                    "notebook-1",
+                    "page-1",
+                    "stroke-1",
+                    "shape-1"
+                )
+            )
+            val created = repository.createNotebook(
+                title = "Recognition",
+                spec = PageSpec.A4_PORTRAIT,
+                template = PageTemplate.DOTTED
+            )
+            val saved = repository.appendInkStrokes(
+                created.firstPage.id,
+                listOf(NewInkStroke(byteArrayOf(1), BrushSpec()))
+            ).single()
+
+            val shape = repository.replaceInkStrokesWithShape(
+                created.firstPage.id,
+                setOf(saved.id),
+                NewGeometryShape(
+                    kind = GeometryKind.LINE,
+                    points = listOf(ShapePoint(10f, 20f), ShapePoint(90f, 20f)),
+                    style = GeometryStyle(
+                        strokeColorArgb = 0xFF1A1A1A.toInt(),
+                        strokeWidthPt = 2f
+                    )
+                )
+            )
+
+            val page = requireNotNull(repository.getPage(created.firstPage.id))
+            assertTrue(page.inkStrokes.isEmpty())
+            assertEquals("shape-1", shape.id.value)
+            assertEquals(GeometryKind.LINE, page.shapes.single().kind)
+            assertEquals(0, page.shapes.single().z)
+        }
+    }
+
+    @Suppress("LongMethod")
+    @Test
     fun `importing a notebook archive assigns new ids and preserves content`() = runTest {
         inMemoryDatabase().use { testDb ->
             val repository = repository(

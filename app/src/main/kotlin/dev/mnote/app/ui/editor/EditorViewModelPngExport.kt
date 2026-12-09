@@ -9,7 +9,13 @@ internal fun EditorViewModel.exportPng(destination: Uri) {
     val exporter = pngExporter ?: return
     viewModelScope.launch {
         updateState { it.copy(pngExportStatus = ExportStatus.EXPORTING) }
-        runCatching { exporter.export(page, destination) }
+        runCatching {
+            exporter.export(
+                page,
+                destination,
+                state.value.showMeasurements
+            )
+        }
             .onSuccess {
                 updateState { it.copy(pngExportStatus = ExportStatus.SUCCESS) }
             }

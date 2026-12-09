@@ -114,10 +114,37 @@ internal fun EditorViewModel.deleteGeometryShape(shape: GeometryShape) {
     }
 }
 
+private const val GEOMETRY_DUPLICATE_OFFSET_PT = 10f
+
+internal fun EditorViewModel.duplicateGeometryShape(shape: GeometryShape) {
+    insertGeometryShape(
+        NewGeometryShape(
+            kind = shape.kind,
+            points = shape.points.map {
+                ShapePoint(
+                    it.x + GEOMETRY_DUPLICATE_OFFSET_PT,
+                    it.y + GEOMETRY_DUPLICATE_OFFSET_PT
+                )
+            },
+            style = shape.style,
+            text = shape.text,
+            rotationDegrees = shape.rotationDegrees
+        )
+    )
+}
+
 internal fun EditorViewModel.setSnapEnabled(enabled: Boolean) {
     updateState { it.copy(snapEnabled = enabled) }
 }
 
 internal fun EditorViewModel.setFillShapes(enabled: Boolean) {
     updateState { it.copy(fillShapes = enabled) }
+}
+
+internal fun EditorViewModel.setShowMeasurements(enabled: Boolean) {
+    updateState { it.copy(showMeasurements = enabled) }
+}
+
+internal fun EditorViewModel.setShowGuides(enabled: Boolean) {
+    updateState { it.copy(showGuides = enabled) }
 }

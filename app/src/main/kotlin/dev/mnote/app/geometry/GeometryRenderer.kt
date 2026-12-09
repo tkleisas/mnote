@@ -12,8 +12,10 @@ import dev.mnote.core.model.GeometryKind
 import dev.mnote.core.model.GeometryMath
 import dev.mnote.core.model.GeometryShape
 import dev.mnote.core.model.GeometryStyle
+import dev.mnote.core.model.ItemId
 import dev.mnote.core.model.MM_PER_PAGE_PT
 import dev.mnote.core.model.ShapePoint
+import java.time.Instant
 import java.util.Locale
 import kotlin.math.cos
 import kotlin.math.max
@@ -33,10 +35,16 @@ internal object GeometryRenderer {
     private const val ANGLE_ARC_FRACTION = 0.25f
     private const val MEASURE_HALO_WIDTH_PT = 2.2f
 
-    fun draw(canvas: Canvas, shape: GeometryShape, scale: Float = 1f) {
+    fun draw(canvas: Canvas, shape: GeometryShape, scale: Float = 1f, showMeasurements: Boolean = true) {
         canvas.save()
         canvas.scale(scale, scale)
         val stroke = strokePaint(shape.style)
+        val rotatedBox = shape.rotationDegrees != 0f &&
+            (shape.kind == GeometryKind.RECTANGLE || shape.kind == GeometryKind.ELLIPSE)
+        if (rotatedBox) {
+            val center = GeometryMath.center(shape)
+            canvas.rotate(shape.rotationDegrees, center.x, center.y)
+        }
         shape.style.fillColorArgb?.let { color ->
             val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 style = Paint.Style.FILL
@@ -45,8 +53,15 @@ internal object GeometryRenderer {
             drawFill(canvas, shape, fill)
         }
         drawGeometry(canvas, shape.kind, shape.points, shape.text, stroke)
-        measurementLabel(shape)?.let { text ->
-            drawMeasurementText(canvas, text, measurementAnchor(shape), stroke.color)
+        if (rotatedBox) {
+            canvas.restore()
+            canvas.save()
+            canvas.scale(scale, scale)
+        }
+        if (showMeasurements) {
+            measurementLabel(shape)?.let { text ->
+                drawMeasurementText(canvas, text, measurementAnchor(shape), stroke.color)
+            }
         }
         canvas.restore()
     }
@@ -84,7 +99,58 @@ internal object GeometryRenderer {
                 drawPreviewShape(canvas, kind, start, end, paint)
             }
         }
+        draftShape(kind, points, cursor, style)?.let { shape ->
+            measurementLabel(shape)?.let { text ->
+                drawMeasurementText(
+                    canvas = canvas,
+                    text = text,
+                    anchor = measurementAnchor(shape),
+                    color = style.strokeColorArgb
+                )
+            }
+        }
         canvas.restore()
+    }
+
+    @Suppress("ReturnCount")
+    private fun draftShape(
+        kind: GeometryKind,
+        points: List<ShapePoint>,
+        cursor: ShapePoint?,
+        style: GeometryStyle
+    ): GeometryShape? {
+        val shapePoints = when (kind) {
+            GeometryKind.LINE,
+            GeometryKind.ARROW,
+            GeometryKind.RECTANGLE,
+            GeometryKind.ELLIPSE,
+            GeometryKind.CIRCLE -> {
+                val start = points.firstOrNull() ?: return null
+                val end = cursor ?: return null
+                listOf(start, end)
+            }
+
+            GeometryKind.ANGLE,
+            GeometryKind.ARC -> {
+                val end = cursor ?: points.getOrNull(2) ?: return null
+                if (points.size < 2) return null
+                listOf(points[0], points[1], end)
+            }
+
+            GeometryKind.POLYGON -> points.takeIf { it.size >= 3 }
+
+            else -> null
+        } ?: return null
+        return runCatching {
+            GeometryShape(
+                id = ItemId("draft"),
+                z = 0,
+                kind = kind,
+                points = shapePoints,
+                style = style,
+                createdAt = Instant.EPOCH
+            )
+        }.getOrNull()
     }
 
     private fun drawPreviewShape(canvas: Canvas, kind: GeometryKind, start: ShapePoint, end: ShapePoint, paint: Paint) {
@@ -97,12 +163,16 @@ internal object GeometryRenderer {
 
             GeometryKind.ELLIPSE -> canvas.drawOval(rectOf(start, end), paint)
 
-            GeometryKind.CIRCLE -> canvas.drawCircle(
-                start.x,
-                start.y,
-                GeometryMath.distance(start, end),
-                paint
-            )
+            GeometryKind.CIRCLE -> {
+                canvas.drawCircle(
+                    start.x,
+                    start.y,
+                    GeometryMath.distance(start, end),
+                    paint
+                )
+                canvas.drawLine(start.x, start.y, end.x, end.y, paint)
+                drawCrosshair(canvas, start, paint)
+            }
 
             else -> Unit
         }

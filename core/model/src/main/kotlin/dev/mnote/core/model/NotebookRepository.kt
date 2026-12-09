@@ -48,6 +48,12 @@ interface NotebookRepository {
 
     suspend fun restoreGeometryShapes(pageId: PageId, shapes: List<GeometryShape>)
 
+    suspend fun replaceInkStrokesWithShape(
+        pageId: PageId,
+        strokeIds: Set<ItemId>,
+        shape: NewGeometryShape
+    ): GeometryShape
+
     suspend fun importNotebook(archive: NotebookArchive): NotebookWithFirstPage
 
     suspend fun updatePageNotes(pageId: PageId, notes: String)

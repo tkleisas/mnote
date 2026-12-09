@@ -204,6 +204,25 @@ class GeometryShapeTest {
     }
 
     @Test
+    fun `rotated rectangles use rotated bounds and hit testing`() {
+        val rectangle = shape(
+            GeometryKind.RECTANGLE,
+            listOf(ShapePoint(0f, 0f), ShapePoint(100f, 50f))
+        ).copy(rotationDegrees = 90f)
+
+        val bounds = GeometryMath.bounds(rectangle)
+        assertEquals(50f, bounds.width, 0.001f)
+        assertEquals(100f, bounds.height, 0.001f)
+        assertTrue(GeometryMath.containsFill(ShapePoint(50f, 60f), rectangle))
+        assertTrue(!GeometryMath.containsFill(ShapePoint(-10f, 25f), rectangle))
+        assertEquals(90f, rectangle.rotationDegrees)
+
+        val rotated = GeometryMath.rotated(rectangle, ShapePoint(50f, 25f), 30f)
+        assertEquals(120f, rotated.rotationDegrees)
+        assertEquals(4, GeometryMath.vertices(rectangle).size)
+    }
+
+    @Test
     fun `intersections angles and arc sweeps are computed`() {
         val first = GeometrySegment(ShapePoint(0f, 0f), ShapePoint(10f, 10f))
         val second = GeometrySegment(ShapePoint(0f, 10f), ShapePoint(10f, 0f))

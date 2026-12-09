@@ -54,6 +54,7 @@ import dev.mnote.app.ui.editor.ink.PageInkSurface
 import dev.mnote.app.ui.editor.ink.PageSurfaceOptions
 import dev.mnote.app.ui.editor.math.MathBlockActions
 import dev.mnote.app.ui.editor.math.MathBlockDialog
+import dev.mnote.core.model.GeometryShape
 import dev.mnote.core.model.MathBlock
 import dev.mnote.core.model.NotebookId
 import dev.mnote.core.model.NotebookRepository
@@ -111,6 +112,7 @@ private fun EditorScreenContent(
     var showPresentation by rememberSaveable { mutableStateOf(false) }
     var focusMode by rememberSaveable { mutableStateOf(false) }
     var labelPoint by remember { mutableStateOf<ShapePoint?>(null) }
+    var editingLabel by remember { mutableStateOf<GeometryShape?>(null) }
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val exportLauncher = rememberPdfExportLauncher(viewModel::exportPdf)
@@ -166,7 +168,9 @@ private fun EditorScreenContent(
             onInsert = viewModel::insertGeometryShape,
             onUpdate = viewModel::updateGeometryShape,
             onDelete = viewModel::deleteGeometryShape,
-            onLabel = { labelPoint = it }
+            onDuplicate = viewModel::duplicateGeometryShape,
+            onLabel = { labelPoint = it },
+            onEditLabel = { editingLabel = it }
         )
     )
 
@@ -198,13 +202,31 @@ private fun EditorScreenContent(
     )
 
     val pendingLabel = labelPoint
-    if (pendingLabel != null) {
+    val labelToEdit = editingLabel
+    if (pendingLabel != null || labelToEdit != null) {
         GeometryLabelDialog(
+            initialText = labelToEdit?.text.orEmpty(),
+            editing = labelToEdit != null,
             onConfirm = { text ->
-                viewModel.insertGeometryLabel(pendingLabel, text)
+                if (labelToEdit != null) {
+                    viewModel.updateGeometryShape(labelToEdit.copy(text = text))
+                } else if (pendingLabel != null) {
+                    viewModel.insertGeometryLabel(pendingLabel, text)
+                }
                 labelPoint = null
+                editingLabel = null
             },
-            onDismiss = { labelPoint = null }
+            onDelete = labelToEdit?.let { label ->
+                {
+                    viewModel.deleteGeometryShape(label)
+                    labelPoint = null
+                    editingLabel = null
+                }
+            },
+            onDismiss = {
+                labelPoint = null
+                editingLabel = null
+            }
         )
     }
 }
@@ -393,7 +415,9 @@ private fun paletteActions(
     ),
     geometry = GeometryPaletteActions(
         onSnapEnabledChange = viewModel::setSnapEnabled,
-        onFillShapesChange = viewModel::setFillShapes
+        onFillShapesChange = viewModel::setFillShapes,
+        onMeasurementsChange = viewModel::setShowMeasurements,
+        onGuidesChange = viewModel::setShowGuides
     ),
     placement = PlacementActions(
         onEdgePlacement = chrome.callbacks.onPaletteEdgePlacement,
@@ -597,6 +621,7 @@ private fun FocusRevealHandle(side: PaletteSide, onClick: () -> Unit) {
 
 private data class PageContentActions(val math: MathBlockActions, val geometry: GeometryActions)
 
+@Suppress("LongMethod")
 @Composable
 private fun EditorBody(
     state: EditorUiState,
@@ -625,6 +650,8 @@ private fun EditorBody(
                     onStrokesFinished = viewModel::saveStrokes,
                     onErase = viewModel::eraseStrokes,
                     onMoveStrokes = viewModel::moveStrokes,
+                    onDuplicateStrokes = viewModel::duplicateStrokes,
+                    onRecognizeStroke = viewModel::recognizeStroke,
                     onLiveInk = viewModel.presentation::sendLiveInk,
                     onLaser = viewModel.presentation::sendLaser
                 ),
@@ -639,6 +666,8 @@ private fun EditorBody(
                     geometryActions = pageActions.geometry,
                     snapEnabled = state.snapEnabled,
                     fillShapes = state.fillShapes,
+                    showMeasurements = state.showMeasurements,
+                    showGuides = state.showGuides,
                     onPageAreaFractionChanged = onPageAreaFractionChanged
                 ),
                 modifier = Modifier.fillMaxSize()
@@ -651,6 +680,7 @@ private fun EditorBody(
             EditorError.ERASE_FAILED -> R.string.error_erase
             EditorError.NOTES_FAILED -> R.string.error_notes
             EditorError.HISTORY_FAILED -> R.string.error_history
+            EditorError.RECOGNITION_FAILED -> R.string.error_recognition
             else -> null
         }
         if (page != null && errorRes != null) {
