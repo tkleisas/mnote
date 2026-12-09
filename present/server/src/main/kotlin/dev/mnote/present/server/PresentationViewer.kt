@@ -19,6 +19,8 @@ internal val PRESENTATION_VIEWER_HTML: String =
           font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
         }
         #page {
+          position: relative;
+          z-index: 1;
           max-width: 100vw;
           max-height: 100vh;
           width: auto;
@@ -27,8 +29,17 @@ internal val PRESENTATION_VIEWER_HTML: String =
           background: #fff;
           box-shadow: 0 12px 48px rgba(0, 0, 0, .45);
         }
-        #empty { color: #bbb; font-size: 15px; }
+        #overlay {
+          position: fixed;
+          inset: 0;
+          width: 100%;
+          height: 100%;
+          z-index: 2;
+          pointer-events: none;
+        }
+        #empty { position: relative; z-index: 3; color: #bbb; font-size: 15px; }
         #status {
+          z-index: 3;
           position: fixed;
           left: 50%;
           bottom: 16px;
@@ -47,6 +58,7 @@ internal val PRESENTATION_VIEWER_HTML: String =
     </head>
     <body>
       <img id="page" alt="Current notebook page" hidden>
+      <canvas id="overlay" aria-hidden="true"></canvas>
       <div id="empty">Waiting for the tablet…</div>
       <div id="status"></div>
       <script>
@@ -56,6 +68,10 @@ internal val PRESENTATION_VIEWER_HTML: String =
           const image = document.getElementById('page');
           const empty = document.getElementById('empty');
           const status = document.getElementById('status');
+          const overlay = document.getElementById('overlay');
+          const drawing = overlay.getContext('2d');
+          const liveStrokes = new Map();
+          let laser = null;
           let socket;
           let retry = 1000;
           let retryTimer;
@@ -66,6 +82,101 @@ internal val PRESENTATION_VIEWER_HTML: String =
             status.classList.add('show');
             clearTimeout(statusTimer);
             statusTimer = setTimeout(() => status.classList.remove('show'), 2500);
+          }
+
+          function rgba(color, alpha) {
+            const value = parseInt(color.slice(1), 16);
+            const red = (value >> 16) & 255;
+            const green = (value >> 8) & 255;
+            const blue = value & 255;
+            return 'rgba(' + red + ',' + green + ',' + blue + ',' + alpha + ')';
+          }
+
+          function resizeOverlay() {
+            const ratio = window.devicePixelRatio || 1;
+            overlay.width = Math.floor(window.innerWidth * ratio);
+            overlay.height = Math.floor(window.innerHeight * ratio);
+            drawing.setTransform(ratio, 0, 0, ratio, 0, 0);
+            drawOverlay();
+          }
+
+          function drawOverlay() {
+            drawing.clearRect(0, 0, window.innerWidth, window.innerHeight);
+            if (image.hidden) return;
+            const rect = image.getBoundingClientRect();
+            if (rect.width === 0 || rect.height === 0) return;
+
+            for (const stroke of liveStrokes.values()) {
+              if (stroke.points.length === 0) continue;
+              drawing.beginPath();
+              const first = stroke.points[0];
+              const firstX = rect.left + first.x * rect.width;
+              const firstY = rect.top + first.y * rect.height;
+              if (stroke.points.length === 1) {
+                drawing.arc(firstX, firstY, Math.max(1, stroke.width * rect.width / 2), 0, Math.PI * 2);
+                drawing.fillStyle = rgba(stroke.color, stroke.alpha);
+                drawing.fill();
+                continue;
+              }
+              drawing.moveTo(firstX, firstY);
+              for (let index = 1; index < stroke.points.length; index += 1) {
+                const point = stroke.points[index];
+                drawing.lineTo(rect.left + point.x * rect.width, rect.top + point.y * rect.height);
+              }
+              drawing.strokeStyle = rgba(stroke.color, stroke.alpha);
+              drawing.lineWidth = Math.max(1, stroke.width * rect.width);
+              drawing.lineCap = 'round';
+              drawing.lineJoin = 'round';
+              drawing.stroke();
+            }
+
+            if (laser !== null) {
+              drawing.beginPath();
+              drawing.arc(
+                rect.left + laser.x * rect.width,
+                rect.top + laser.y * rect.height,
+                11,
+                0,
+                Math.PI * 2
+              );
+              drawing.fillStyle = 'rgba(255, 40, 40, 0.92)';
+              drawing.shadowColor = 'rgba(255, 40, 40, 0.92)';
+              drawing.shadowBlur = 18;
+              drawing.fill();
+              drawing.shadowBlur = 0;
+            }
+          }
+
+          function clearOverlay() {
+            liveStrokes.clear();
+            laser = null;
+            drawOverlay();
+          }
+
+          function handleInk(stroke) {
+            if (stroke.phase === 'start') {
+              liveStrokes.set(stroke.id, {
+                points: [{ x: stroke.x, y: stroke.y }],
+                color: stroke.color,
+                width: stroke.width,
+                alpha: stroke.alpha
+              });
+            } else {
+              const live = liveStrokes.get(stroke.id);
+              if (live) {
+                if (stroke.phase === 'move' || stroke.phase === 'end') {
+                  live.points.push({ x: stroke.x, y: stroke.y });
+                } else if (stroke.phase === 'cancel') {
+                  liveStrokes.delete(stroke.id);
+                }
+              }
+            }
+            drawOverlay();
+          }
+
+          function handleLaser(message) {
+            laser = message.visible ? { x: message.x, y: message.y } : null;
+            drawOverlay();
           }
 
           function loadSnapshot() {
@@ -90,12 +201,19 @@ internal val PRESENTATION_VIEWER_HTML: String =
             socket.onmessage = (event) => {
               try {
                 const message = JSON.parse(event.data);
-                if (message.type === 'refresh') loadSnapshot();
+                if (message.type === 'refresh') {
+                  loadSnapshot();
+                } else if (message.type === 'ink') {
+                  handleInk(message.stroke);
+                } else if (message.type === 'laser') {
+                  handleLaser(message);
+                }
               } catch (error) {
                 // Ignore malformed or future messages.
               }
             };
             socket.onclose = () => {
+              clearOverlay();
               showStatus('Reconnecting…');
               scheduleReconnect();
             };
@@ -105,12 +223,16 @@ internal val PRESENTATION_VIEWER_HTML: String =
           image.addEventListener('load', () => {
             image.hidden = false;
             empty.hidden = true;
+            clearOverlay();
+            drawOverlay();
           });
           image.addEventListener('error', () => {
             empty.hidden = false;
             empty.textContent = 'Waiting for the tablet…';
           });
+          window.addEventListener('resize', resizeOverlay);
           window.addEventListener('online', connect);
+          resizeOverlay();
           connect();
         })();
       </script>

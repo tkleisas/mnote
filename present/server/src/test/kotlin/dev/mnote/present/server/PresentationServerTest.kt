@@ -88,7 +88,7 @@ class PresentationServerTest {
 
     @Test
     fun `websocket announces the session and forwards refreshes`() = testApplication {
-        val events = MutableSharedFlow<Unit>()
+        val events = MutableSharedFlow<PresentationEvent>()
         application { presentationModule(token, { snapshot }, events) }
         val wsClient = createClient { install(WebSockets) }
 
@@ -96,12 +96,43 @@ class PresentationServerTest {
             val hello = withTimeout(5.seconds) { incoming.receive() } as Frame.Text
             assertTrue(hello.readText().contains("hello"))
 
-            events.emit(Unit)
+            events.emit(PresentationEvent.Refresh)
 
             val refresh = withTimeout(5.seconds) { incoming.receive() } as Frame.Text
-            assertTrue(refresh.readText().contains("refresh"))
+            assertTrue(refresh.readText().contains("\"type\":\"refresh\""))
+        }
+    }
+
+    @Test
+    fun `websocket forwards live ink and laser events`() = testApplication {
+        val events = MutableSharedFlow<PresentationEvent>()
+        application { presentationModule(token, { snapshot }, events) }
+        val wsClient = createClient { install(WebSockets) }
+
+        wsClient.webSocket("/s/$token/ws") {
+            val hello = withTimeout(5.seconds) { incoming.receive() } as Frame.Text
+            assertTrue(hello.readText().contains("hello"))
+
+            val ink = LiveInkEvent(
+                id = "stroke-1",
+                phase = LiveInkPhase.START,
+                x = 0.25f,
+                y = 0.5f,
+                color = "#C62828",
+                width = 0.002f,
+                alpha = 1f
+            )
+            events.emit(PresentationEvent.Ink(ink))
+            val inkMessage = withTimeout(5.seconds) { incoming.receive() } as Frame.Text
+            assertTrue(inkMessage.readText().contains("\"type\":\"ink\""))
+            assertTrue(inkMessage.readText().contains("stroke-1"))
+
+            events.emit(PresentationEvent.Laser(0.4f, 0.6f, true))
+            val laserMessage = withTimeout(5.seconds) { incoming.receive() } as Frame.Text
+            assertTrue(laserMessage.readText().contains("\"type\":\"laser\""))
+            assertTrue(laserMessage.readText().contains("\"visible\":true"))
         }
     }
 }
 
-private fun emptyEvents() = kotlinx.coroutines.flow.MutableSharedFlow<Unit>()
+private fun emptyEvents() = MutableSharedFlow<PresentationEvent>()

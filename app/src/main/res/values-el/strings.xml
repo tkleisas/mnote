@@ -40,6 +40,8 @@
     <string name="presentation_starting">Εκκίνηση…</string>
     <string name="presentation_stop">Διακοπή</string>
     <string name="presentation_live">Η παρουσίαση είναι ενεργή</string>
+    <string name="laser">Λέιζερ</string>
+    <string name="laser_on">Λέιζερ ενεργό</string>
     <string name="presentation_url_hint">Ανοίξτε αυτή τη διεύθυνση σε ένα πρόγραμμα περιήγησης στο ίδιο δίκτυο:</string>
     <string name="presentation_keep_open">Μπορείτε να κλείσετε αυτό το παράθυρο και να συνεχίσετε να γράφετε. Η προβολή ανανεώνεται μετά από κάθε αποθηκευμένη πινελιά ή αλλαγή σελίδας.</string>
     <string name="presentation_error">Δεν ήταν δυνατή η έναρξη του διακομιστή παρουσίασης.</string>

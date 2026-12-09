@@ -16,16 +16,16 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import dev.mnote.app.ui.editor.InkToolConfig
-import dev.mnote.core.model.NewInkStroke
 import dev.mnote.core.model.Page
 import dev.mnote.core.model.PageViewport
 
 @Composable
-fun PageInkSurface(
+internal fun PageInkSurface(
     page: Page,
     toolConfig: InkToolConfig,
-    onStrokesFinished: (List<NewInkStroke>) -> Unit,
-    onErase: (List<ByteArray>) -> Unit,
+    callbacks: InkCallbacks,
+    liveInkEnabled: Boolean,
+    laserActive: Boolean,
     modifier: Modifier = Modifier
 ) {
     BoxWithConstraints(
@@ -58,8 +58,9 @@ fun PageInkSurface(
                 page = page,
                 pageScale = viewport.scale,
                 toolConfig = toolConfig,
-                onStrokesFinished = onStrokesFinished,
-                onErase = onErase
+                callbacks = callbacks,
+                liveInkEnabled = liveInkEnabled,
+                laserActive = laserActive
             )
         }
     }

@@ -15,6 +15,7 @@ import dev.mnote.core.model.NotebookRepository
 import dev.mnote.core.model.Page
 import dev.mnote.core.model.PageId
 import dev.mnote.core.model.PageSummary
+import dev.mnote.present.server.LiveInkEvent
 import dev.mnote.present.server.PresentationServer
 import dev.mnote.present.server.PresentationSnapshot
 import dev.mnote.present.server.PresentationSnapshotProvider
@@ -39,7 +40,8 @@ data class EditorUiState(
     val inkSizePt: Float = DEFAULT_INK_SIZE_PT,
     val error: EditorError? = null,
     val exportStatus: ExportStatus = ExportStatus.IDLE,
-    val presentation: PresentationUiState = PresentationUiState.Idle
+    val presentation: PresentationUiState = PresentationUiState.Idle,
+    val laserActive: Boolean = false
 ) {
     val toolConfig: InkToolConfig
         get() = InkToolConfig(tool, inkColorArgb, inkSizePt)
@@ -238,7 +240,7 @@ class EditorViewModel(
         if (tool != DrawingTool.ERASER) {
             lastDrawingTool = tool
         }
-        _state.update { it.copy(tool = tool) }
+        _state.update { it.copy(tool = tool, laserActive = false) }
     }
 
     fun selectColor(colorArgb: Int) {
@@ -264,6 +266,7 @@ class EditorViewModel(
     fun startPresentation() {
         if (presentationServer != null || presentationJob?.isActive == true) return
         _state.update { it.copy(presentation = PresentationUiState.Starting) }
+        _state.update { it.copy(laserActive = false) }
         presentationJob = viewModelScope.launch {
             val job = coroutineContext.job
             val server = PresentationServer(
@@ -293,7 +296,22 @@ class EditorViewModel(
         presentationJob = null
         presentationServer?.stop()
         presentationServer = null
-        _state.update { it.copy(presentation = PresentationUiState.Idle) }
+        _state.update {
+            it.copy(presentation = PresentationUiState.Idle, laserActive = false)
+        }
+    }
+
+    fun toggleLaser() {
+        if (_state.value.presentation !is PresentationUiState.Running) return
+        _state.update { it.copy(laserActive = !it.laserActive) }
+    }
+
+    fun sendLiveInk(event: LiveInkEvent) {
+        presentationServer?.broadcastLiveInk(event)
+    }
+
+    fun sendLaser(x: Float, y: Float, visible: Boolean) {
+        presentationServer?.broadcastLaser(x, y, visible)
     }
 
     private suspend fun snapshotForPresentation(): PresentationSnapshot? {

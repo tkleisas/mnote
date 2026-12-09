@@ -40,6 +40,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 
 class PresentationServer(
     private val snapshotProvider: PresentationSnapshotProvider,
@@ -50,8 +52,8 @@ class PresentationServer(
     private val _state = MutableStateFlow<PresentationServerState>(PresentationServerState.Stopped)
     val state: StateFlow<PresentationServerState> = _state.asStateFlow()
 
-    private val refreshEvents = MutableSharedFlow<Unit>(
-        extraBufferCapacity = 1,
+    private val events = MutableSharedFlow<PresentationEvent>(
+        extraBufferCapacity = EVENT_BUFFER,
         onBufferOverflow = kotlinx.coroutines.channels.BufferOverflow.DROP_OLDEST
     )
     private val startMutex = Mutex()
@@ -78,7 +80,7 @@ class PresentationServer(
             token = token
         )
         val newEngine = embeddedServer(CIO, host = "0.0.0.0", port = port) {
-            presentationModule(token, snapshotProvider, refreshEvents)
+            presentationModule(token, snapshotProvider, events)
         }
 
         runCatching {
@@ -101,20 +103,29 @@ class PresentationServer(
     }
 
     fun notifyPageChanged() {
-        refreshEvents.tryEmit(Unit)
+        events.tryEmit(PresentationEvent.Refresh)
+    }
+
+    fun broadcastLiveInk(event: LiveInkEvent) {
+        events.tryEmit(PresentationEvent.Ink(event))
+    }
+
+    fun broadcastLaser(x: Float, y: Float, visible: Boolean) {
+        events.tryEmit(PresentationEvent.Laser(x, y, visible))
     }
 
     companion object {
         const val DEFAULT_PORT: Int = 8080
         private const val STOP_GRACE_MILLIS = 500L
         private const val STOP_TIMEOUT_MILLIS = 1_000L
+        private const val EVENT_BUFFER = 256
     }
 }
 
 internal fun Application.presentationModule(
     token: String,
     snapshotProvider: PresentationSnapshotProvider,
-    refreshEvents: SharedFlow<Unit>
+    events: SharedFlow<PresentationEvent>
 ) {
     install(WebSockets) {
         pingPeriod = 15.seconds
@@ -139,7 +150,7 @@ internal fun Application.presentationModule(
                     close(CloseReason(CloseReason.Codes.VIOLATED_POLICY, "Invalid token"))
                     return@webSocket
                 }
-                servePresentation(refreshEvents)
+                servePresentation(events)
             }
         }
     }
@@ -171,11 +182,11 @@ private suspend fun ApplicationCall.respondSnapshotOrNotFound(
     respondBytes(snapshot.bytes, ContentType.parse(snapshot.mimeType))
 }
 
-private suspend fun DefaultWebSocketServerSession.servePresentation(refreshEvents: SharedFlow<Unit>) {
+private suspend fun DefaultWebSocketServerSession.servePresentation(events: SharedFlow<PresentationEvent>) {
     send(Frame.Text("""{"type":"hello"}"""))
-    val refreshes = launch {
-        refreshEvents.collect {
-            send(Frame.Text("""{"type":"refresh"}"""))
+    val eventSender = launch {
+        events.collect { event ->
+            send(Frame.Text(PRESENTATION_JSON.encodeToString(PresentationEvent.serializer(), event)))
         }
     }
     try {
@@ -185,9 +196,11 @@ private suspend fun DefaultWebSocketServerSession.servePresentation(refreshEvent
             }
         }
     } finally {
-        refreshes.cancel()
+        eventSender.cancel()
     }
 }
+
+private val PRESENTATION_JSON = Json { classDiscriminator = "type" }
 
 private const val TOKEN_BYTES = 18
 

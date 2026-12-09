@@ -22,7 +22,13 @@ tablet and serve a real page to a PC browser without installing anything there.
 - Serve the viewer as bundled HTML from the server module. It reconnects with
   exponential backoff and refetches the snapshot when the page changes.
 - Send a WebSocket `refresh` event after page selection, page addition, ink
-  save, and erase. Live ink, laser, and presenter view are deferred.
+  save, and erase.
+- Observe the page pointer stream without consuming it and send normalised,
+  vector live-ink points to the viewer. The committed snapshot replaces the
+  overlay after the save round trip.
+- Add a presenter laser mode. Pressing and holding on the page moves a red dot
+  in the viewer; it stays until pointer-up, socket loss, or page refresh rather
+  than fading on an idle timer.
 - Show the LAN URL in the tablet dialog; QR pairing and the accept prompt are
   deferred.
 
@@ -35,7 +41,9 @@ tablet and serve a real page to a PC browser without installing anything there.
 - The in-app browser loaded the snapshot, reported **Connected**, and refreshed
   after switching pages on the tablet.
 - Ktor test-host tests cover viewer routing, token rejection, snapshot content,
-  and the WebSocket hello/refresh sequence.
+  and the WebSocket hello, refresh, live-ink, and laser sequence.
+- Live ink points arrived as JSON at pointer rate during a tablet stroke; the
+  laser dot was visible in the viewer while the pointer was held.
 - The page painter is shared with PDF export; the snapshot and PDF now use the
   same background and vector-ink drawing code.
 
@@ -54,7 +62,8 @@ tablet and serve a real page to a PC browser without installing anything there.
 
 ## Deferred
 
-- Live ink and laser pointer over the WebSocket.
 - Presenter view, next-page preload, blank/black controls.
 - QR code, explicit accept prompt, multiple viewers, reconnect/resync protocol.
 - Hotspot/USB fallbacks and venue-Wi-Fi testing.
+- Pressure/tilt-accurate live ink; the PoC overlay uses a nominal stroke width
+  until the committed snapshot replaces it.

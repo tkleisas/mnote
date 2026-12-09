@@ -28,8 +28,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.mnote.app.R
 import dev.mnote.app.export.NotebookPdfExporter
+import dev.mnote.app.ui.editor.ink.InkCallbacks
 import dev.mnote.app.ui.editor.ink.PageInkSurface
-import dev.mnote.core.model.NewInkStroke
 import dev.mnote.core.model.NotebookId
 import dev.mnote.core.model.NotebookRepository
 import dev.mnote.core.model.PageId
@@ -71,6 +71,7 @@ fun EditorScreen(
             onBack = stopAndBack,
             onPages = { showPages = true },
             onPresent = { showPresentation = true },
+            onLaser = viewModel::toggleLaser,
             onExport = { exportLauncher.launch(suggestedPdfName(state.notebookTitle)) }
         )
     )
@@ -95,6 +96,7 @@ private data class EditorChrome(
     val onBack: () -> Unit,
     val onPages: () -> Unit,
     val onPresent: () -> Unit,
+    val onLaser: () -> Unit,
     val onExport: () -> Unit
 )
 
@@ -112,10 +114,9 @@ private fun EditorContent(
         topBar = {
             EditorTopBar(
                 title = state.notebookTitle,
-                onBack = chrome.onBack,
-                onPages = chrome.onPages,
-                onPresent = chrome.onPresent,
-                onExport = chrome.onExport
+                chrome = chrome,
+                showLaser = state.presentation is PresentationUiState.Running,
+                laserActive = state.laserActive
             )
         },
         snackbarHost = { SnackbarHost(snackbarHostState) },
@@ -130,9 +131,7 @@ private fun EditorContent(
     ) { padding ->
         EditorBody(
             state = state,
-            onRetry = viewModel::load,
-            onStrokesFinished = viewModel::saveStrokes,
-            onErase = viewModel::eraseStrokes,
+            viewModel = viewModel,
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
@@ -180,13 +179,7 @@ private fun PresentationHost(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun EditorTopBar(
-    title: String,
-    onBack: () -> Unit,
-    onPages: () -> Unit,
-    onPresent: () -> Unit,
-    onExport: () -> Unit
-) {
+private fun EditorTopBar(title: String, chrome: EditorChrome, showLaser: Boolean, laserActive: Boolean) {
     TopAppBar(
         title = {
             Text(
@@ -194,18 +187,32 @@ private fun EditorTopBar(
             )
         },
         navigationIcon = {
-            TextButton(onClick = onBack) {
+            TextButton(onClick = chrome.onBack) {
                 Text(stringResource(R.string.back))
             }
         },
         actions = {
-            TextButton(onClick = onPresent) {
+            if (showLaser) {
+                TextButton(onClick = chrome.onLaser) {
+                    Text(
+                        text = stringResource(
+                            if (laserActive) R.string.laser_on else R.string.laser
+                        ),
+                        color = if (laserActive) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.onSurface
+                        }
+                    )
+                }
+            }
+            TextButton(onClick = chrome.onPresent) {
                 Text(stringResource(R.string.present))
             }
-            TextButton(onClick = onPages) {
+            TextButton(onClick = chrome.onPages) {
                 Text(stringResource(R.string.pages_title))
             }
-            TextButton(onClick = onExport) {
+            TextButton(onClick = chrome.onExport) {
                 Text(stringResource(R.string.export_pdf))
             }
         }
@@ -213,13 +220,7 @@ private fun EditorTopBar(
 }
 
 @Composable
-private fun EditorBody(
-    state: EditorUiState,
-    onRetry: () -> Unit,
-    onStrokesFinished: (List<NewInkStroke>) -> Unit,
-    onErase: (List<ByteArray>) -> Unit,
-    modifier: Modifier = Modifier
-) {
+private fun EditorBody(state: EditorUiState, viewModel: EditorViewModel, modifier: Modifier = Modifier) {
     Box(modifier = modifier) {
         val page = state.page
         when {
@@ -228,15 +229,21 @@ private fun EditorBody(
             )
 
             page == null -> EditorLoadFailure(
-                onRetry = onRetry,
+                onRetry = viewModel::load,
                 modifier = Modifier.align(Alignment.Center)
             )
 
             else -> PageInkSurface(
                 page = page,
                 toolConfig = state.toolConfig,
-                onStrokesFinished = onStrokesFinished,
-                onErase = onErase,
+                callbacks = InkCallbacks(
+                    onStrokesFinished = viewModel::saveStrokes,
+                    onErase = viewModel::eraseStrokes,
+                    onLiveInk = viewModel::sendLiveInk,
+                    onLaser = viewModel::sendLaser
+                ),
+                liveInkEnabled = state.presentation is PresentationUiState.Running,
+                laserActive = state.laserActive,
                 modifier = Modifier.fillMaxSize()
             )
         }

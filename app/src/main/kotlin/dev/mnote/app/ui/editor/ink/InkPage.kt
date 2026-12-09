@@ -31,15 +31,15 @@ internal fun InkPage(
     page: Page,
     pageScale: Float,
     toolConfig: InkToolConfig,
-    onStrokesFinished: (List<NewInkStroke>) -> Unit,
-    onErase: (List<ByteArray>) -> Unit
+    callbacks: InkCallbacks,
+    liveInkEnabled: Boolean,
+    laserActive: Boolean
 ) {
     val finishedStrokes = remember(page.id) {
         mutableStateListOf<Stroke>().apply {
             addAll(page.inkStrokes.mapNotNull { it.toInkStroke() })
         }
     }
-    val renderer = remember { CanvasStrokeRenderer.create() }
     val brush = remember(toolConfig) {
         createBrush(
             tool = toolConfig.tool,
@@ -47,41 +47,67 @@ internal fun InkPage(
             sizePt = toolConfig.sizePt
         )
     }
+    val liveInkCallback = rememberUpdatedState(callbacks.onLiveInk)
+    val laserCallback = rememberUpdatedState(callbacks.onLaser)
+    val observer = if (
+        liveInkEnabled &&
+        !laserActive &&
+        toolConfig.tool != DrawingTool.ERASER
+    ) {
+        Modifier.liveInkObserver(page.spec.widthPt, toolConfig) { event ->
+            liveInkCallback.value(event)
+        }
+    } else {
+        Modifier
+    }
+
+    Box(modifier = Modifier.fillMaxSize().then(observer)) {
+        DryInkCanvas(
+            page = page,
+            pageScale = pageScale,
+            strokes = finishedStrokes
+        )
+
+        when {
+            laserActive -> LaserOverlay { x, y, visible ->
+                laserCallback.value(x, y, visible)
+            }
+
+            toolConfig.tool == DrawingTool.ERASER -> EraserOverlay(
+                pageScale = pageScale,
+                strokes = finishedStrokes,
+                onErase = callbacks.onErase
+            )
+
+            else -> InkAuthoringLayer(
+                pageScale = pageScale,
+                brush = brush,
+                finishedStrokes = finishedStrokes,
+                onStrokesFinished = callbacks.onStrokesFinished
+            )
+        }
+    }
+}
+
+@Composable
+private fun DryInkCanvas(page: Page, pageScale: Float, strokes: List<Stroke>) {
+    val renderer = remember { CanvasStrokeRenderer.create() }
     val dryInkMatrix = remember(pageScale) {
         android.graphics.Matrix().apply {
             setScale(pageScale, pageScale)
         }
     }
+    Canvas(modifier = Modifier.fillMaxSize()) {
+        drawPageBackground(template = page.background, pageScale = pageScale)
 
-    Box(modifier = Modifier.fillMaxSize()) {
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            drawPageBackground(template = page.background, pageScale = pageScale)
-
-            // Ink renders dry geometry in stroke/page space. The canvas must
-            // receive the page-to-screen transform as well as the renderer;
-            // otherwise finished strokes are drawn at page-unit size and
-            // collapse toward the page origin.
-            val nativeCanvas = drawContext.canvas.nativeCanvas
-            finishedStrokes.forEach { stroke ->
-                nativeCanvas.withMatrix(dryInkMatrix) {
-                    renderer.draw(this, stroke, dryInkMatrix)
-                }
+        // Ink renders dry geometry in stroke/page space. The canvas must receive
+        // the page-to-screen transform as well as the renderer; otherwise
+        // finished strokes draw at page-unit size and collapse toward the origin.
+        val nativeCanvas = drawContext.canvas.nativeCanvas
+        strokes.forEach { stroke ->
+            nativeCanvas.withMatrix(dryInkMatrix) {
+                renderer.draw(this, stroke, dryInkMatrix)
             }
-        }
-
-        if (toolConfig.tool == DrawingTool.ERASER) {
-            EraserOverlay(
-                pageScale = pageScale,
-                strokes = finishedStrokes,
-                onErase = onErase
-            )
-        } else {
-            InkAuthoringLayer(
-                pageScale = pageScale,
-                brush = brush,
-                finishedStrokes = finishedStrokes,
-                onStrokesFinished = onStrokesFinished
-            )
         }
     }
 }
