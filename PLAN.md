@@ -271,13 +271,15 @@ the editor mutation/history path is page-scoped. Composite undo uses one
 repository transaction. Rendering follows the stored global z-order.
 
 - [x] Previous/next/add page navigator with page position.
-- [x] Page-switch guards for ink save/erase and generation-guarded page loads.
+- [x] Page-switch guards for ink save/erase and a serialized page-command queue.
 - [x] Page-race regression tests.
 - [x] Atomic composite undo/redo repository transaction.
 - [x] Interleaved global z-order in the shared page painter.
 - [x] Archive entry bounds and PDF import pixel/PNG budgets.
 - [x] Recognition service injected from `AppContainer`; no service locator.
 - [x] CI release build, SDK/doc consistency pass.
+- [x] Serialized page-command queue for load/select/add/delete/duplicate/move.
+- [x] Boundary tests for archive expansion, PDF budgets, and atomic rollback.
 - [ ] Stream archive import/export and move images to content-addressed assets.
 - [ ] Split the remaining large editor/geometry/repository files further.
 

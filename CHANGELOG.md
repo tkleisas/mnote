@@ -7,6 +7,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.11.1] - 2026-12-10
+
+### Fixed
+
+- Page-changing operations are now serialized through one FIFO command queue.
+  Add, delete, duplicate, load, select, and move completions apply in order, so
+  an older page operation cannot replace a newer selection.
+- Documented that the interactive editor still uses type-layered composables
+  while the shared page painter uses global z-order; the editor divergence is
+  now explicit rather than claimed as fixed.
+
+### Added
+
+- Shared-painter z-order regression test with interleaved image, ink, geometry,
+  and math items.
+- Archive expansion-limit tests for unexpected entries, per-entry limits, and
+  total-expansion limits.
+- PDF import pixel/PNG budget tests.
+- Failure-injection test proving `replacePageInkAndShapes` rolls back the
+  original ink and geometry when restoration fails.
+
+### Notes
+
+- Archive and PDF imports remain in-memory but bounded; full streaming and a
+  content-addressed image store remain scalability follow-ups.
+
 ## [0.11.0] - 2026-12-09
 
 ### Added
