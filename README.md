@@ -5,7 +5,7 @@ mathematical and geometric notes. It is stylus-first, supports typed LaTeX math
 authoring, and is designed to present notes to a Windows or Linux PC through a
 browser on the local network — no cloud account and no companion app required.
 
-**Status:** math-authoring beta (`0.9.3`). Notebooks, pages,
+**Status:** math-authoring beta (`0.9.4`). Notebooks, pages,
 pen/highlighter/eraser, lasso selection with move/delete, undo/redo, page
 zoom/pan, page add/duplicate/delete/reorder with thumbnails, notebook
 rename/delete, page-background templates, a first-run welcome state, a fit-scale
@@ -80,6 +80,11 @@ committed.
 - [Testing strategy](docs/testing.md)
 - [Localisation](docs/localization.md)
 - [Architecture decision records](docs/adr)
+
+## Credits
+
+- Software engineer: DeepSeek V4.1 Flash (AI agent)
+- Project manager, designer, QA: Tasos Kleisas
 
 ## Contributing
 

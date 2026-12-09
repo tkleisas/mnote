@@ -33,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.core.content.pm.PackageInfoCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.mnote.app.R
@@ -97,6 +98,10 @@ private fun SettingsContent(state: SettingsUiState, viewModel: SettingsViewModel
         HorizontalDivider()
         Spacer(modifier = Modifier.height(24.dp))
         ChromeSettings(state = state, viewModel = viewModel)
+        Spacer(modifier = Modifier.height(24.dp))
+        HorizontalDivider()
+        Spacer(modifier = Modifier.height(24.dp))
+        AboutSettings()
         DeveloperSettings()
     }
 }
@@ -245,6 +250,44 @@ private fun ChromeChoiceSettings(state: SettingsUiState, viewModel: SettingsView
             label = stringResource(mode.labelRes()),
             selected = state.chrome.notebookChipMode == mode,
             onClick = { viewModel.setNotebookChipMode(mode) }
+        )
+    }
+}
+
+@Composable
+private fun AboutSettings() {
+    val context = LocalContext.current
+    val version = remember(context) {
+        runCatching {
+            val info = context.packageManager.getPackageInfo(context.packageName, 0)
+            (info.versionName ?: "?") to PackageInfoCompat.getLongVersionCode(info)
+        }.getOrDefault("?" to 0L)
+    }
+
+    SettingsSection(title = stringResource(R.string.about_title)) {
+        Text(
+            text = stringResource(R.string.about_version, version.first, version.second),
+            style = MaterialTheme.typography.bodyLarge
+        )
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(
+            text = stringResource(R.string.about_license),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(modifier = Modifier.height(12.dp))
+        Text(
+            text = stringResource(R.string.about_credits_title),
+            style = MaterialTheme.typography.titleSmall
+        )
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(
+            text = stringResource(R.string.about_credit_software),
+            style = MaterialTheme.typography.bodyMedium
+        )
+        Text(
+            text = stringResource(R.string.about_credit_product),
+            style = MaterialTheme.typography.bodyMedium
         )
     }
 }
