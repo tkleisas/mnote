@@ -5,13 +5,14 @@ mathematical and geometric notes. It is stylus-first, supports typed LaTeX math
 authoring, and is designed to present notes to a Windows or Linux PC through a
 browser on the local network — no cloud account and no companion app required.
 
-**Status:** editor and presentation beta. Notebooks, pages,
+**Status:** math-authoring beta (`0.4.0`). Notebooks, pages,
 pen/highlighter/eraser, lasso selection with move/delete, undo/redo, page
 zoom/pan, page add/duplicate/delete/reorder with thumbnails, notebook
 rename/delete, page-background templates, a first-run welcome state, a fit-scale
 dry-ink cache, a debug 1,000-stroke render benchmark, and vector PDF export are
-in place. The M0
-math bake-off selected `huarangmeng/latex` 1.7.6. A token-protected browser
+in place. Typed LaTeX math blocks with live preview, Greek symbols, drag-to-move,
+and path-based vector rendering in the editor, PDF, and presentation are in
+place, using `huarangmeng/latex` 1.7.6. A token-protected browser
 viewer now serves live page snapshots, vector live ink, a laser pointer, QR
 pairing, explicit tablet approval, and reconnect/resync from the tablet, with a
 presenter bar for timing, navigation, speaker notes, and blank/black screens,

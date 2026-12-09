@@ -7,6 +7,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-09
+
+### Added
+
+- Typed LaTeX math blocks as first-class page items. Each block keeps its LaTeX
+  source as the authoritative data and caches the renderer's path-based SVG for
+  screen, PDF, and presentation rendering.
+- Math insertion and editing dialog with live preview, a Greek and algebra
+  symbol palette, render-error feedback, and delete support. `\text{}` covers
+  mixed text and math inside a formula.
+- Drag-to-move math blocks on the page, with page-bound clamping and automatic
+  thumbnail and presentation refresh after insert, update, move, or delete.
+- Vector math rendering in the editor, PDF export, and presentation snapshots
+  through the shared page painter. Exported PDFs contain no rasterised formula
+  images.
+- SQLite persistence for math items with CBOR payloads, repository append,
+  update, and delete operations, and payload/repository/ViewModel tests.
+- Instrumentation coverage for SVG path and line rendering, page-position
+  scaling and clipping, math block tap-to-edit and drag-to-move, and Greek text
+  plus Greek-symbol vector export.
+
 ## [0.3.0] - 2026-12-09
 
 ### Added

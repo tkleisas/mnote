@@ -96,13 +96,18 @@ tests are in place. Chrome-mode review is deferred until after longer use.
 
 ### 0.4.0 — math
 
-Target: 4–6 weeks.
+Completed. Math blocks are stored as page items with LaTeX source and a cached
+path-based SVG, edited with live preview and a symbol palette, moved by drag,
+and rendered through the shared page painter in the editor, PDF export, and
+presentation snapshots. Greek symbols and Greek `\text{}` runs are covered by an
+instrumented vector-export test. Standalone typed-text page items remain future
+work; `\text{}` covers mixed text inside formulas for now.
 
-- Math page-item model and persistence.
-- Insert/edit LaTeX blocks with live preview.
-- Symbol palette and text blocks.
-- Render math in the editor, PDF, and presentation snapshots.
-- Verify Greek and mixed text/math coverage.
+- [x] Math page-item model and persistence.
+- [x] Insert/edit LaTeX blocks with live preview.
+- [x] Symbol palette and `\text{}` mixed text/math.
+- [x] Render math in the editor, PDF, and presentation snapshots.
+- [x] Verify Greek and mixed text/math coverage.
 
 ### 0.5.0 — geometry
 
