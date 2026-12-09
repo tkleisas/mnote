@@ -148,12 +148,14 @@ not required for v1. No proprietary recogniser enters the core build.
 
 Geometry v1 is static construction plus snapping and measurement: line/arrow,
 rectangle, ellipse/circle, polygon, arc, angle, point, label; grid/point/
-intersection/H-V/angle snapping; derived measurements; selection move/scale and
-delete; and shared vector rendering in the editor, PDF, and presentation. Shapes
-are persisted page items and share the ink undo/redo history. Dedicated ruler,
-protractor, and compass overlays, rotation, and rough-shape recognition are 0.5.x
-follow-ups; dynamic constraints remain post-v1. See
-[ADR 0010](adr/0010-geometry-model.md).
+intersection/H-V/angle snapping; derived measurements; selection move, uniform
+scale, rotation, duplication, and delete; and shared vector rendering in the
+editor, PDF, and presentation. Shapes are persisted page items and share the ink
+undo/redo history. Editor-only ruler/protractor guides and conservative
+single-stroke line/rectangle/ellipse recognition complete the authoring loop;
+dynamic constraints remain post-v1. See
+[ADR 0010](adr/0010-geometry-model.md) and
+[ADR 0012](adr/0012-geometry-polish.md).
 
 ## Localisation
 

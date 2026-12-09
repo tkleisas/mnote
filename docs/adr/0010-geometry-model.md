@@ -46,9 +46,9 @@ GeoGebra-scale behaviour are explicitly post-v1.
 
 ## Consequences
 
-- Rectangles and ellipses are axis-aligned; rotation is not part of the 0.5.0
-  selection transform. Lines, polygons, arcs, and angles can already represent
-  arbitrary orientation.
+- Rectangles and ellipses gained an explicit rotation field and selection
+  rotation in 0.7.0; see [ADR 0012](0012-geometry-polish.md). Their persisted
+  corner points remain the unrotated box.
 - There is no dynamic constraint graph. Moving one shape does not update related
   shapes, and intersection snap points are candidates, not persistent
   constraints.
