@@ -107,7 +107,11 @@
     <string name="tool_highlighter">Υπογραμμιστής</string>
     <string name="tool_eraser">Γόμα</string>
     <string name="tool_lasso">Λάσο</string>
+    <string name="tool_pan">Μετακίνηση σελίδας</string>
     <string name="delete_selection">Διαγραφή επιλογής</string>
+    <string name="zoom_in">Μεγέθυνση</string>
+    <string name="zoom_out">Σμίκρυνση</string>
+    <string name="zoom_fit">Προσαρμογή σελίδας</string>
     <string name="color_black">Μαύρο</string>
     <string name="color_red">Κόκκινο</string>
     <string name="color_blue">Μπλε</string>

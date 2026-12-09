@@ -51,7 +51,8 @@ data class EditorUiState(
     val nextPagePreview: ByteArray? = null,
     val canUndo: Boolean = false,
     val canRedo: Boolean = false,
-    val inkHistoryRevision: Int = 0
+    val inkHistoryRevision: Int = 0,
+    val pageView: PageViewState = PageViewState()
 ) {
     val toolConfig: InkToolConfig
         get() = InkToolConfig(tool, inkColorArgb, inkSizePt)
@@ -445,6 +446,31 @@ class EditorViewModel(
         }
     }
 
+    fun zoomIn() {
+        _state.update { it.copy(pageView = it.pageView.zoomIn()) }
+    }
+
+    fun zoomOut() {
+        _state.update { it.copy(pageView = it.pageView.zoomOut()) }
+    }
+
+    fun fitPage() {
+        _state.update { it.copy(pageView = it.pageView.fit()) }
+    }
+
+    fun setPageView(view: PageViewState) {
+        _state.update {
+            it.copy(
+                pageView = view.copy(
+                    zoom = view.zoom.coerceIn(
+                        PageViewState.MIN_ZOOM,
+                        PageViewState.MAX_ZOOM
+                    )
+                )
+            )
+        }
+    }
+
     fun selectTool(tool: DrawingTool) {
         if (tool == DrawingTool.PEN || tool == DrawingTool.HIGHLIGHTER) {
             lastDrawingTool = tool
@@ -461,7 +487,8 @@ class EditorViewModel(
                 // A colour has no effect on the eraser or lasso. Selecting one
                 // is an intent to draw again, so restore the last drawing tool.
                 tool = if (current.tool == DrawingTool.ERASER ||
-                    current.tool == DrawingTool.LASSO
+                    current.tool == DrawingTool.LASSO ||
+                    current.tool == DrawingTool.PAN
                 ) {
                     lastDrawingTool
                 } else {
@@ -478,7 +505,8 @@ class EditorViewModel(
             current.copy(
                 inkSizePt = sizePt,
                 tool = if (current.tool == DrawingTool.ERASER ||
-                    current.tool == DrawingTool.LASSO
+                    current.tool == DrawingTool.LASSO ||
+                    current.tool == DrawingTool.PAN
                 ) {
                     lastDrawingTool
                 } else {

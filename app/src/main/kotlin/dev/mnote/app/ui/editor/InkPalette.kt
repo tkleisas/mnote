@@ -67,6 +67,7 @@ internal fun DrawingTool.labelRes(): Int = when (this) {
     DrawingTool.HIGHLIGHTER -> R.string.tool_highlighter
     DrawingTool.ERASER -> R.string.tool_eraser
     DrawingTool.LASSO -> R.string.tool_lasso
+    DrawingTool.PAN -> R.string.tool_pan
 }
 
 internal fun colorLabelRes(colorArgb: Int): Int = when (colorArgb) {

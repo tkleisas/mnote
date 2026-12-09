@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -55,6 +56,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import dev.mnote.app.R
@@ -64,6 +66,8 @@ import dev.mnote.app.settings.PaletteSide
 import dev.mnote.app.ui.editor.chrome.ChromePlacement
 import dev.mnote.app.ui.editor.chrome.PlacementBounds
 import kotlin.math.roundToInt
+
+private const val TOOLS_PER_ROW = 3
 
 @Composable
 internal fun ToolPaletteHost(
@@ -298,6 +302,45 @@ private fun ExpandedPalette(
                 )
             }
         }
+        ZoomControls(percent = state.pageView.zoomPercent, zoom = actions.zoom)
+    }
+}
+
+@Composable
+private fun ZoomControls(percent: Int, zoom: ZoomActions) {
+    val zoomIn = stringResource(R.string.zoom_in)
+    val zoomOut = stringResource(R.string.zoom_out)
+    val zoomFit = stringResource(R.string.zoom_fit)
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        TextButton(
+            onClick = zoom.onZoomOut,
+            enabled = percent > 100,
+            modifier = Modifier.semantics { contentDescription = zoomOut },
+            contentPadding = PaddingValues(horizontal = 8.dp)
+        ) {
+            Text("−")
+        }
+        Text(
+            text = "$percent%",
+            modifier = Modifier.widthIn(min = 48.dp),
+            style = MaterialTheme.typography.labelMedium,
+            textAlign = TextAlign.Center
+        )
+        TextButton(
+            onClick = zoom.onZoomIn,
+            enabled = percent < (PageViewState.MAX_ZOOM * 100).toInt(),
+            modifier = Modifier.semantics { contentDescription = zoomIn },
+            contentPadding = PaddingValues(horizontal = 8.dp)
+        ) {
+            Text("+")
+        }
+        TextButton(
+            onClick = zoom.onFit,
+            enabled = percent > 100,
+            modifier = Modifier.semantics { contentDescription = zoomFit }
+        ) {
+            Text("⤢")
+        }
     }
 }
 
@@ -340,13 +383,17 @@ private fun PaletteHeader(
 
 @Composable
 private fun PaletteToolChips(toolConfig: InkToolConfig, actions: PaletteActions) {
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        DrawingTool.entries.forEach { tool ->
-            ToolChip(
-                tool = tool,
-                selected = tool == toolConfig.tool,
-                onClick = { actions.ink.onToolSelected(tool) }
-            )
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        DrawingTool.entries.chunked(TOOLS_PER_ROW).forEach { tools ->
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                tools.forEach { tool ->
+                    ToolChip(
+                        tool = tool,
+                        selected = tool == toolConfig.tool,
+                        onClick = { actions.ink.onToolSelected(tool) }
+                    )
+                }
+            }
         }
     }
 }
@@ -379,111 +426,6 @@ private fun ToolChip(tool: DrawingTool, selected: Boolean, onClick: () -> Unit) 
         Box(contentAlignment = Alignment.Center) {
             ToolGlyph(tool = tool, tint = tint)
         }
-    }
-}
-
-@Composable
-private fun ToolGlyph(tool: DrawingTool, tint: Color) {
-    Canvas(modifier = Modifier.size(30.dp)) {
-        when (tool) {
-            DrawingTool.PEN -> drawPenGlyph(tint)
-            DrawingTool.HIGHLIGHTER -> drawHighlighterGlyph(tint)
-            DrawingTool.ERASER -> drawEraserGlyph(tint)
-            DrawingTool.LASSO -> drawLassoGlyph(tint)
-        }
-    }
-}
-
-private fun DrawScope.drawPenGlyph(tint: Color) {
-    val width = size.width
-    val height = size.height
-    rotate(degrees = -45f) {
-        drawRoundRect(
-            color = tint.copy(alpha = 0.25f),
-            topLeft = Offset(width * 0.26f, height * 0.43f),
-            size = Size(width * 0.44f, height * 0.14f),
-            cornerRadius = CornerRadius(2.dp.toPx())
-        )
-        drawRect(
-            color = tint,
-            topLeft = Offset(width * 0.70f, height * 0.42f),
-            size = Size(width * 0.12f, height * 0.16f)
-        )
-        val nib = Path().apply {
-            moveTo(width * 0.82f, height * 0.42f)
-            lineTo(width * 0.94f, height * 0.50f)
-            lineTo(width * 0.82f, height * 0.58f)
-            close()
-        }
-        drawPath(path = nib, color = tint)
-    }
-}
-
-private fun DrawScope.drawHighlighterGlyph(tint: Color) {
-    val width = size.width
-    val height = size.height
-    rotate(degrees = -45f) {
-        drawRoundRect(
-            color = tint.copy(alpha = 0.35f),
-            topLeft = Offset(width * 0.18f, height * 0.37f),
-            size = Size(width * 0.50f, height * 0.26f),
-            cornerRadius = CornerRadius(3.dp.toPx())
-        )
-        drawRect(
-            color = tint,
-            topLeft = Offset(width * 0.68f, height * 0.40f),
-            size = Size(width * 0.16f, height * 0.20f)
-        )
-    }
-    drawLine(
-        color = tint.copy(alpha = 0.35f),
-        start = Offset(width * 0.12f, height * 0.86f),
-        end = Offset(width * 0.52f, height * 0.86f),
-        strokeWidth = 4.dp.toPx(),
-        cap = StrokeCap.Round
-    )
-}
-
-private fun DrawScope.drawLassoGlyph(tint: Color) {
-    drawOval(
-        color = tint,
-        topLeft = Offset(size.width * 0.16f, size.height * 0.18f),
-        size = Size(size.width * 0.56f, size.height * 0.48f),
-        style = Stroke(width = 2.4.dp.toPx())
-    )
-    drawLine(
-        color = tint,
-        start = Offset(size.width * 0.58f, size.height * 0.62f),
-        end = Offset(size.width * 0.82f, size.height * 0.86f),
-        strokeWidth = 2.4.dp.toPx(),
-        cap = StrokeCap.Round
-    )
-}
-
-private fun DrawScope.drawEraserGlyph(tint: Color) {
-    val width = size.width
-    val height = size.height
-    val stroke = 2.4.dp.toPx()
-    rotate(degrees = -25f) {
-        drawRoundRect(
-            color = tint.copy(alpha = 0.2f),
-            topLeft = Offset(width * 0.18f, height * 0.38f),
-            size = Size(width * 0.64f, height * 0.30f),
-            cornerRadius = CornerRadius(4.dp.toPx())
-        )
-        drawRoundRect(
-            color = tint,
-            topLeft = Offset(width * 0.18f, height * 0.38f),
-            size = Size(width * 0.64f, height * 0.30f),
-            cornerRadius = CornerRadius(4.dp.toPx()),
-            style = Stroke(width = stroke)
-        )
-        drawLine(
-            color = tint,
-            start = Offset(width * 0.50f, height * 0.38f),
-            end = Offset(width * 0.50f, height * 0.68f),
-            strokeWidth = stroke
-        )
     }
 }
 

@@ -1,6 +1,9 @@
 package dev.mnote.app.ui.editor.ink
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -17,6 +20,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Matrix
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
 import androidx.core.graphics.withMatrix
 import androidx.ink.authoring.compose.InProgressStrokes
 import androidx.ink.brush.Brush
@@ -38,7 +43,8 @@ internal fun InkPage(
     pageScale: Float,
     toolConfig: InkToolConfig,
     callbacks: InkCallbacks,
-    options: InkPageOptions
+    options: InkPageOptions,
+    onPan: (Float, Float) -> Unit
 ) {
     val finishedStrokes = remember(page.id) {
         mutableStateListOf<Stroke>().apply {
@@ -107,6 +113,11 @@ internal fun InkPage(
                 onStateChange = { lassoState = it }
             )
 
+            toolConfig.tool == DrawingTool.PAN -> PanOverlay(
+                pageScale = pageScale,
+                onPan = onPan
+            )
+
             else -> InkAuthoringLayer(
                 pageScale = pageScale,
                 brush = brush,
@@ -118,6 +129,26 @@ internal fun InkPage(
 }
 
 private fun isLiveInkTool(tool: DrawingTool): Boolean = tool == DrawingTool.PEN || tool == DrawingTool.HIGHLIGHTER
+
+@Composable
+private fun PanOverlay(pageScale: Float, onPan: (Float, Float) -> Unit) {
+    val currentOnPan by rememberUpdatedState(onPan)
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .pointerInput(pageScale) {
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    drag(down.id) { change ->
+                        val delta = change.positionChange()
+                        currentOnPan(delta.x / pageScale, delta.y / pageScale)
+                        change.consume()
+                    }
+                    down.consume()
+                }
+            }
+    )
+}
 
 @Composable
 private fun LassoLayer(

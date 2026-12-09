@@ -4,7 +4,8 @@ enum class DrawingTool {
     PEN,
     HIGHLIGHTER,
     ERASER,
-    LASSO
+    LASSO,
+    PAN
 }
 
 data class InkToolConfig(val tool: DrawingTool, val colorArgb: Int, val sizePt: Float)

@@ -6,8 +6,11 @@ internal data class PaletteActions(
     val onExpandedChange: (Boolean) -> Unit,
     val ink: InkActions,
     val placement: PlacementActions,
-    val history: HistoryActions
+    val history: HistoryActions,
+    val zoom: ZoomActions
 )
+
+internal data class ZoomActions(val onZoomIn: () -> Unit, val onZoomOut: () -> Unit, val onFit: () -> Unit)
 
 internal data class InkActions(
     val onToolSelected: (DrawingTool) -> Unit,

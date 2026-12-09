@@ -107,7 +107,11 @@
     <string name="tool_highlighter">Highlighter</string>
     <string name="tool_eraser">Eraser</string>
     <string name="tool_lasso">Lasso</string>
+    <string name="tool_pan">Move page</string>
     <string name="delete_selection">Delete selection</string>
+    <string name="zoom_in">Zoom in</string>
+    <string name="zoom_out">Zoom out</string>
+    <string name="zoom_fit">Fit page</string>
     <string name="color_black">Black</string>
     <string name="color_red">Red</string>
     <string name="color_blue">Blue</string>

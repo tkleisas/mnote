@@ -319,6 +319,11 @@ private fun paletteActions(
     history = HistoryActions(
         onUndo = viewModel::undo,
         onRedo = viewModel::redo
+    ),
+    zoom = ZoomActions(
+        onZoomIn = viewModel::zoomIn,
+        onZoomOut = viewModel::zoomOut,
+        onFit = viewModel::fitPage
     )
 )
 
@@ -504,6 +509,8 @@ private fun EditorBody(
                     liveInkEnabled = state.presentation is PresentationUiState.Running,
                     laserActive = state.laserActive,
                     inkHistoryRevision = state.inkHistoryRevision,
+                    pageView = state.pageView,
+                    onPageViewChange = viewModel::setPageView,
                     onPageAreaFractionChanged = onPageAreaFractionChanged
                 ),
                 modifier = Modifier.fillMaxSize()

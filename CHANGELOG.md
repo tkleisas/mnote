@@ -16,6 +16,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - Lasso selection with drag-to-move and delete, including undo/redo for moves.
   Moved strokes are re-encoded in place and preserve their brush, z-order, and
   identity.
+- Page zoom from 100% to 400% with 25% steps, a fit-page action, and a hand tool
+  for panning a zoomed page. The page is laid out at the zoomed size so vector
+  ink stays crisp, and panning is clamped to the page bounds.
 
 ## [0.2.0] - 2026-12-09
 
