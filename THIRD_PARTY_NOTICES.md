@@ -7,7 +7,7 @@ planned for the core build. Licences must be reviewed before adding a release.
 |---|---|---|
 | AndroidX / Jetpack Compose | Apache-2.0 | UI, lifecycle, foundation |
 | Jetpack Ink (`androidx.ink`) | Apache-2.0 | stylus ink, brushes, stroke storage |
-| Kotlin, kotlinx.coroutines, kotlinx.serialization | Apache-2.0 | language/runtime, concurrency, CBOR |
+| Kotlin, kotlinx.coroutines, kotlinx.serialization | Apache-2.0 | language/runtime, concurrency, CBOR and JSON |
 | SQLDelight | Apache-2.0 | SQLite access and schema |
 | Ktor | Apache-2.0 | embedded presentation server |
 | JUnit 5 | EPL-2.0 | tests |
