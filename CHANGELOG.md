@@ -36,6 +36,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   snapshot request; content changes still refresh the current snapshot.
 - WebSocket page-state events carrying current and next page IDs, with the
   state re-sent to reconnecting viewers.
+- Per-page speaker notes, editable from the notebook menu and the presenter
+  bar, with a presenter-only notes card. Notes are stored locally and never
+  sent to the audience viewer.
+- The screen stays awake while a presentation is running.
+- The presentation address can be refreshed after a network change, both
+  automatically when the presentation dialog opens and from a button. The
+  dialog also explains hotspot and USB-tethering fallbacks.
 
 ### Changed
 

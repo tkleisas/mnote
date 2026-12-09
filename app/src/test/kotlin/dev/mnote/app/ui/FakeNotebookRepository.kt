@@ -130,6 +130,11 @@ class FakeNotebookRepository : NotebookRepository {
         pageStrokes.removeAll { it.id in strokeIds }
     }
 
+    override suspend fun updatePageNotes(pageId: PageId, notes: String) {
+        val page = pages[pageId] ?: return
+        pages[pageId] = page.copy(notes = notes)
+    }
+
     override suspend fun deleteNotebook(id: NotebookId) {
         if (failNextDelete) {
             failNextDelete = false

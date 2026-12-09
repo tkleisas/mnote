@@ -68,7 +68,8 @@ enum class EditorError {
     LOAD_FAILED,
     PAGE_FAILED,
     SAVE_FAILED,
-    ERASE_FAILED
+    ERASE_FAILED,
+    NOTES_FAILED
 }
 
 class EditorViewModel(
@@ -262,6 +263,26 @@ class EditorViewModel(
                 logger.error("Failed to erase ink strokes", error)
                 _state.update { it.copy(error = EditorError.ERASE_FAILED) }
             }
+        }
+    }
+
+    fun saveNotes(notes: String) {
+        val page = _state.value.page ?: return
+        viewModelScope.launch {
+            runCatching { repository.updatePageNotes(page.id, notes) }
+                .onSuccess {
+                    _state.update { current ->
+                        if (current.page?.id == page.id) {
+                            current.copy(page = current.page.copy(notes = notes), error = null)
+                        } else {
+                            current
+                        }
+                    }
+                }
+                .onFailure { error ->
+                    logger.error("Failed to save speaker notes", error)
+                    _state.update { it.copy(error = EditorError.NOTES_FAILED) }
+                }
         }
     }
 

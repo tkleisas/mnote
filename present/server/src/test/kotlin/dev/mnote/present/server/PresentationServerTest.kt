@@ -11,12 +11,14 @@ import io.ktor.http.contentType
 import io.ktor.server.testing.testApplication
 import io.ktor.websocket.Frame
 import io.ktor.websocket.readText
+import java.net.ServerSocket
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 
 class PresentationServerTest {
@@ -31,6 +33,29 @@ class PresentationServerTest {
         mimeType = "image/webp",
         revision = "page-2"
     )
+
+    @Test
+    fun `refresh address uses the current LAN address`() = runBlocking {
+        var host = "192.168.1.20"
+        val port = ServerSocket(0).use { it.localPort }
+        val server = PresentationServer(
+            snapshotProvider = { null },
+            port = port,
+            addressProvider = LanAddressProvider { host },
+            tokenFactory = { "token" }
+        )
+        try {
+            val started = server.start().getOrThrow()
+            assertEquals("http://192.168.1.20:$port/s/token/", started.url)
+
+            host = "10.0.0.7"
+            val refreshed = server.refreshAddress()
+
+            assertEquals("http://10.0.0.7:$port/s/token/", refreshed?.url)
+        } finally {
+            server.stop()
+        }
+    }
 
     @Test
     fun `viewer is served for the session token`() = testApplication {

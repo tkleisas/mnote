@@ -119,6 +119,33 @@ class SqlDelightNotebookRepositoryTest {
     }
 
     @Test
+    fun `speaker notes are persisted per page`() = runTest {
+        inMemoryDatabase().use { testDb ->
+            val repository = repository(
+                database = testDb.database,
+                ids = SequenceIdGenerator("notebook-1", "page-1")
+            )
+            val created = repository.createNotebook(
+                title = "Notes",
+                spec = PageSpec.A4_PORTRAIT,
+                template = PageTemplate.DOTTED
+            )
+
+            repository.updatePageNotes(
+                created.firstPage.id,
+                "Introduce the theorem\nShow a worked example"
+            )
+
+            val reloaded = repository.getPage(created.firstPage.id)
+            assertNotNull(reloaded)
+            assertEquals(
+                "Introduce the theorem\nShow a worked example",
+                reloaded.notes
+            )
+        }
+    }
+
+    @Test
     fun `deleting strokes removes only the requested rows`() = runTest {
         inMemoryDatabase().use { testDb ->
             val repository = repository(

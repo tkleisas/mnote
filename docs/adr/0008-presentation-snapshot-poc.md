@@ -55,6 +55,17 @@ tablet and serve a real page to a PC browser without installing anything there.
   the new current/next IDs.
 - Drop the tool palette above the presenter bar while a presentation is live so
   the two overlays cannot cover each other.
+- Store speaker notes on the page and show them in a presenter-only card below
+  the notebook chip. Notes can be edited from the notebook chip or presenter
+  bar, and are not included in snapshots or WebSocket events.
+- Keep the screen awake while a presentation is running, restoring the previous
+  keep-screen-on state when it stops or the editor closes.
+- Allow the LAN address to be refreshed without restarting the session. The
+  presentation dialog refreshes automatically when it opens and offers an
+  explicit button; the same token and server socket are reused, and the URL/QR
+  are regenerated around the current LAN IPv4 address.
+- Show hotspot/USB-tethering fallback guidance in the presentation dialog.
+  Automatic hotspot setup remains future work.
 
 ## Evidence
 
@@ -85,6 +96,15 @@ tablet and serve a real page to a PC browser without installing anything there.
   refresh on the current page still fetched a fresh current snapshot.
 - The next-page preview card updated after editing the next page, and tapping
   it advanced the audience view.
+- Speaker notes persisted across a process restart, appeared in the presenter
+  card, and updated while the presentation was live. Notes were never part of
+  the viewer HTML, snapshots, or WebSocket events.
+- The window reported `KEEP_SCREEN_ON` while presenting and released it after
+  stopping.
+- Toggling Wi-Fi off and on left the server running; reopening the presentation
+  dialog refreshed the address without restarting the session. A server test
+  with a changing LAN address verifies that the token path and port are kept
+  while the host is replaced.
 - The page painter is shared with PDF export; the snapshot and PDF now use the
   same background and vector-ink drawing code.
 
@@ -103,9 +123,9 @@ tablet and serve a real page to a PC browser without installing anything there.
 
 ## Deferred
 
-- Speaker notes and a larger presenter view.
-- Per-client identity rather than session-wide approval, and recovery when the
-  tablet's LAN address changes after reconnecting.
+- A larger presenter view with note navigation and formatting.
+- Per-client identity rather than session-wide approval, and automatic
+  network-change detection beyond the manual/on-open address refresh.
 - Hotspot/USB fallbacks and venue-Wi-Fi testing.
 - Pressure/tilt-accurate live ink; the PoC overlay uses a nominal stroke width
   until the committed snapshot replaces it.

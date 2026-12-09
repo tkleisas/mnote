@@ -2,11 +2,13 @@
 
 package dev.mnote.app.ui.editor
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -114,24 +116,32 @@ private fun ExpandedNotebookChip(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
-        TextButton(onClick = { run(actions.onPages) }) {
-            Text(stringResource(R.string.pages_title))
-        }
-        TextButton(onClick = { run(actions.onPresent) }) {
-            Text(stringResource(R.string.present))
-        }
-        TextButton(onClick = { run(actions.onExport) }) {
-            Text(stringResource(R.string.export_pdf))
-        }
-        TextButton(onClick = { run(actions.onFocus) }) {
-            Text(stringResource(R.string.focus_mode))
-        }
-        TextButton(
-            onClick = onCollapse,
-            modifier = Modifier.semantics { contentDescription = collapseDescription },
-            contentPadding = PaddingValues(horizontal = 10.dp)
+        Row(
+            modifier = Modifier.horizontalScroll(rememberScrollState()),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Text("⌃")
+            TextButton(onClick = { run(actions.onPages) }) {
+                Text(stringResource(R.string.pages_title))
+            }
+            TextButton(onClick = { run(actions.onNotes) }) {
+                Text(stringResource(R.string.notes))
+            }
+            TextButton(onClick = { run(actions.onPresent) }) {
+                Text(stringResource(R.string.present))
+            }
+            TextButton(onClick = { run(actions.onExport) }) {
+                Text(stringResource(R.string.export_pdf))
+            }
+            TextButton(onClick = { run(actions.onFocus) }) {
+                Text(stringResource(R.string.focus_mode))
+            }
+            TextButton(
+                onClick = onCollapse,
+                modifier = Modifier.semantics { contentDescription = collapseDescription },
+                contentPadding = PaddingValues(horizontal = 10.dp)
+            ) {
+                Text("⌃")
+            }
         }
     }
 }

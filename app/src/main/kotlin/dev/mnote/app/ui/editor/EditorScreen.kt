@@ -68,11 +68,25 @@ fun EditorScreen(
         key = "editor-${notebookId.value}",
         factory = EditorViewModel.factory(notebookId, repository, pdfExporter)
     )
+    EditorScreenContent(
+        viewModel = viewModel,
+        settingsRepository = settingsRepository,
+        onBack = onBack
+    )
+}
+
+@Composable
+private fun EditorScreenContent(
+    viewModel: EditorViewModel,
+    settingsRepository: SettingsRepository,
+    onBack: () -> Unit
+) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val preferences by settingsRepository.chromePreferences.collectAsStateWithLifecycle(
         initialValue = ChromePreferences()
     )
     var showPages by rememberSaveable { mutableStateOf(false) }
+    var showNotes by rememberSaveable { mutableStateOf(false) }
     var showPresentation by rememberSaveable { mutableStateOf(false) }
     var focusMode by rememberSaveable { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
@@ -102,6 +116,7 @@ fun EditorScreen(
             actions = EditorActions(
                 onBack = stopAndBack,
                 onPages = { showPages = true },
+                onNotes = { showNotes = true },
                 onPresent = { showPresentation = true },
                 onExport = { exportLauncher.launch(suggestedPdfName(state.notebookTitle)) }
             ),
@@ -117,11 +132,19 @@ fun EditorScreen(
         onDismissPages = { showPages = false },
         onDismissPresentation = { showPresentation = false }
     )
+
+    PageNotesHost(
+        show = showNotes,
+        state = state,
+        onSave = viewModel::saveNotes,
+        onDismiss = { showNotes = false }
+    )
 }
 
 private data class EditorActions(
     val onBack: () -> Unit,
     val onPages: () -> Unit,
+    val onNotes: () -> Unit,
     val onPresent: () -> Unit,
     val onExport: () -> Unit
 )
@@ -185,6 +208,7 @@ private fun EditorContent(
     val pageModifier = pageModifier(chrome.preferences.hideSystemBars)
 
     ImmersiveSystemBars(enabled = chrome.preferences.hideSystemBars)
+    KeepScreenOn(enabled = state.presentation is PresentationUiState.Running)
 
     Box(modifier = Modifier.fillMaxSize()) {
         EditorBody(
@@ -246,6 +270,7 @@ private fun EditorChromeOverlay(state: EditorUiState, viewModel: EditorViewModel
             actions = NotebookChipActions(
                 onBack = chrome.actions.onBack,
                 onPages = chrome.actions.onPages,
+                onNotes = chrome.actions.onNotes,
                 onPresent = chrome.actions.onPresent,
                 onExport = chrome.actions.onExport,
                 onFocus = { chrome.callbacks.onFocusModeChange(true) }
@@ -257,7 +282,8 @@ private fun EditorChromeOverlay(state: EditorUiState, viewModel: EditorViewModel
             PresenterOverlay(
                 state = state,
                 viewModel = viewModel,
-                onFocus = { chrome.callbacks.onFocusModeChange(true) }
+                onFocus = { chrome.callbacks.onFocusModeChange(true) },
+                onNotes = chrome.actions.onNotes
             )
         }
         Box(
@@ -283,17 +309,32 @@ private fun EditorChromeOverlay(state: EditorUiState, viewModel: EditorViewModel
 }
 
 @Composable
-private fun PresenterOverlay(state: EditorUiState, viewModel: EditorViewModel, onFocus: () -> Unit) {
+private fun PresenterOverlay(
+    state: EditorUiState,
+    viewModel: EditorViewModel,
+    onFocus: () -> Unit,
+    onNotes: () -> Unit
+) {
     Box(modifier = Modifier.fillMaxSize()) {
         PresenterBar(
             state = state,
             viewModel = viewModel,
             onFocus = onFocus,
+            onNotes = onNotes,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .widthIn(max = 1000.dp)
         )
         val currentIndex = state.pages.indexOfFirst { it.id == state.page?.id }
+        val notes = state.page?.notes.orEmpty()
+        SpeakerNotesCard(
+            notes = notes,
+            pageNumber = (currentIndex + 1).coerceAtLeast(0),
+            onClick = onNotes,
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .padding(top = 64.dp)
+        )
         val nextPage = state.pages.getOrNull(currentIndex + 1)
         val preview = state.nextPagePreview
         if (currentIndex >= 0 && nextPage != null && preview != null) {
@@ -305,6 +346,22 @@ private fun PresenterOverlay(state: EditorUiState, viewModel: EditorViewModel, o
             )
         }
     }
+}
+
+@Composable
+private fun PageNotesHost(show: Boolean, state: EditorUiState, onSave: (String) -> Unit, onDismiss: () -> Unit) {
+    if (!show) return
+    val page = state.page ?: return
+    val pageNumber = state.pages.indexOfFirst { it.id == page.id } + 1
+    PageNotesDialog(
+        notes = page.notes,
+        pageNumber = pageNumber,
+        onSave = { notes ->
+            onSave(notes)
+            onDismiss()
+        },
+        onDismiss = onDismiss
+    )
 }
 
 @Composable
@@ -334,6 +391,7 @@ private fun EditorDialogs(
             state = state.presentation,
             onStart = viewModel.presentation::start,
             onStop = viewModel.presentation::stop,
+            onRefreshAddress = viewModel.presentation::refreshAddress,
             onDismiss = onDismissPresentation
         )
     }
@@ -440,6 +498,7 @@ private fun EditorBody(
             EditorError.SAVE_FAILED -> R.string.error_save
             EditorError.PAGE_FAILED -> R.string.error_page
             EditorError.ERASE_FAILED -> R.string.error_erase
+            EditorError.NOTES_FAILED -> R.string.error_notes
             else -> null
         }
         if (page != null && errorRes != null) {

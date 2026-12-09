@@ -120,6 +120,28 @@ class EditorViewModelTest {
     }
 
     @Test
+    fun `speaker notes are saved to the current page`() = runTest {
+        val repository = FakeNotebookRepository()
+        val created = repository.createNotebook(
+            "Notes",
+            PageSpec.A4_PORTRAIT,
+            PageTemplate.DOTTED
+        )
+        val viewModel = EditorViewModel(created.notebook.id, repository)
+
+        viewModel.saveNotes("Introduce the theorem\nWork through the proof")
+
+        assertEquals(
+            "Introduce the theorem\nWork through the proof",
+            viewModel.state.value.page?.notes
+        )
+        assertEquals(
+            "Introduce the theorem\nWork through the proof",
+            repository.getPage(created.firstPage.id)?.notes
+        )
+    }
+
+    @Test
     fun `tool, colour, and size selection are reflected in state`() = runTest {
         val repository = FakeNotebookRepository()
         val created = repository.createNotebook("Tools", PageSpec.A4_PORTRAIT, PageTemplate.DOTTED)

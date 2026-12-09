@@ -9,13 +9,16 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -27,8 +30,15 @@ import dev.mnote.app.R
 import dev.mnote.app.presentation.PresentationQrCode
 
 @Composable
-fun PresentationDialog(state: PresentationUiState, onStart: () -> Unit, onStop: () -> Unit, onDismiss: () -> Unit) {
+fun PresentationDialog(
+    state: PresentationUiState,
+    onStart: () -> Unit,
+    onStop: () -> Unit,
+    onRefreshAddress: () -> Unit,
+    onDismiss: () -> Unit
+) {
     val running = state as? PresentationUiState.Running
+    LaunchedEffect(Unit) { onRefreshAddress() }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
@@ -38,7 +48,7 @@ fun PresentationDialog(state: PresentationUiState, onStart: () -> Unit, onStop: 
                 )
             )
         },
-        text = { PresentationContent(state) },
+        text = { PresentationContent(state = state, onRefreshAddress = onRefreshAddress) },
         confirmButton = {
             when (state) {
                 PresentationUiState.Idle,
@@ -81,8 +91,11 @@ fun PresentationAccessDialog(onAllow: () -> Unit, onDeny: () -> Unit) {
 }
 
 @Composable
-private fun PresentationContent(state: PresentationUiState) {
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+private fun PresentationContent(state: PresentationUiState, onRefreshAddress: () -> Unit) {
+    Column(
+        modifier = Modifier.verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
         when (state) {
             PresentationUiState.Idle -> Text(stringResource(R.string.presentation_intro))
 
@@ -113,6 +126,13 @@ private fun PresentationContent(state: PresentationUiState) {
                 )
                 Text(
                     text = stringResource(R.string.presentation_qr_hint),
+                    style = MaterialTheme.typography.bodySmall
+                )
+                TextButton(onClick = onRefreshAddress) {
+                    Text(stringResource(R.string.presentation_refresh_address))
+                }
+                Text(
+                    text = stringResource(R.string.presentation_refresh_hint),
                     style = MaterialTheme.typography.bodySmall
                 )
                 Text(

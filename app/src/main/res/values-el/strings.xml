@@ -17,6 +17,7 @@
     <string name="error_save">Η πινελιά δεν αποθηκεύτηκε. Δοκιμάστε ξανά.</string>
     <string name="error_page">Η λειτουργία σελίδας απέτυχε. Δοκιμάστε ξανά.</string>
     <string name="error_erase">Η γόμα δεν μπόρεσε να ενημερώσει τη σελίδα. Δοκιμάστε ξανά.</string>
+    <string name="error_notes">Οι σημειώσεις ομιλητή δεν αποθηκεύτηκαν. Δοκιμάστε ξανά.</string>
     <string name="retry">Επανάληψη</string>
     <string name="back">Πίσω</string>
     <string name="settings">Ρυθμίσεις</string>
@@ -53,6 +54,12 @@
     <string name="focus_show_controls">Εμφάνιση στοιχείων</string>
     <string name="next_page_preview">Προεπισκόπηση επόμενης σελίδας</string>
     <string name="next_page_label">Επόμενη · σελίδα %1$d</string>
+    <string name="notes">Σημειώσεις</string>
+    <string name="speaker_notes_title">Σημειώσεις ομιλητή</string>
+    <string name="speaker_notes_hint">Σημειώσεις για αυτή τη σελίδα…</string>
+    <string name="speaker_notes_save">Αποθήκευση σημειώσεων</string>
+    <string name="speaker_notes_label">Σημειώσεις ομιλητή · Σελίδα %1$d</string>
+    <string name="speaker_notes_edit">Επεξεργασία σημειώσεων ομιλητή</string>
     <string name="debug_page_area">Σελίδα %1$d%%</string>
     <string name="notebook_menu">Μενού σημειωματάριου</string>
     <string name="delete">Διαγραφή</string>
@@ -83,6 +90,8 @@
     <string name="presentation_keep_open">Μπορείτε να κλείσετε αυτό το παράθυρο και να συνεχίσετε να γράφετε. Η προβολή ανανεώνεται μετά από κάθε αποθηκευμένη πινελιά ή αλλαγή σελίδας.</string>
     <string name="presentation_error">Δεν ήταν δυνατή η έναρξη του διακομιστή παρουσίασης.</string>
     <string name="presentation_network_hint">Βεβαιωθείτε ότι το tablet είναι συνδεδεμένο σε Wi-Fi και δοκιμάστε ξανά.</string>
+    <string name="presentation_refresh_address">Ανανέωση διεύθυνσης</string>
+    <string name="presentation_refresh_hint">Αν το tablet άλλαξε δίκτυο, ανανεώστε τη διεύθυνση και ανοίξτε την ξανά στον υπολογιστή. Το tablet μπορεί επίσης να μοιραστεί hotspot ή να χρησιμοποιήσει USB tethering όταν το Wi-Fi του χώρου μπλοκάρει συσκευές.</string>
     <string name="export_pdf">Εξαγωγή PDF</string>
     <string name="pdf_exported">Το PDF εξήχθη</string>
     <string name="pdf_export_failed">Η εξαγωγή PDF απέτυχε</string>

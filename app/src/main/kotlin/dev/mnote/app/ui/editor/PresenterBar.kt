@@ -29,7 +29,13 @@ import dev.mnote.present.server.PresentationScreenMode
 import kotlinx.coroutines.delay
 
 @Composable
-fun PresenterBar(state: EditorUiState, viewModel: EditorViewModel, onFocus: () -> Unit, modifier: Modifier = Modifier) {
+fun PresenterBar(
+    state: EditorUiState,
+    viewModel: EditorViewModel,
+    onFocus: () -> Unit,
+    onNotes: () -> Unit,
+    modifier: Modifier = Modifier
+) {
     Surface(
         modifier = modifier,
         shape = RoundedCornerShape(18.dp),
@@ -47,7 +53,12 @@ fun PresenterBar(state: EditorUiState, viewModel: EditorViewModel, onFocus: () -
         ) {
             PresentationTimer(startedAtMillis = state.presentationStartedAtMillis)
             PresenterPageControls(state = state, viewModel = viewModel)
-            PresenterAudienceControls(state = state, viewModel = viewModel, onFocus = onFocus)
+            PresenterAudienceControls(
+                state = state,
+                viewModel = viewModel,
+                onFocus = onFocus,
+                onNotes = onNotes
+            )
         }
     }
 }
@@ -105,7 +116,12 @@ private fun PresenterPageControls(state: EditorUiState, viewModel: EditorViewMod
 }
 
 @Composable
-private fun PresenterAudienceControls(state: EditorUiState, viewModel: EditorViewModel, onFocus: () -> Unit) {
+private fun PresenterAudienceControls(
+    state: EditorUiState,
+    viewModel: EditorViewModel,
+    onFocus: () -> Unit,
+    onNotes: () -> Unit
+) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp)
@@ -137,6 +153,9 @@ private fun PresenterAudienceControls(state: EditorUiState, viewModel: EditorVie
             selected = state.screenMode == PresentationScreenMode.BLACK,
             onClick = { viewModel.presentation.setScreenMode(PresentationScreenMode.BLACK) }
         )
+        TextButton(onClick = onNotes) {
+            Text(stringResource(R.string.notes))
+        }
         TextButton(onClick = onFocus) {
             Text(stringResource(R.string.focus_mode))
         }

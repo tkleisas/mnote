@@ -17,6 +17,7 @@
     <string name="error_save">The stroke was not saved. Please try again.</string>
     <string name="error_page">The page operation failed. Please try again.</string>
     <string name="error_erase">The eraser could not update the page. Please try again.</string>
+    <string name="error_notes">The speaker notes could not be saved. Please try again.</string>
     <string name="retry">Retry</string>
     <string name="back">Back</string>
     <string name="settings">Settings</string>
@@ -53,6 +54,12 @@
     <string name="focus_show_controls">Show controls</string>
     <string name="next_page_preview">Next page preview</string>
     <string name="next_page_label">Next · page %1$d</string>
+    <string name="notes">Notes</string>
+    <string name="speaker_notes_title">Speaker notes</string>
+    <string name="speaker_notes_hint">Notes for this page…</string>
+    <string name="speaker_notes_save">Save notes</string>
+    <string name="speaker_notes_label">Speaker notes · Page %1$d</string>
+    <string name="speaker_notes_edit">Edit speaker notes</string>
     <string name="debug_page_area">Page %1$d%%</string>
     <string name="notebook_menu">Notebook menu</string>
     <string name="delete">Delete</string>
@@ -83,6 +90,8 @@
     <string name="presentation_keep_open">You can close this dialog and keep drawing. The viewer refreshes after each saved stroke or page change.</string>
     <string name="presentation_error">Could not start the presentation server.</string>
     <string name="presentation_network_hint">Check that the tablet is connected to Wi-Fi and try again.</string>
+    <string name="presentation_refresh_address">Refresh address</string>
+    <string name="presentation_refresh_hint">If the tablet changed networks, refresh the address and reopen it on the PC. The tablet can also share its own hotspot or use USB tethering when the venue Wi-Fi blocks devices.</string>
     <string name="export_pdf">Export PDF</string>
     <string name="pdf_exported">PDF exported</string>
     <string name="pdf_export_failed">PDF export failed</string>

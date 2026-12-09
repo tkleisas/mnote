@@ -125,6 +125,17 @@ class PresentationServer(
         accessGate.deny()
     }
 
+    suspend fun refreshAddress(): PresentationAddress? = startMutex.withLock {
+        val current = address ?: return@withLock null
+        val host = addressProvider.localIpv4Address() ?: return@withLock current
+        val refreshed = current.copy(
+            url = "http://$host:$port/s/${current.token}/"
+        )
+        address = refreshed
+        _state.value = PresentationServerState.Running(refreshed)
+        refreshed
+    }
+
     fun setPageState(state: PresentationPageState) {
         pageState.value = state
         events.tryEmit(PresentationEvent.Page(state.currentPageId, state.nextPageId))

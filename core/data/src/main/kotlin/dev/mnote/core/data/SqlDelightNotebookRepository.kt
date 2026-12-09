@@ -245,6 +245,17 @@ class SqlDelightNotebookRepository(
         }
     }
 
+    override suspend fun updatePageNotes(pageId: PageId, notes: String) {
+        write {
+            val page = queries.selectPageById(pageId.value).executeAsOneOrNull() ?: return@write
+            val now = clock.instant().toEpochMilli()
+            database.transaction {
+                queries.updatePageNotes(notes, now, pageId.value)
+                queries.touchNotebook(now, page.notebookId)
+            }
+        }
+    }
+
     override suspend fun deleteNotebook(id: NotebookId) {
         write {
             queries.deleteNotebook(id.value)

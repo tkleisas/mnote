@@ -37,7 +37,83 @@ Out of scope for v1:
 - audio recording, OCR/search, smartphone UI
 - infinite canvas as the primary page model
 
-## Milestones
+## Roadmap
+
+Releases are cut at the end of each phase and tagged with semantic versions.
+Patch releases carry fixes; minor releases add user-visible capabilities. The
+remaining work is roughly 14–20 full-time weeks for one experienced developer;
+part-time is approximately double.
+
+### 0.1.x — first editor baseline
+
+Completed. Notebooks, pages, ink tools, page management, vector PDF export, the
+math-renderer decision, presentation snapshots, and the initial 0.1.x releases.
+
+### 0.2.0 — presentation beta
+
+Target: 1–2 weeks.
+
+- [x] Speaker notes: edit per page, show in the presenter overlay, never send to
+  the audience.
+- [x] Keep the screen awake while presenting.
+- [x] Recover from a tablet LAN-address change: regenerate the URL/QR and show
+  reconnect guidance.
+- [ ] Test at least one venue fallback. Automatic hotspot support can follow in
+  `0.2.x`; USB tethering may remain documented.
+- [ ] Record final presentation evidence and tag `v0.2.0`.
+
+Per-client approval, hotspot automation, and USB fallback can ship in `0.2.x`.
+
+### 0.3.0 — editor core
+
+Target: 3–4 weeks.
+
+- Undo/redo with command history.
+- Lasso selection: move and delete first; copy later.
+- Pan/zoom with a page-fit control.
+- Page cache and thumbnails; benchmark page opening with 1,000 strokes.
+- Delete and duplicate pages, jump-to-page, notebook rename.
+- Page-template selection: blank, dotted, grid, lined, axes.
+- First-run flow.
+- Compose UI/instrumentation tests for the core flows.
+- Review the experimental chrome after real use and keep or simplify the palette
+  modes.
+
+### 0.4.0 — math
+
+Target: 4–6 weeks.
+
+- Math page-item model and persistence.
+- Insert/edit LaTeX blocks with live preview.
+- Symbol palette and text blocks.
+- Render math in the editor, PDF, and presentation snapshots.
+- Verify Greek and mixed text/math coverage.
+
+### 0.5.0 — geometry
+
+Target: 4–6 weeks.
+
+- Line/arrow, rectangle, ellipse/circle, polygon, arc, angle, point, label.
+- Grid, point, intersection, horizontal/vertical, and angle snapping.
+- Measurements, ruler, protractor, compass.
+- Selection transforms and rough-shape recognition.
+
+### 0.6.0 — export and interoperability
+
+- PDF import/merge and PNG export.
+- `.mnote` backup/share format.
+- Accessibility and performance polish.
+- Public GPL release decision and repository visibility.
+
+### 1.0.0 — stable release
+
+Field testing, migration checks, documentation, licence/notices, release signing,
+and the final device matrix.
+
+A usable MVP lands after `0.5.0`; `1.0.0` is the stability and interoperability
+milestone.
+
+## Historical M0 record
 
 ### M0 — de-risking spikes (1–2 weeks)
 
@@ -59,31 +135,7 @@ Out of scope for v1:
 Exit criteria: measured ink latency, chosen math renderer, a viewer working on
 the target PC, and a PDF that is genuinely vector.
 
-### M1 — editor core (3–4 weeks)
 
-Library, notebooks, pages, templates, page cache, pen/highlighter/eraser, lasso,
-undo/redo, pan/zoom, autosave, thumbnails, first-run flow. The editor already
-uses a full-bleed page with a floating notebook chip and a movable, collapsible
-tool palette (experimental edge-snap, free-floating, and docked placements),
-focus mode, and optional immersive system bars.
-
-### M2 — math and geometry (4–6 weeks)
-
-Math blocks, editor, palette, text blocks, shape tools, snapping, measurements,
-shape recognition, images, selection transforms, PDF backgrounds.
-
-### M3 — presentation (2–3 weeks)
-
-Ktor server, bundled viewer, QR/token pairing, presenter view with next-page
-preview and speaker notes, live ink/laser, reconnect, hotspot/USB fallback.
-
-### M4 — export and polish (2–3 weeks)
-
-Vector PDF/PNG export, PDF import/merge, backup/share, performance, keyboard
-shortcuts, settings, accessibility, field testing.
-
-Roughly 13–18 weeks full-time for one experienced developer. Part-time is
-approximately double. A usable MVP exists after M3 with basic math and shapes.
 
 ## Risks
 

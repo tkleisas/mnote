@@ -91,6 +91,9 @@ UPDATE page SET position = ? WHERE id = ?;
 touchPage:
 UPDATE page SET updatedAt = ? WHERE id = ?;
 
+updatePageNotes:
+UPDATE page SET notes = ?, updatedAt = ? WHERE id = ?;
+
 insertPageItem:
 INSERT INTO pageItem(
     id, pageId, z, kind, payload,

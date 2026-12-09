@@ -23,5 +23,7 @@ interface NotebookRepository {
 
     suspend fun deleteInkStrokes(pageId: PageId, strokeIds: Set<ItemId>)
 
+    suspend fun updatePageNotes(pageId: PageId, notes: String)
+
     suspend fun deleteNotebook(id: NotebookId)
 }

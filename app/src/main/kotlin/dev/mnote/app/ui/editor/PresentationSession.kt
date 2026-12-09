@@ -98,6 +98,18 @@ internal class PresentationSession(
         _state.value = UiState()
     }
 
+    fun refreshAddress() {
+        if (_state.value.presentation !is PresentationUiState.Running) return
+        scope.launch {
+            val address = server?.refreshAddress() ?: return@launch
+            if (_state.value.presentation is PresentationUiState.Running) {
+                _state.update {
+                    it.copy(presentation = PresentationUiState.Running(address.url))
+                }
+            }
+        }
+    }
+
     fun respondToAccess(allow: Boolean) {
         if (allow) {
             server?.grantAccess()
