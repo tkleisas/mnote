@@ -77,7 +77,8 @@ Target: 3–4 weeks. In progress: undo/redo is implemented.
   Copy comes later.
 - [x] Pan/zoom with a page-fit control and a hand tool.
 - [x] Page thumbnails in the page manager.
-- [ ] Page cache and benchmark page opening with 1,000 strokes.
+- [x] Dry-ink cache at fit scale with incremental stroke appends.
+- [ ] Benchmark page opening with 1,000 strokes.
 - [x] Delete and duplicate pages, with page selection from the page manager.
 - [x] Notebook rename.
 - [x] Page-template selection for new notebooks: blank, dotted, grid, lined,

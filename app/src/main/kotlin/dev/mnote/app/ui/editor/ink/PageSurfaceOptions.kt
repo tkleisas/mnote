@@ -14,4 +14,9 @@ internal data class PageSurfaceOptions(
     val onPageAreaFractionChanged: ((Float) -> Unit)? = null
 )
 
-internal data class InkPageOptions(val liveInkEnabled: Boolean, val laserActive: Boolean, val historyRevision: Int)
+internal data class InkPageOptions(
+    val liveInkEnabled: Boolean,
+    val laserActive: Boolean,
+    val historyRevision: Int,
+    val cacheDryInk: Boolean
+)

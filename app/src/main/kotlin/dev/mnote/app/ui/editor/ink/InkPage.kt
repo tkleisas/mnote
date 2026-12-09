@@ -7,6 +7,7 @@ import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
@@ -52,6 +53,12 @@ internal fun InkPage(
         }
     }
     var lassoState by remember(page.id) { mutableStateOf(LassoState()) }
+    val dryInkCache = remember(page.id, pageScale, options.cacheDryInk) {
+        if (options.cacheDryInk) DryInkCache() else null
+    }
+    DisposableEffect(dryInkCache) {
+        onDispose { dryInkCache?.dispose() }
+    }
     LaunchedEffect(options.historyRevision) {
         if (options.historyRevision == 0) return@LaunchedEffect
         finishedStrokes.clear()
@@ -89,8 +96,9 @@ internal fun InkPage(
             page = page,
             pageScale = pageScale,
             strokes = finishedStrokes,
-            selection = lassoState.selection,
-            dragOffset = lassoState.dragOffset
+            lassoState = lassoState,
+            cache = dryInkCache,
+            historyRevision = options.historyRevision
         )
 
         when {
@@ -201,8 +209,9 @@ private fun DryInkCanvas(
     page: Page,
     pageScale: Float,
     strokes: List<Stroke>,
-    selection: LassoSelection?,
-    dragOffset: Offset
+    lassoState: LassoState,
+    cache: DryInkCache?,
+    historyRevision: Int
 ) {
     val renderer = remember { CanvasStrokeRenderer.create() }
     val dryInkMatrix = remember(pageScale) {
@@ -211,29 +220,57 @@ private fun DryInkCanvas(
         }
     }
     Canvas(modifier = Modifier.fillMaxSize()) {
-        drawPageBackground(template = page.background, pageScale = pageScale)
-
         // Ink renders dry geometry in stroke/page space. The canvas must receive
         // the page-to-screen transform as well as the renderer; otherwise
         // finished strokes draw at page-unit size and collapse toward the origin.
         val nativeCanvas = drawContext.canvas.nativeCanvas
-        val selected = selection?.indices.orEmpty()
-        strokes.forEachIndexed { index, stroke ->
-            val matrix = if (index in selected && dragOffset != Offset.Zero) {
-                android.graphics.Matrix(dryInkMatrix).apply {
-                    postTranslate(
-                        dragOffset.x * pageScale,
-                        dragOffset.y * pageScale
-                    )
+        val selected = lassoState.selection?.indices.orEmpty()
+
+        if (cache == null) {
+            drawPageBackground(template = page.background, pageScale = pageScale)
+            strokes.forEachIndexed { index, stroke ->
+                val matrix = matrixFor(
+                    index = index,
+                    selected = selected,
+                    coordinateMatrix = dryInkMatrix,
+                    pageScale = pageScale,
+                    dragOffset = lassoState.dragOffset
+                )
+                nativeCanvas.withMatrix(matrix) {
+                    renderer.draw(this, stroke, matrix)
                 }
-            } else {
-                dryInkMatrix
             }
-            nativeCanvas.withMatrix(matrix) {
-                renderer.draw(this, stroke, matrix)
+        } else {
+            cache.ensure(page, pageScale, historyRevision)
+            cache.draw(nativeCanvas)
+            for (index in page.inkStrokes.size until strokes.size) {
+                val matrix = matrixFor(
+                    index = index,
+                    selected = selected,
+                    coordinateMatrix = dryInkMatrix,
+                    pageScale = pageScale,
+                    dragOffset = lassoState.dragOffset
+                )
+                nativeCanvas.withMatrix(matrix) {
+                    renderer.draw(this, strokes[index], matrix)
+                }
             }
         }
     }
+}
+
+private fun matrixFor(
+    index: Int,
+    selected: Set<Int>,
+    coordinateMatrix: android.graphics.Matrix,
+    pageScale: Float,
+    dragOffset: Offset
+): android.graphics.Matrix = if (index in selected && dragOffset != Offset.Zero) {
+    android.graphics.Matrix(coordinateMatrix).apply {
+        postTranslate(dragOffset.x * pageScale, dragOffset.y * pageScale)
+    }
+} else {
+    coordinateMatrix
 }
 
 @Composable

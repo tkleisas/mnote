@@ -29,6 +29,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   axes. Existing notebooks keep their template.
 - First-run welcome state with a short workflow summary and a direct
   create-notebook action when the library is empty.
+- Dry-ink page cache at fit scale: committed page content is rendered once and
+  newly saved strokes are appended incrementally. Undo/redo, erase, moves, page
+  changes, and scale changes rebuild or bypass the cache. Cache rebuilds log
+  stroke count and duration for later performance measurements.
 
 ## [0.2.0] - 2026-12-09
 
