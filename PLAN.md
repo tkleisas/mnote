@@ -124,8 +124,10 @@ presentation. Dedicated instrument overlays and rough-shape recognition are
 - [x] Measurements, with line/angle/circle tools covering the basic ruler,
   protractor, and compass workflows.
 - [x] Selection move and uniform scale, plus delete, with undo/redo.
-- [ ] Dedicated ruler, protractor, and compass overlays deferred to 0.5.x.
-- [ ] Rough-shape recognition deferred to 0.5.x.
+- [x] Rotation, duplication, and label editing completed in 0.7.0.
+- [x] Editor ruler/protractor guides and compass live radius completed in 0.7.0.
+- [x] Conservative single-stroke recognition for lines, rectangles, and ellipses
+  completed in 0.7.0.
 
 ### 0.6.0 — export and interoperability
 
@@ -142,6 +144,22 @@ decision remains with the project owner.
 - [x] Accessibility labels for the new actions and performance work for image
   rendering and archive I/O.
 - [ ] Public GPL release decision and repository visibility.
+
+### 0.7.0 — geometry polish
+
+Completed. Geometry selection gained rotation and duplication; labels can be
+edited in place; the palette gained a measurement-visibility toggle and
+editor-only ruler/protractor guides; circle/angle drafts show live readouts; and
+a conservative single-stroke recognizer converts a lassoed line, rectangle, or
+ellipse with one-step composite undo. Dedicated polygon/arc/angle recognition
+remains out of scope.
+
+- [x] Shape rotation for rectangles and ellipses, and point rotation for the
+  other kinds.
+- [x] Label editing, duplication, and measurement visibility.
+- [x] Ruler and protractor guides, compass live radius readout.
+- [x] Single-stroke line/rectangle/ellipse recognition with transactional replace
+  and composite undo.
 
 ### 1.0.0 — stable release
 

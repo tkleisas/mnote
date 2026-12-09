@@ -7,6 +7,36 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-09
+
+### Added
+
+- Geometry rotation: selected shapes have a rotation handle. Rectangles and
+  ellipses store an explicit rotation angle; other kinds rotate their points.
+  Rotated bounds and hit testing follow the rendered shape.
+- Ruler and protractor guides, enabled from the geometry palette. The ruler shows
+  millimetre ticks along the page edges; the protractor appears around the active
+  angle vertex with 15° ticks. Circle and angle drafts show live measurements,
+  including the compass radius.
+- Label editing: tapping an existing label with the label tool opens the label
+  dialog prefilled, with update and delete actions.
+- Duplicate actions for ink lasso selections and selected geometry, both
+  undoable.
+- Measurement visibility toggle for geometry. The choice applies consistently to
+  the editor, thumbnails, PDF, PNG, and presentation snapshots.
+- Conservative single-stroke recognition for lines, rectangles, and ellipses.
+  A one-stroke lasso selection can be replaced atomically, and a single undo
+  restores the original ink through a composite edit.
+- Tests for rotated bounds/hit testing, recognition, payload/archive rotation,
+  transactional replacement, label/duplicate gestures, and geometry toggles.
+
+### Notes
+
+- Recognition deliberately handles only line, rectangle, and ellipse. Polygons,
+  arcs, and angles remain manual tools.
+- Guides are editor-only instruments and are never included in PDF, PNG, or
+  presentation output.
+
 ## [0.6.0] - 2026-12-09
 
 ### Added
