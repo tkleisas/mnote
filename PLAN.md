@@ -234,6 +234,15 @@ can be authored without the Android keyboard.
 - [x] Grouped variable/operator row to preserve palette height in portrait.
 - [x] Instrumented operator-entry coverage.
 
+### 0.9.4 — about, version, and credits
+
+Completed. Settings shows the installed app version, the GPL-3.0-or-later
+licence, and project credits.
+
+- [x] Version/build display in Settings.
+- [x] GPL notice in the app.
+- [x] Software-engineer and product/design/QA credits.
+
 ### 0.10.0 — handwriting recognition
 
 Target: after `0.9.0`, subject to benchmark results.

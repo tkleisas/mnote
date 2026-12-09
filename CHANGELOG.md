@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.9.4] - 2026-12-09
+
+### Added
+
+- **About** section in Settings with the installed version/build number and
+  GPL-3.0-or-later licence notice.
+- Project credits: DeepSeek V4.1 Flash as software engineer and Tasos Kleisas as
+  project manager, designer, and QA.
+
 ## [0.9.3] - 2026-12-09
 
 ### Added
