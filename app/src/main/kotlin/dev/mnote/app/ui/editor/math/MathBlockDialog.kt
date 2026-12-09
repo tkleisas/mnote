@@ -344,6 +344,7 @@ private fun MathEditorPanel(
                             accessibilityEnabled = true
                         )
                     },
+                    maxCanvasHeight = if (landscape) 260.dp else 200.dp,
                     onStateChange = onVisualStateChange,
                     onShowSource = onShowSource
                 )
@@ -351,9 +352,9 @@ private fun MathEditorPanel(
                     onInsert = onQuickInsert,
                     modifier = Modifier.testTag("math-number-row")
                 )
-                MathVariableRow(
+                MathQuickExpressionRow(
                     onInsert = onQuickInsert,
-                    modifier = Modifier.testTag("math-variable-row")
+                    modifier = Modifier.testTag("math-quick-expression-row")
                 )
                 MathPalette(
                     onInsert = onPaletteInsert,

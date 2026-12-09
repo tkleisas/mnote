@@ -106,6 +106,31 @@ class MathBlockDialogTest {
     }
 
     @Test
+    fun operatorKeysInsertExpressionsWithoutTheKeyboard() {
+        composeTestRule.setContent {
+            MathBlockDialog(
+                initialLatex = "",
+                editing = false,
+                initialMode = MathEditorMode.VISUAL,
+                onConfirm = {},
+                onDelete = null,
+                onDismiss = {}
+            )
+        }
+
+        composeTestRule.onNodeWithTag("math-variable-x").performClick()
+        composeTestRule.onNodeWithTag("math-operator-plus").performClick()
+        composeTestRule.onNodeWithTag("math-variable-y").performClick()
+        composeTestRule.onNodeWithTag("math-operator-equals").performClick()
+        composeTestRule.onNodeWithTag("math-operator-open-paren").performClick()
+        composeTestRule.onNodeWithTag("math-variable-a").performClick()
+        composeTestRule.onNodeWithTag("math-operator-close-paren").performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithTag("math-input").assertTextEquals("x+y=(a)")
+    }
+
+    @Test
     fun unparsableInitialFormulaOpensInLatexMode() {
         composeTestRule.setContent {
             MathBlockDialog(

@@ -59,6 +59,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.hrm.latex.renderer.EditorRenderInfo
@@ -82,6 +83,7 @@ internal fun MathVisualEditor(
     editorState: EditorState,
     config: LatexConfig,
     modifier: Modifier = Modifier,
+    maxCanvasHeight: Dp = 260.dp,
     onStateChange: (text: String, cursor: Int) -> Unit,
     onShowSource: () -> Unit
 ) {
@@ -163,7 +165,7 @@ internal fun MathVisualEditor(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 112.dp, max = 260.dp)
+                .heightIn(min = 112.dp, max = maxCanvasHeight)
                 .background(Color.White, RoundedCornerShape(12.dp))
                 .border(
                     width = 1.dp,
