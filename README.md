@@ -5,7 +5,7 @@ mathematical and geometric notes. It is stylus-first, supports typed LaTeX math
 authoring, and is designed to present notes to a Windows or Linux PC through a
 browser on the local network — no cloud account and no companion app required.
 
-**Status:** geometry beta (`0.5.0`). Notebooks, pages,
+**Status:** interoperability beta (`0.6.0`). Notebooks, pages,
 pen/highlighter/eraser, lasso selection with move/delete, undo/redo, page
 zoom/pan, page add/duplicate/delete/reorder with thumbnails, notebook
 rename/delete, page-background templates, a first-run welcome state, a fit-scale
@@ -16,7 +16,9 @@ place, using `huarangmeng/latex` 1.7.6. Geometry construction covers line/arrow,
 rectangle, ellipse/circle, polygon, arc, angle, point, and label, with grid,
 point, intersection, horizontal/vertical, and angle snapping; live measurements;
 move, uniform scale, and delete with undo/redo; and vector output in all three
-surfaces. A token-protected browser
+surfaces. Notebooks can be backed up and restored as versioned `.mnote` files,
+the current page can be exported as PNG, and existing PDFs can be imported as
+annotatable raster page backgrounds. A token-protected browser
 viewer now serves live page snapshots, vector live ink, a laser pointer, QR
 pairing, explicit tablet approval, and reconnect/resync from the tablet, with a
 presenter bar for timing, navigation, speaker notes, and blank/black screens,

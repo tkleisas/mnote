@@ -129,10 +129,19 @@ presentation. Dedicated instrument overlays and rough-shape recognition are
 
 ### 0.6.0 — export and interoperability
 
-- PDF import/merge and PNG export.
-- `.mnote` backup/share format.
-- Accessibility and performance polish.
-- Public GPL release decision and repository visibility.
+Completed. `.mnote` backups round-trip notebooks with ink, math, shapes, notes,
+and images; current pages export as PNG; and PDFs import as raster page images
+that can be annotated and re-exported. File encoding, PDF rendering, and image
+decoding run off the main thread with image caching. The public GPL visibility
+decision remains with the project owner.
+
+- [x] PDF import as full-page image blocks; PDF export merges the same images.
+  Imported PDFs are raster because `PdfRenderer` does not expose vector import.
+- [x] PNG export of the current page through the shared page painter.
+- [x] Versioned `.mnote` backup/share format with transactional restore.
+- [x] Accessibility labels for the new actions and performance work for image
+  rendering and archive I/O.
+- [ ] Public GPL release decision and repository visibility.
 
 ### 1.0.0 — stable release
 

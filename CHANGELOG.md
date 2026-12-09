@@ -7,6 +7,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-09
+
+### Added
+
+- `.mnote` backup format: a versioned ZIP with `manifest.json` and
+  `notebook.json`, covering notebook metadata, pages, speaker notes, ink,
+  math blocks with cached SVG, geometry shapes, and image pages. Backups restore
+  transactionally with new IDs and preserve page/item ordering.
+- Backup import and per-notebook backup export from the library, using the
+  system file picker. Backup import opens the restored notebook.
+- PNG export of the current page at 2× through the shared page painter.
+- PDF import from the library: each PDF page is rendered into a PNG image block
+  covering a new notebook page, ready for ink, math, and geometry annotations.
+  PDF export merges those image pages back into the document.
+- Shared page rendering for raster image blocks in the editor, PDF, PNG, and
+  presentation snapshots. Images are decoded lazily and cached.
+- JVM tests for archive round-trips and transactional image/notebook restore,
+  plus instrumentation coverage for PNG output and image page rendering.
+
+### Notes
+
+- Imported PDF pages are raster images, not vector content; `PdfRenderer` has no
+  vector import path. PDF import is capped at 100 pages to bound memory.
+- Image pages are currently stored inline as PNG payloads in the page item. The
+  asset table remains reserved for a future content-addressed store.
+
 ## [0.5.0] - 2026-12-09
 
 ### Added
