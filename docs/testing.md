@@ -53,8 +53,9 @@ Run the connected Compose tests on a device or emulator:
 ```
 
 The suite covers the page-manager safety rules, notebook-chip actions, math SVG
-rendering and gesture handling, and Greek math vector export. Full navigation
-and drawing-flow tests are follow-up work.
+rendering and gesture handling, Greek math vector export, and geometry shape
+rendering and selection gestures. Full navigation and drawing-flow tests are
+follow-up work.
 
 > **Warning:** `connectedDebugAndroidTest` installs and then uninstalls the app
 > under test, which deletes its local database on that device. Back up any real
