@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-09
+
+### Added
+
+- Geometry **Edit points** tool. Selecting a shape reveals its defining point
+  handles; drag line/arrow endpoints, polygon vertices, angle arms, arc
+  center/start/end, circle center/edge, point anchors, or label anchors.
+  Invalid intermediate positions are rejected, and each edit is one undoable
+  shape update.
+- Geometry eraser support: the eraser now removes a shape when it touches its
+  outline or filled interior. Multiple shapes erased in one gesture are deleted
+  in a batch and restored by one undo.
+- Unrotated rectangles and ellipses expose their two defining corners in point
+  editing; rotated boxes remain editable through resize/rotate.
+- Instrumented coverage for point dragging, shape erasing, and the new handles.
+
 ## [0.7.0] - 2026-12-09
 
 ### Added

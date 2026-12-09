@@ -5,7 +5,7 @@ mathematical and geometric notes. It is stylus-first, supports typed LaTeX math
 authoring, and is designed to present notes to a Windows or Linux PC through a
 browser on the local network — no cloud account and no companion app required.
 
-**Status:** geometry-polish beta (`0.7.0`). Notebooks, pages,
+**Status:** geometry-editing beta (`0.8.0`). Notebooks, pages,
 pen/highlighter/eraser, lasso selection with move/delete, undo/redo, page
 zoom/pan, page add/duplicate/delete/reorder with thumbnails, notebook
 rename/delete, page-background templates, a first-run welcome state, a fit-scale
@@ -17,7 +17,9 @@ rectangle, ellipse/circle, polygon, arc, angle, point, and label, with grid,
 point, intersection, horizontal/vertical, and angle snapping; live measurements;
 move, uniform scale, rotation, duplication, and delete with undo/redo;
 editor-only ruler/protractor guides; label editing; measurement visibility; and
-conservative single-stroke line/rectangle/ellipse recognition. Notebooks can be
+conservative single-stroke line/rectangle/ellipse recognition. Geometry items
+also expose point handles for editing individual vertices, angle arms, and
+control points, and the eraser removes geometry as well as ink. Notebooks can be
 backed up and restored as versioned `.mnote` files,
 the current page can be exported as PNG, and existing PDFs can be imported as
 annotatable raster page backgrounds. A token-protected browser

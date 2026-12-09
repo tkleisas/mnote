@@ -161,6 +161,19 @@ remains out of scope.
 - [x] Single-stroke line/rectangle/ellipse recognition with transactional replace
   and composite undo.
 
+### 0.8.0 — geometry editing
+
+Completed. Geometry items now expose an explicit edit-points tool for adjusting
+individual vertices, angle arms, line endpoints, arc/circle controls, and label
+anchors. The eraser removes geometry outlines/filled interiors and batches
+multi-shape erases into one undoable edit.
+
+- [x] Point handles and validated vertex dragging for geometry.
+- [x] Angle arm, polygon vertex, line endpoint, arc, circle, point, and label
+  editing.
+- [x] Eraser support for geometry shapes with batch delete and composite undo.
+- [x] Instrumented gesture and eraser coverage.
+
 ### 1.0.0 — stable release
 
 Field testing, migration checks, documentation, licence/notices, release signing,
