@@ -43,6 +43,8 @@
     <string name="laser">Laser</string>
     <string name="laser_on">Laser on</string>
     <string name="presentation_url_hint">Open this address in a browser on the same network:</string>
+    <string name="presentation_qr">Presentation QR code</string>
+    <string name="presentation_qr_hint">Scan the code or type the address above.</string>
     <string name="presentation_keep_open">You can close this dialog and keep drawing. The viewer refreshes after each saved stroke or page change.</string>
     <string name="presentation_error">Could not start the presentation server.</string>
     <string name="presentation_network_hint">Check that the tablet is connected to Wi-Fi and try again.</string>

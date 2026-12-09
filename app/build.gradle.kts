@@ -94,6 +94,7 @@ dependencies {
 
     implementation(libs.androidx.datastore.preferences)
     implementation(libs.appcash.sqldelight.android.driver)
+    implementation(libs.zxing.core)
     implementation(libs.kotlinx.coroutines.android)
 
     testImplementation(kotlin("test"))

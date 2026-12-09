@@ -15,8 +15,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   erase. The viewer reconnects with backoff and refetches the snapshot.
 - Vector live ink and a presenter laser pointer over the same WebSocket; the
   viewer overlays them on the page until the committed snapshot refreshes.
-- Present dialog with start/stop controls and the tablet's LAN address, in
-  English and Greek, plus a laser toggle while presenting.
+- Present dialog with start/stop controls, the tablet's LAN address, and a QR
+  code for opening the viewer, in English and Greek, plus a laser toggle while
+  presenting.
+- Multiple browser viewers receive page refreshes simultaneously.
 
 ### Changed
 

@@ -29,8 +29,8 @@ tablet and serve a real page to a PC browser without installing anything there.
 - Add a presenter laser mode. Pressing and holding on the page moves a red dot
   in the viewer; it stays until pointer-up, socket loss, or page refresh rather
   than fading on an idle timer.
-- Show the LAN URL in the tablet dialog; QR pairing and the accept prompt are
-  deferred.
+- Show the LAN URL and a QR code in the tablet dialog. The QR code opens the
+  same tokenised address. The per-client accept prompt is deferred.
 
 ## Evidence
 
@@ -44,6 +44,8 @@ tablet and serve a real page to a PC browser without installing anything there.
   and the WebSocket hello, refresh, live-ink, and laser sequence.
 - Live ink points arrived as JSON at pointer rate during a tablet stroke; the
   laser dot was visible in the viewer while the pointer was held.
+- Two browser tabs stayed connected simultaneously and switched pages in
+  lockstep with the tablet.
 - The page painter is shared with PDF export; the snapshot and PDF now use the
   same background and vector-ink drawing code.
 
@@ -63,7 +65,7 @@ tablet and serve a real page to a PC browser without installing anything there.
 ## Deferred
 
 - Presenter view, next-page preload, blank/black controls.
-- QR code, explicit accept prompt, multiple viewers, reconnect/resync protocol.
+- Explicit per-client accept prompt and reconnect/resync after a network gap.
 - Hotspot/USB fallbacks and venue-Wi-Fi testing.
 - Pressure/tilt-accurate live ink; the PoC overlay uses a nominal stroke width
   until the committed snapshot replaces it.

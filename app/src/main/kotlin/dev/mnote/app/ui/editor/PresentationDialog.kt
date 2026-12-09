@@ -1,9 +1,12 @@
 package dev.mnote.app.ui.editor
 
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -13,12 +16,15 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import dev.mnote.app.R
+import dev.mnote.app.presentation.PresentationQrCode
 
 @Composable
 fun PresentationDialog(state: PresentationUiState, onStart: () -> Unit, onStop: () -> Unit, onDismiss: () -> Unit) {
@@ -77,6 +83,19 @@ private fun PresentationContent(state: PresentationUiState) {
                         style = MaterialTheme.typography.bodyMedium
                     )
                 }
+                val qrCode = remember(state.url) { PresentationQrCode.image(state.url) }
+                Image(
+                    bitmap = qrCode,
+                    contentDescription = stringResource(R.string.presentation_qr),
+                    modifier = Modifier
+                        .size(200.dp)
+                        .background(Color.White)
+                        .padding(8.dp)
+                )
+                Text(
+                    text = stringResource(R.string.presentation_qr_hint),
+                    style = MaterialTheme.typography.bodySmall
+                )
                 Text(
                     text = stringResource(R.string.presentation_keep_open),
                     style = MaterialTheme.typography.bodySmall

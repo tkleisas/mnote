@@ -43,6 +43,8 @@
     <string name="laser">Λέιζερ</string>
     <string name="laser_on">Λέιζερ ενεργό</string>
     <string name="presentation_url_hint">Ανοίξτε αυτή τη διεύθυνση σε ένα πρόγραμμα περιήγησης στο ίδιο δίκτυο:</string>
+    <string name="presentation_qr">Κωδικός QR παρουσίασης</string>
+    <string name="presentation_qr_hint">Σαρώστε τον κωδικό ή πληκτρολογήστε τη διεύθυνση παραπάνω.</string>
     <string name="presentation_keep_open">Μπορείτε να κλείσετε αυτό το παράθυρο και να συνεχίσετε να γράφετε. Η προβολή ανανεώνεται μετά από κάθε αποθηκευμένη πινελιά ή αλλαγή σελίδας.</string>
     <string name="presentation_error">Δεν ήταν δυνατή η έναρξη του διακομιστή παρουσίασης.</string>
     <string name="presentation_network_hint">Βεβαιωθείτε ότι το tablet είναι συνδεδεμένο σε Wi-Fi και δοκιμάστε ξανά.</string>
