@@ -1,4 +1,9 @@
-@file:Suppress("MagicNumber", "LongMethod", "CyclomaticComplexMethod")
+@file:Suppress(
+    "MagicNumber",
+    "LongMethod",
+    "CyclomaticComplexMethod",
+    "TooManyFunctions"
+)
 
 package dev.mnote.app.ui.editor.geometry
 
@@ -61,6 +66,7 @@ private const val HIT_TOLERANCE_PX = 14f
 private const val HANDLE_RADIUS_PX = 11f
 private const val DELETE_RADIUS_PX = 13f
 private const val ROTATE_HANDLE_OFFSET_PX = 24f
+private const val VERTEX_RADIUS_PX = 12f
 private const val SELECTION_COLOR = 0xFF1565C0.toInt()
 
 @Composable
@@ -99,7 +105,10 @@ internal fun GeometryLayer(
         draftKind = null
         draftPoints.clear()
         draftCursor = null
-        if (toolConfig.tool != DrawingTool.SELECT) {
+        if (
+            toolConfig.tool != DrawingTool.SELECT &&
+            toolConfig.tool != DrawingTool.EDIT_POINTS
+        ) {
             selectedId = null
         }
     }
@@ -311,21 +320,12 @@ internal fun GeometryLayer(
                             actions.onDuplicate(current)
                             selectedId = null
                         } else {
-                            val outlineHit = page.shapes.asReversed().firstOrNull {
-                                GeometryMath.distanceTo(pagePoint, it) <=
-                                    HIT_TOLERANCE_PX / pageScale
-                            }
-                            val fillHit = page.shapes.asReversed().firstOrNull {
-                                it.style.fillColorArgb != null &&
-                                    GeometryMath.containsFill(pagePoint, it)
-                            }
-                            val hit = outlineHit ?: fillHit ?: page.shapes.firstOrNull {
-                                it.id == selectedId &&
-                                    GeometryMath.bounds(it).contains(
-                                        pagePoint,
-                                        HIT_TOLERANCE_PX / pageScale
-                                    )
-                            }
+                            val hit = hitTestShape(
+                                page = page,
+                                point = pagePoint,
+                                pageScale = pageScale,
+                                selectedId = selectedId
+                            )
                             if (hit == null) {
                                 selectedId = null
                             } else {
@@ -384,6 +384,42 @@ internal fun GeometryLayer(
                                 }
                                 dragPreview = null
                             }
+                        }
+                        down.consume()
+                    }
+
+                    toolConfig.tool == DrawingTool.EDIT_POINTS -> {
+                        val pagePoint = down.position.toPagePoint(pageScale)
+                        val current = page.shapes.firstOrNull { it.id == selectedId }
+                        val vertexIndex = current?.let {
+                            vertexIndexAt(it, pagePoint, pageScale)
+                        } ?: -1
+                        if (current != null && vertexIndex >= 0) {
+                            var preview: GeometryShape? = null
+                            drag(down.id) { change ->
+                                val currentPoint = clampToPage(
+                                    change.position.toPagePoint(pageScale),
+                                    page
+                                )
+                                val points = current.points.toMutableList().also {
+                                    it[vertexIndex] = currentPoint
+                                }
+                                preview = runCatching {
+                                    current.copy(points = points)
+                                }.getOrNull() ?: preview
+                                dragPreview = preview
+                                change.consume()
+                            }
+                            preview?.let(actions.onUpdate)
+                            dragPreview = null
+                        } else {
+                            val hit = hitTestShape(
+                                page = page,
+                                point = pagePoint,
+                                pageScale = pageScale,
+                                selectedId = selectedId
+                            )
+                            selectedId = hit?.id
                         }
                         down.consume()
                     }
@@ -470,6 +506,13 @@ internal fun GeometryLayer(
             ) {
                 drawSelection(canvas, activeSelected, pageScale)
             }
+            if (
+                interactive &&
+                toolConfig.tool == DrawingTool.EDIT_POINTS &&
+                activeSelected != null
+            ) {
+                drawVertexHandles(canvas, activeSelected, pageScale)
+            }
         }
     }
 }
@@ -542,6 +585,56 @@ private fun resizeShape(shape: GeometryShape, current: ShapePoint, page: Page): 
     val factor = min(min(max(factorX, factorY), maxFactorX), maxFactorY)
         .coerceIn(0.05f, 20f)
     return GeometryMath.scaled(shape, ShapePoint(bounds.left, bounds.top), factor)
+}
+
+private fun hitTestShape(page: Page, point: ShapePoint, pageScale: Float, selectedId: ItemId?): GeometryShape? {
+    val outlineHit = page.shapes.asReversed().firstOrNull {
+        GeometryMath.distanceTo(point, it) <= HIT_TOLERANCE_PX / pageScale
+    }
+    val fillHit = page.shapes.asReversed().firstOrNull {
+        it.style.fillColorArgb != null && GeometryMath.containsFill(point, it)
+    }
+    return outlineHit ?: fillHit ?: page.shapes.firstOrNull {
+        it.id == selectedId &&
+            GeometryMath.bounds(it).contains(point, HIT_TOLERANCE_PX / pageScale)
+    }
+}
+
+private fun editableVertices(shape: GeometryShape): List<ShapePoint> {
+    if (
+        shape.kind == GeometryKind.RECTANGLE ||
+        shape.kind == GeometryKind.ELLIPSE
+    ) {
+        if (shape.rotationDegrees != 0f) return emptyList()
+    }
+    return shape.points
+}
+
+private fun vertexIndexAt(shape: GeometryShape, point: ShapePoint, pageScale: Float): Int =
+    editableVertices(shape).indexOfFirst {
+        GeometryMath.distance(it, point) <= VERTEX_RADIUS_PX / pageScale
+    }
+
+private fun drawVertexHandles(canvas: android.graphics.Canvas, shape: GeometryShape, pageScale: Float) {
+    val vertices = editableVertices(shape)
+    if (vertices.isEmpty()) return
+    val radius = VERTEX_RADIUS_PX / pageScale
+    val fill = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.White.toArgb()
+        style = android.graphics.Paint.Style.FILL
+    }
+    val outline = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        color = SELECTION_COLOR
+        style = android.graphics.Paint.Style.STROKE
+        strokeWidth = 1.5f / pageScale
+    }
+    canvas.save()
+    canvas.scale(pageScale, pageScale)
+    vertices.forEach { vertex ->
+        canvas.drawCircle(vertex.x, vertex.y, radius, fill)
+        canvas.drawCircle(vertex.x, vertex.y, radius, outline)
+    }
+    canvas.restore()
 }
 
 private data class SelectionHandles(

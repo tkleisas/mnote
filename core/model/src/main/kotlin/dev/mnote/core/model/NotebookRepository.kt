@@ -46,6 +46,8 @@ interface NotebookRepository {
 
     suspend fun deleteGeometryShape(pageId: PageId, shapeId: ItemId)
 
+    suspend fun deleteGeometryShapes(pageId: PageId, shapeIds: Set<ItemId>)
+
     suspend fun restoreGeometryShapes(pageId: PageId, shapes: List<GeometryShape>)
 
     suspend fun replaceInkStrokesWithShape(

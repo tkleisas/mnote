@@ -150,6 +150,7 @@
     <string name="tool_lasso">Lasso</string>
     <string name="tool_pan">Move page</string>
     <string name="tool_select">Select</string>
+    <string name="tool_edit_points">Edit points</string>
     <string name="tool_line">Line</string>
     <string name="tool_arrow">Arrow</string>
     <string name="tool_rectangle">Rectangle</string>

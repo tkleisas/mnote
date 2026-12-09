@@ -10,19 +10,31 @@ import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.testTag
 import androidx.ink.strokes.Stroke
 import dev.mnote.app.ui.editor.ERASER_RADIUS_PT
+import dev.mnote.core.model.GeometryMath
+import dev.mnote.core.model.GeometryShape
+import dev.mnote.core.model.ItemId
 import dev.mnote.core.model.Point
 
 @Composable
-internal fun EraserOverlay(pageScale: Float, strokes: SnapshotStateList<Stroke>, onErase: (List<ByteArray>) -> Unit) {
+internal fun EraserOverlay(
+    pageScale: Float,
+    strokes: SnapshotStateList<Stroke>,
+    shapes: List<GeometryShape>,
+    onErase: (List<ByteArray>) -> Unit,
+    onEraseShapes: (Set<ItemId>) -> Unit
+) {
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .pointerInput(pageScale, strokes) {
+            .testTag("eraser-overlay")
+            .pointerInput(pageScale, strokes, shapes) {
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
                     val erased = mutableListOf<ByteArray>()
+                    val erasedShapeIds = mutableSetOf<ItemId>()
 
                     fun eraseAt(position: Offset) {
                         val target = Point(
@@ -45,6 +57,18 @@ internal fun EraserOverlay(pageScale: Float, strokes: SnapshotStateList<Stroke>,
                                 }
                             }
                         }
+                        val targetPoint = dev.mnote.core.model.ShapePoint(target.x, target.y)
+                        shapes.forEach { shape ->
+                            val hit = GeometryMath.distanceTo(targetPoint, shape) <=
+                                ERASER_RADIUS_PT ||
+                                (
+                                    shape.style.fillColorArgb != null &&
+                                        GeometryMath.containsFill(targetPoint, shape)
+                                    )
+                            if (hit) {
+                                erasedShapeIds += shape.id
+                            }
+                        }
                     }
 
                     eraseAt(down.position)
@@ -57,6 +81,9 @@ internal fun EraserOverlay(pageScale: Float, strokes: SnapshotStateList<Stroke>,
 
                     if (erased.isNotEmpty()) {
                         onErase(erased)
+                    }
+                    if (erasedShapeIds.isNotEmpty()) {
+                        onEraseShapes(erasedShapeIds)
                     }
                 }
             }

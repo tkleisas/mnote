@@ -4,6 +4,7 @@ import androidx.lifecycle.viewModelScope
 import dev.mnote.core.model.GeometryKind
 import dev.mnote.core.model.GeometryShape
 import dev.mnote.core.model.GeometryStyle
+import dev.mnote.core.model.ItemId
 import dev.mnote.core.model.NewGeometryShape
 import dev.mnote.core.model.ShapePoint
 import kotlinx.coroutines.flow.update
@@ -131,6 +132,41 @@ internal fun EditorViewModel.duplicateGeometryShape(shape: GeometryShape) {
             rotationDegrees = shape.rotationDegrees
         )
     )
+}
+
+internal fun EditorViewModel.eraseGeometryShapes(shapeIds: Set<ItemId>) {
+    val page = state.value.page ?: return
+    val removed = page.shapes.filter { it.id in shapeIds }
+    if (removed.isEmpty()) return
+    viewModelScope.launch {
+        runCatching { repository.deleteGeometryShapes(page.id, shapeIds) }
+            .onSuccess {
+                updateState { current ->
+                    if (current.page?.id != page.id) return@updateState current
+                    current.copy(
+                        page = current.page.copy(
+                            shapes = current.page.shapes.filterNot { it.id in shapeIds }
+                        ),
+                        error = null
+                    )
+                }
+                historyMutex.withLock {
+                    if (state.value.page?.id == page.id) {
+                        history.record(
+                            PageEdit.Composite(
+                                removed.map { PageEdit.ShapeRemoved(it) }
+                            )
+                        )
+                        syncHistoryState()
+                    }
+                }
+                invalidateThumbnail(page.id)
+                presentation.notifyContentChanged()
+            }
+            .onFailure {
+                updateState { it.copy(error = EditorError.SAVE_FAILED) }
+            }
+    }
 }
 
 internal fun EditorViewModel.setSnapEnabled(enabled: Boolean) {

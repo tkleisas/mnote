@@ -371,6 +371,50 @@ class SqlDelightNotebookRepositoryTest {
     }
 
     @Test
+    fun `geometry shapes can be deleted in a batch`() = runTest {
+        inMemoryDatabase().use { testDb ->
+            val repository = repository(
+                database = testDb.database,
+                ids = SequenceIdGenerator(
+                    "notebook-1",
+                    "page-1",
+                    "shape-1",
+                    "shape-2"
+                )
+            )
+            val created = repository.createNotebook(
+                title = "Geometry batch",
+                spec = PageSpec.A4_PORTRAIT,
+                template = PageTemplate.DOTTED
+            )
+            val style = GeometryStyle(
+                strokeColorArgb = 0xFF1A1A1A.toInt(),
+                strokeWidthPt = 2f
+            )
+            val first = repository.appendGeometryShape(
+                created.firstPage.id,
+                NewGeometryShape(
+                    kind = GeometryKind.LINE,
+                    points = listOf(ShapePoint(0f, 0f), ShapePoint(10f, 0f)),
+                    style = style
+                )
+            )
+            repository.appendGeometryShape(
+                created.firstPage.id,
+                NewGeometryShape(
+                    kind = GeometryKind.LINE,
+                    points = listOf(ShapePoint(0f, 10f), ShapePoint(10f, 10f)),
+                    style = style
+                )
+            )
+
+            repository.deleteGeometryShapes(created.firstPage.id, setOf(first.id))
+
+            assertEquals(1, repository.getPage(created.firstPage.id)?.shapes?.size)
+        }
+    }
+
+    @Test
     fun `geometry shapes can be added updated and deleted`() = runTest {
         inMemoryDatabase().use { testDb ->
             val repository = repository(

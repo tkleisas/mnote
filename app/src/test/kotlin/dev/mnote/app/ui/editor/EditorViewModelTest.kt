@@ -456,6 +456,42 @@ class EditorViewModelTest {
     }
 
     @Test
+    fun `erasing geometry shapes removes them and can be undone`() = runTest {
+        val repository = FakeNotebookRepository()
+        val created = repository.createNotebook(
+            "Erase shape",
+            PageSpec.A4_PORTRAIT,
+            PageTemplate.DOTTED
+        )
+        val viewModel = EditorViewModel(created.notebook.id, repository)
+        val style = GeometryStyle(
+            strokeColorArgb = 0xFF1A1A1A.toInt(),
+            strokeWidthPt = 2f
+        )
+        viewModel.insertGeometryShape(
+            NewGeometryShape(
+                kind = GeometryKind.LINE,
+                points = listOf(ShapePoint(10f, 10f), ShapePoint(100f, 10f)),
+                style = style
+            )
+        )
+        viewModel.insertGeometryShape(
+            NewGeometryShape(
+                kind = GeometryKind.CIRCLE,
+                points = listOf(ShapePoint(200f, 200f), ShapePoint(240f, 200f)),
+                style = style
+            )
+        )
+        val first = requireNotNull(viewModel.state.value.page?.shapes?.first())
+
+        viewModel.eraseGeometryShapes(setOf(first.id))
+
+        assertEquals(1, viewModel.state.value.page?.shapes?.size)
+        viewModel.undo()
+        assertEquals(2, viewModel.state.value.page?.shapes?.size)
+    }
+
+    @Test
     fun `geometry snap and fill toggles update the editor state`() = runTest {
         val repository = FakeNotebookRepository()
         val created = repository.createNotebook(

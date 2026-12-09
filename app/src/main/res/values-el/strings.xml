@@ -150,6 +150,7 @@
     <string name="tool_lasso">Λάσο</string>
     <string name="tool_pan">Μετακίνηση σελίδας</string>
     <string name="tool_select">Επιλογή</string>
+    <string name="tool_edit_points">Επεξεργασία σημείων</string>
     <string name="tool_line">Γραμμή</string>
     <string name="tool_arrow">Βέλος</string>
     <string name="tool_rectangle">Ορθογώνιο</string>

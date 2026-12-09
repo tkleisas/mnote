@@ -474,6 +474,21 @@ class SqlDelightNotebookRepository(
         }
     }
 
+    override suspend fun deleteGeometryShapes(pageId: PageId, shapeIds: Set<ItemId>) {
+        if (shapeIds.isEmpty()) return
+        write {
+            val page = queries.selectPageById(pageId.value).executeAsOneOrNull() ?: return@write
+            val now = clock.instant().toEpochMilli()
+            database.transaction {
+                shapeIds.forEach { shapeId ->
+                    queries.deletePageItem(pageId.value, shapeId.value)
+                }
+                queries.touchPage(now, pageId.value)
+                queries.touchNotebook(now, page.notebookId)
+            }
+        }
+    }
+
     override suspend fun restoreGeometryShapes(pageId: PageId, shapes: List<GeometryShape>) {
         if (shapes.isEmpty()) return
         write {

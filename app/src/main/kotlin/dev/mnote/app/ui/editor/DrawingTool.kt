@@ -7,6 +7,7 @@ enum class DrawingTool {
     LASSO,
     PAN,
     SELECT,
+    EDIT_POINTS,
     LINE,
     ARROW,
     RECTANGLE,
@@ -41,6 +42,7 @@ val InkTools: List<DrawingTool> = listOf(
 
 val GeometryTools: List<DrawingTool> = listOf(
     DrawingTool.SELECT,
+    DrawingTool.EDIT_POINTS,
     DrawingTool.LINE,
     DrawingTool.ARROW,
     DrawingTool.RECTANGLE,

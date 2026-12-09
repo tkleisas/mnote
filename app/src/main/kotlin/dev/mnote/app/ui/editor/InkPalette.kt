@@ -70,6 +70,7 @@ internal fun DrawingTool.labelRes(): Int = when (this) {
     DrawingTool.LASSO -> R.string.tool_lasso
     DrawingTool.PAN -> R.string.tool_pan
     DrawingTool.SELECT -> R.string.tool_select
+    DrawingTool.EDIT_POINTS -> R.string.tool_edit_points
     DrawingTool.LINE -> R.string.tool_line
     DrawingTool.ARROW -> R.string.tool_arrow
     DrawingTool.RECTANGLE -> R.string.tool_rectangle

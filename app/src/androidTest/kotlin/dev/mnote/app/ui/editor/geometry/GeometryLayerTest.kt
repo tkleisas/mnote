@@ -194,6 +194,40 @@ class GeometryLayerTest {
     }
 
     @Test
+    fun editingAPointMovesALineEndpoint() {
+        var updated: GeometryShape? = null
+        val shape = line()
+        composeTestRule.setContent {
+            Box(modifier = Modifier.size(300.dp)) {
+                GeometryLayer(
+                    page = page(listOf(shape)),
+                    pageScale = 1f,
+                    options = GeometryLayerOptions(
+                        toolConfig = tool(DrawingTool.EDIT_POINTS),
+                        snapEnabled = false,
+                        fillShapes = false,
+                        actions = GeometryActions(onUpdate = { updated = it })
+                    )
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithTag("geometry-layer").performTouchInput {
+            click(Offset(100f, 50f))
+        }
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("geometry-layer").performTouchInput {
+            swipe(Offset(50f, 50f), Offset(80f, 90f), durationMillis = 300)
+        }
+
+        composeTestRule.runOnIdle {
+            val edited = requireNotNull(updated)
+            assertEquals(80f, edited.points.first().x, 0.001f)
+            assertEquals(90f, edited.points.first().y, 0.001f)
+        }
+    }
+
+    @Test
     fun tappingTheDuplicateHandleRequestsACopy() {
         var duplicated: GeometryShape? = null
         val shape = line()

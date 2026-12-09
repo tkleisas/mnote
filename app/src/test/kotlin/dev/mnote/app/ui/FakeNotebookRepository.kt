@@ -279,6 +279,10 @@ class FakeNotebookRepository : NotebookRepository {
         return saved
     }
 
+    override suspend fun deleteGeometryShapes(pageId: PageId, shapeIds: Set<ItemId>) {
+        shapes[pageId]?.removeAll { it.id in shapeIds }
+    }
+
     override suspend fun restoreGeometryShapes(pageId: PageId, shapes: List<GeometryShape>) {
         if (shapes.isEmpty()) return
         val list = this.shapes.getOrPut(pageId) { mutableListOf() }

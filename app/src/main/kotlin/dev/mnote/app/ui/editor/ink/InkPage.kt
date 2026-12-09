@@ -118,7 +118,9 @@ internal fun InkPage(
             toolConfig.tool == DrawingTool.ERASER -> EraserOverlay(
                 pageScale = pageScale,
                 strokes = finishedStrokes,
-                onErase = callbacks.onErase
+                shapes = page.shapes,
+                onErase = callbacks.onErase,
+                onEraseShapes = callbacks.onEraseShapes
             )
 
             toolConfig.tool == DrawingTool.LASSO -> LassoLayer(

@@ -28,6 +28,7 @@ internal fun ToolGlyph(tool: DrawingTool, tint: Color) {
             DrawingTool.LASSO -> drawLassoGlyph(tint)
             DrawingTool.PAN -> drawPanGlyph(tint)
             DrawingTool.SELECT -> drawSelectGlyph(tint)
+            DrawingTool.EDIT_POINTS -> drawEditPointsGlyph(tint)
             DrawingTool.LINE -> drawLineGlyph(tint)
             DrawingTool.ARROW -> drawArrowGlyph(tint)
             DrawingTool.RECTANGLE -> drawRectangleGlyph(tint)
@@ -55,6 +56,23 @@ private fun DrawScope.drawSelectGlyph(tint: Color) {
     }
     drawPath(path, tint.copy(alpha = 0.22f))
     drawPath(path, tint, style = Stroke(width = 2.2.dp.toPx()))
+}
+
+private fun DrawScope.drawEditPointsGlyph(tint: Color) {
+    val path = Path().apply {
+        moveTo(size.width * 0.22f, size.height * 0.74f)
+        lineTo(size.width * 0.50f, size.height * 0.26f)
+        lineTo(size.width * 0.80f, size.height * 0.66f)
+    }
+    drawPath(path, tint.copy(alpha = 0.5f), style = Stroke(width = 2.dp.toPx()))
+    listOf(
+        Offset(size.width * 0.22f, size.height * 0.74f),
+        Offset(size.width * 0.50f, size.height * 0.26f),
+        Offset(size.width * 0.80f, size.height * 0.66f)
+    ).forEach { point ->
+        drawCircle(Color.White, radius = 4.dp.toPx(), center = point)
+        drawCircle(tint, radius = 4.dp.toPx(), center = point, style = Stroke(2.dp.toPx()))
+    }
 }
 
 private fun DrawScope.drawLineGlyph(tint: Color) {

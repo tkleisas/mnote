@@ -7,6 +7,7 @@ import dev.mnote.present.server.LiveInkEvent
 internal data class InkCallbacks(
     val onStrokesFinished: (List<NewInkStroke>) -> Unit,
     val onErase: (List<ByteArray>) -> Unit,
+    val onEraseShapes: (Set<ItemId>) -> Unit,
     val onMoveStrokes: (Map<ItemId, ByteArray>) -> Unit,
     val onDuplicateStrokes: (Set<Int>) -> Unit,
     val onRecognizeStroke: (Int) -> Unit,

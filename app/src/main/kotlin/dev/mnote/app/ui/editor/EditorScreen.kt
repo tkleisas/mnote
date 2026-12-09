@@ -649,6 +649,7 @@ private fun EditorBody(
                 callbacks = InkCallbacks(
                     onStrokesFinished = viewModel::saveStrokes,
                     onErase = viewModel::eraseStrokes,
+                    onEraseShapes = viewModel::eraseGeometryShapes,
                     onMoveStrokes = viewModel::moveStrokes,
                     onDuplicateStrokes = viewModel::duplicateStrokes,
                     onRecognizeStroke = viewModel::recognizeStroke,
