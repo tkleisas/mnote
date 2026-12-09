@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+_Nothing yet._
+
+## [0.1.1] - 2026-12-09
+
 ### Fixed
 
 - Tool and colour changes now apply to the next stroke immediately. The Ink
