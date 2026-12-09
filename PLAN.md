@@ -174,6 +174,51 @@ multi-shape erases into one undoable edit.
 - [x] Eraser support for geometry shapes with batch delete and composite undo.
 - [x] Instrumented gesture and eraser coverage.
 
+### 0.8.1 — geometry rotation fix
+
+Completed. The rotation handle was outside the normal shape hit tolerance, so
+dragging it cleared the selection. Rotation handles are now hit-tested first,
+available in Select and Edit points, and show a live angle readout.
+
+- [x] Rotation-handle hit testing and live angle feedback.
+- [x] Rotation regression coverage.
+
+### 0.9.0 — visual math editor
+
+Completed. Math blocks have a native Compose visual editor with a half-screen
+live preview, a LaTeX tab, and a Settings default. LaTeX remains the stored
+source of truth; the AST/layout map are transient.
+
+- [x] Native Compose visual editor with a live formula preview; no WebView and
+  no MathLive.
+- [x] LaTeX remains the stored source of truth; AST/layout are transient.
+- [x] Visual/LaTeX toggle in the editor, plus a default-mode preference in
+  Settings.
+- [x] Structures: fractions, roots, scripts, sums/products/integrals/limits,
+  delimiters, accents, matrices, cases, aligned environments, and `\text{}`.
+- [x] Palettes: Greek, operators, relations, arrows, sets/logic, and functions.
+- [x] Tap-to-place caret, template slots, Enter/Tab slot navigation, and native
+  keyboard input.
+- [x] Half-screen editor with live preview: side-by-side in landscape, stacked
+  with a compact keyboard-aware preview in portrait.
+- [x] Formulas with blocking parser diagnostics open in the LaTeX tab; the
+  LaTeX tab is always available.
+- [x] Unit and instrumentation coverage for templates, slot navigation,
+  orientation layout, tap placement, and insertion.
+
+### 0.10.0 — handwriting recognition
+
+Target: after `0.9.0`, subject to benchmark results.
+
+- [ ] Benchmark TexTeller 3 int8 ONNX against Pix2Text-MFR on the target tablet
+  for accuracy, latency, memory, and Greek coverage.
+- [ ] Select an open Apache-2.0/MIT model and preserve licences/notices.
+- [ ] Implement `MathRecognitionService` with on-device inference only.
+- [ ] Send recognition output into the visual editor for correction before
+  insertion.
+- [ ] Keep recognition optional so the core APK remains usable without model
+  assets.
+
 ### 1.0.0 — stable release
 
 Field testing, migration checks, documentation, licence/notices, release signing,

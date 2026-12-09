@@ -7,6 +7,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-09
+
+### Added
+
+- Native visual math editor for math blocks. Build fractions, roots, scripts,
+  sums, products, integrals, limits, delimiters, accents, matrices, cases,
+  aligned/split/array environments, and `\text{}` by tapping structures and
+  filling slots; no WebView or MathLive.
+- Palettes for structures, accents, Greek letters, operators, relations,
+  arrows, sets/logic, functions, and environments.
+- Visual/LaTeX toggle inside the math editor and a default-editor preference in
+  Settings.
+- Half-screen math editor with live preview: side-by-side in landscape, stacked
+  in portrait, with a compact preview while the keyboard is visible.
+- Tap-to-place caret, Enter/Tab slot navigation, backspace/next-slot controls,
+  and native keyboard input for the visual editor.
+- Visual-editor tests for slot navigation, template carets, environment cells,
+  orientation policy, tap placement, palette insertion, and mode switching.
+
+### Changed
+
+- Math blocks continue to store LaTeX as the source of truth; the visual
+  editor's AST and layout map are transient.
+- Formulas with blocking parser diagnostics open in the LaTeX tab by default.
+  The LaTeX tab remains available for every formula.
+
 ## [0.8.1] - 2026-12-09
 
 ### Fixed

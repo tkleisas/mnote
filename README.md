@@ -5,14 +5,19 @@ mathematical and geometric notes. It is stylus-first, supports typed LaTeX math
 authoring, and is designed to present notes to a Windows or Linux PC through a
 browser on the local network — no cloud account and no companion app required.
 
-**Status:** geometry-editing beta (`0.8.1`). Notebooks, pages,
+**Status:** math-authoring beta (`0.9.0`). Notebooks, pages,
 pen/highlighter/eraser, lasso selection with move/delete, undo/redo, page
 zoom/pan, page add/duplicate/delete/reorder with thumbnails, notebook
 rename/delete, page-background templates, a first-run welcome state, a fit-scale
 dry-ink cache, a debug 1,000-stroke render benchmark, and vector PDF export are
-in place. Typed LaTeX math blocks with live preview, Greek symbols, drag-to-move,
-and path-based vector rendering in the editor, PDF, and presentation are in
-place, using `huarangmeng/latex` 1.7.6. Geometry construction covers line/arrow,
+in place. Math blocks have a native visual editor — fractions, roots, scripts,
+sums/products/integrals/limits, delimiters, accents, matrices, cases, aligned
+environments, `\text{}`, Greek letters, operators, relations, arrows, sets,
+logic, and functions — plus a LaTeX tab and a Settings default. The visual editor
+shares a half-screen dialog with a live preview: side-by-side in landscape,
+stacked in portrait, and keyboard-aware. LaTeX remains the stored source of
+truth, with vector rendering in the editor, PDF, and presentation, using
+`huarangmeng/latex` 1.7.6. Geometry construction covers line/arrow,
 rectangle, ellipse/circle, polygon, arc, angle, point, and label, with grid,
 point, intersection, horizontal/vertical, and angle snapping; live measurements;
 move, uniform scale, rotation, duplication, and delete with undo/redo;
