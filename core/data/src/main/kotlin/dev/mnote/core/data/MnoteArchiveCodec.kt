@@ -1,4 +1,4 @@
-@file:Suppress("TooManyFunctions")
+@file:Suppress("NestedBlockDepth", "TooManyFunctions")
 
 package dev.mnote.core.data
 
@@ -21,6 +21,9 @@ import dev.mnote.core.model.PageTemplate
 import dev.mnote.core.model.ShapePoint
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
+import java.io.InputStream
+import java.io.OutputStream
+import java.security.MessageDigest
 import java.time.Instant
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
@@ -32,27 +35,44 @@ import kotlinx.serialization.json.Json
 
 object MnoteArchiveCodec {
     const val FORMAT: String = "mnote"
-    const val VERSION: Int = 1
+    const val VERSION: Int = 2
+    private const val LEGACY_VERSION: Int = 1
     private const val MANIFEST_ENTRY = "manifest.json"
     private const val NOTEBOOK_ENTRY = "notebook.json"
+    private const val ASSET_DIR = "assets/"
+    private const val ASSET_SUFFIX = ".png"
+    private val ASSET_NAME = Regex("^assets/[0-9a-f]{64}\\.png$")
     const val MAX_ARCHIVE_BYTES = 512L * 1024 * 1024
     private const val MAX_ENTRY_BYTES = 512L * 1024 * 1024
     private const val MAX_TOTAL_UNCOMPRESSED_BYTES = 512L * 1024 * 1024
     private const val COPY_BUFFER_BYTES = 64 * 1024
     private const val ZIP_MAGIC_LENGTH = 4
+    private const val HEX_DIGITS_PER_BYTE = 2
+    private const val HEX_DIGIT_BITS = 4
+    private const val LOW_NIBBLE_MASK = 0x0F
+    private const val BYTE_MASK = 0xFF
 
     internal data class ArchiveLimits(
         val maxArchiveBytes: Long = MAX_ARCHIVE_BYTES,
         val maxEntryBytes: Long = MAX_ENTRY_BYTES,
-        val maxTotalUncompressedBytes: Long = MAX_TOTAL_UNCOMPRESSED_BYTES
+        val maxTotalUncompressedBytes: Long = MAX_TOTAL_UNCOMPRESSED_BYTES,
+        val maxAssetCount: Int = 4096
     )
 
     private val json = Json {
         ignoreUnknownKeys = true
         encodeDefaults = true
+        explicitNulls = false
     }
 
     fun encode(archive: NotebookArchive, exportedAt: Instant = Instant.now()): ByteArray {
+        val output = ByteArrayOutputStream()
+        encodeTo(archive, output, exportedAt)
+        return output.toByteArray()
+    }
+
+    fun encodeTo(archive: NotebookArchive, output: OutputStream, exportedAt: Instant = Instant.now()) {
+        val assets = LinkedHashMap<String, ByteArray>()
         val manifest = ManifestDto(
             format = FORMAT,
             version = VERSION,
@@ -64,18 +84,13 @@ object MnoteArchiveCodec {
             format = FORMAT,
             version = VERSION,
             notebook = archive.notebook.toDto(),
-            pages = archive.pages.sortedBy { it.position }.map { it.toDto() }
+            pages = archive.pages.sortedBy { it.position }.map { it.toDto(assets) }
         )
-        val output = ByteArrayOutputStream()
         ZipOutputStream(output).use { zip ->
-            zip.putNextEntry(ZipEntry(MANIFEST_ENTRY))
-            zip.write(json.encodeToString(manifest).toByteArray(Charsets.UTF_8))
-            zip.closeEntry()
-            zip.putNextEntry(ZipEntry(NOTEBOOK_ENTRY))
-            zip.write(json.encodeToString(notebook).toByteArray(Charsets.UTF_8))
-            zip.closeEntry()
+            zip.writeEntry(MANIFEST_ENTRY, json.encodeToString(manifest).toByteArray(Charsets.UTF_8))
+            zip.writeEntry(NOTEBOOK_ENTRY, json.encodeToString(notebook).toByteArray(Charsets.UTF_8))
+            assets.forEach { (name, bytes) -> zip.writeEntry(name, bytes) }
         }
-        return output.toByteArray()
     }
 
     fun decode(bytes: ByteArray): NotebookArchive = decode(bytes, ArchiveLimits())
@@ -87,56 +102,101 @@ object MnoteArchiveCodec {
                 bytes[0] == 'P'.code.toByte() &&
                 bytes[1] == 'K'.code.toByte()
         ) { "Invalid notebook archive" }
-        val entries = runCatching { readEntries(bytes, limits) }.getOrElse {
+        return decodeFrom(ByteArrayInputStream(bytes), limits)
+    }
+
+    fun decodeFrom(input: InputStream): NotebookArchive = decodeFrom(input, ArchiveLimits())
+
+    internal fun decodeFrom(input: InputStream, limits: ArchiveLimits): NotebookArchive {
+        val entries = runCatching {
+            readEntries(BoundedInputStream(input, limits.maxArchiveBytes), limits)
+        }.getOrElse {
+            if (it is IllegalArgumentException || it is IllegalStateException) throw it
             throw IllegalArgumentException("Invalid notebook archive", it)
         }
-        val manifestBytes = entries[MANIFEST_ENTRY]
-            ?: error("Notebook archive is missing $MANIFEST_ENTRY")
         val manifest = json.decodeFromString<ManifestDto>(
-            manifestBytes.toString(Charsets.UTF_8)
+            entries.manifest.toString(Charsets.UTF_8)
         )
         require(manifest.format == FORMAT) {
             "Unsupported notebook archive format: ${manifest.format}"
         }
-        require(manifest.version == VERSION) {
+        require(manifest.version == VERSION || manifest.version == LEGACY_VERSION) {
             "Unsupported notebook archive version: ${manifest.version}"
         }
-        val notebookBytes = entries[NOTEBOOK_ENTRY]
+        val notebook = entries.notebook
             ?: error("Notebook archive is missing $NOTEBOOK_ENTRY")
         val dto = json.decodeFromString<ArchiveDto>(
-            notebookBytes.toString(Charsets.UTF_8)
+            notebook.toString(Charsets.UTF_8)
         )
         require(dto.format == FORMAT) { "Unsupported notebook archive format" }
-        require(dto.version == VERSION) { "Unsupported notebook archive version" }
+        require(dto.version == manifest.version) { "Notebook archive version mismatch" }
         return NotebookArchive(
             notebook = dto.notebook.toDomain(),
-            pages = dto.pages.map { it.toDomain(dto.notebook.id) }.sortedBy { it.position }
+            pages = dto.pages
+                .map { it.toDomain(dto.notebook.id, entries.assets) }
+                .sortedBy { it.position }
         )
     }
 
-    private fun readEntries(bytes: ByteArray, limits: ArchiveLimits): Map<String, ByteArray> {
-        val entries = mutableMapOf<String, ByteArray>()
+    private data class DecodedEntries(
+        val manifest: ByteArray,
+        val notebook: ByteArray?,
+        val assets: Map<String, ByteArray>
+    )
+
+    private fun readEntries(input: InputStream, limits: ArchiveLimits): DecodedEntries {
+        var manifest: ByteArray? = null
+        var notebook: ByteArray? = null
+        val assets = LinkedHashMap<String, ByteArray>()
         var totalBytes = 0L
-        ZipInputStream(ByteArrayInputStream(bytes)).use { zip ->
+        ZipInputStream(input).use { zip ->
             while (true) {
                 val entry = zip.nextEntry ?: break
                 if (!entry.isDirectory) {
-                    require(entry.name == MANIFEST_ENTRY || entry.name == NOTEBOOK_ENTRY) {
-                        "Unexpected notebook archive entry: ${entry.name}"
-                    }
                     val data = zip.readBounded(limits.maxEntryBytes)
                     totalBytes += data.size
                     require(totalBytes <= limits.maxTotalUncompressedBytes) {
                         "Notebook archive expands to too much data"
                     }
-                    require(entries.put(entry.name, data) == null) {
-                        "Duplicate notebook archive entry: ${entry.name}"
+                    when {
+                        entry.name == MANIFEST_ENTRY -> {
+                            require(manifest == null) { "Duplicate notebook archive entry: ${entry.name}" }
+                            manifest = data
+                        }
+
+                        entry.name == NOTEBOOK_ENTRY -> {
+                            require(notebook == null) { "Duplicate notebook archive entry: ${entry.name}" }
+                            notebook = data
+                        }
+
+                        ASSET_NAME.matches(entry.name) -> {
+                            require(assets.size < limits.maxAssetCount) {
+                                "Notebook archive contains too many assets"
+                            }
+                            require(assets.put(entry.name, data) == null) {
+                                "Duplicate notebook archive entry: ${entry.name}"
+                            }
+                        }
+
+                        else -> throw IllegalArgumentException(
+                            "Unexpected notebook archive entry: ${entry.name}"
+                        )
                     }
                 }
                 zip.closeEntry()
             }
         }
-        return entries
+        return DecodedEntries(
+            manifest = manifest ?: error("Notebook archive is missing $MANIFEST_ENTRY"),
+            notebook = notebook,
+            assets = assets
+        )
+    }
+
+    private fun ZipOutputStream.writeEntry(name: String, bytes: ByteArray) {
+        putNextEntry(ZipEntry(name))
+        write(bytes)
+        closeEntry()
     }
 
     private fun ZipInputStream.readBounded(limit: Long): ByteArray {
@@ -172,7 +232,7 @@ object MnoteArchiveCodec {
         updatedAt = Instant.parse(updatedAt)
     )
 
-    private fun Page.toDto() = PageDto(
+    private fun Page.toDto(assets: MutableMap<String, ByteArray>) = PageDto(
         id = id.value,
         position = position,
         widthPt = spec.widthPt,
@@ -182,10 +242,10 @@ object MnoteArchiveCodec {
         ink = inkStrokes.map { it.toDto() },
         math = mathBlocks.map { it.toDto() },
         shapes = shapes.map { it.toDto() },
-        images = images.map { it.toDto() }
+        images = images.map { it.toDto(assets) }
     )
 
-    private fun PageDto.toDomain(notebookId: String) = Page(
+    private fun PageDto.toDomain(notebookId: String, assets: Map<String, ByteArray>) = Page(
         id = PageId(id),
         notebookId = NotebookId(notebookId),
         position = position,
@@ -195,7 +255,7 @@ object MnoteArchiveCodec {
         inkStrokes = ink.map { it.toDomain() },
         mathBlocks = math.map { it.toDomain() },
         shapes = shapes.map { it.toDomain() },
-        images = images.map { it.toDomain() }
+        images = images.map { it.toDomain(assets) }
     )
 
     private fun InkStroke.toDto() = InkDto(
@@ -263,27 +323,45 @@ object MnoteArchiveCodec {
         rotationDegrees = rotationDegrees
     )
 
-    private fun ImageBlock.toDto() = ImageDto(
+    private fun ImageBlock.toDto(assets: MutableMap<String, ByteArray>) = ImageDto(
         id = id.value,
         z = z,
         x = x,
         y = y,
         width = width,
         height = height,
-        png = png,
+        asset = assetName().also { name ->
+            val existing = assets.putIfAbsent(name, png)
+            require(existing == null || existing.contentEquals(png)) {
+                "Image asset hash collision: $name"
+            }
+        },
         createdAt = createdAt.toString()
     )
 
-    private fun ImageDto.toDomain() = ImageBlock(
+    private fun ImageDto.toDomain(assets: Map<String, ByteArray>) = ImageBlock(
         id = ItemId(id),
         z = z,
         x = x,
         y = y,
         width = width,
         height = height,
-        png = png,
+        png = png ?: asset?.let { assets[it] }
+            ?: error("Notebook archive is missing image asset: $asset"),
         createdAt = Instant.parse(createdAt)
     )
+
+    private fun ImageBlock.assetName(): String {
+        val digest = MessageDigest.getInstance("SHA-256").digest(png)
+        val hex = CharArray(digest.size * HEX_DIGITS_PER_BYTE)
+        val digits = "0123456789abcdef"
+        digest.forEachIndexed { index, byte ->
+            val value = byte.toInt() and BYTE_MASK
+            hex[index * HEX_DIGITS_PER_BYTE] = digits[value ushr HEX_DIGIT_BITS]
+            hex[index * HEX_DIGITS_PER_BYTE + 1] = digits[value and LOW_NIBBLE_MASK]
+        }
+        return ASSET_DIR + String(hex) + ASSET_SUFFIX
+    }
 
     private fun ShapeDto.toDomain() = GeometryShape(
         id = ItemId(id),
@@ -391,10 +469,40 @@ object MnoteArchiveCodec {
         val y: Float,
         val width: Float,
         val height: Float,
-        val png: ByteArray,
+        val png: ByteArray? = null,
+        val asset: String? = null,
         val createdAt: String
     )
 
     @Serializable
     private data class PointDto(val x: Float, val y: Float)
+
+    private class BoundedInputStream(private val delegate: InputStream, private val limit: Long) : InputStream() {
+        private var total = 0L
+
+        override fun read(): Int {
+            val value = delegate.read()
+            if (value >= 0) account(1)
+            return value
+        }
+
+        override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
+            val read = delegate.read(buffer, offset, length)
+            if (read > 0) account(read)
+            return read
+        }
+
+        override fun skip(count: Long): Long = delegate.skip(count).also {
+            if (it > 0) account(it.toInt())
+        }
+
+        override fun available(): Int = delegate.available()
+
+        override fun close() = delegate.close()
+
+        private fun account(bytes: Int) {
+            total += bytes
+            require(total <= limit) { "Notebook archive is too large" }
+        }
+    }
 }

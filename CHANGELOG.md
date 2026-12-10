@@ -21,6 +21,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - Geometry drawing/helpers, editor chrome/body/overlays, and repository row
   mappers are split into focused files to keep the codebase below its file-size
   budget.
+- `.mnote` format version 2 stores PNG images as binary, content-hash-named
+  assets and deduplicates identical images. Export and import stream the ZIP
+  instead of buffering the entire archive; version 1 archives remain readable.
 
 ### Notes
 

@@ -16,12 +16,16 @@ import dev.mnote.core.model.PageId
 import dev.mnote.core.model.PageSpec
 import dev.mnote.core.model.PageTemplate
 import dev.mnote.core.model.ShapePoint
+import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.time.Instant
 import java.util.zip.ZipEntry
+import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
+import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import org.junit.jupiter.api.Test
 
@@ -117,6 +121,107 @@ class MnoteArchiveCodecTest {
         assertEquals(30f, page.shapes.single().rotationDegrees)
         assertEquals("image-1", page.images.single().id.value)
         assertEquals(120f, page.images.single().width)
+    }
+
+    @Test
+    fun `archive stores images as binary assets instead of base64`() {
+        val encoded = MnoteArchiveCodec.encode(archive(), exportedAt = now)
+        val entries = unzip(encoded)
+        val assetNames = entries.keys.filter { it.startsWith("assets/") }
+
+        assertEquals(1, assetNames.size)
+        assertTrue(assetNames.single().matches(Regex("^assets/[0-9a-f]{64}\\.png$")))
+        assertContentEquals(
+            byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47),
+            entries.getValue(assetNames.single())
+        )
+        val notebookJson = entries.getValue("notebook.json").toString(Charsets.UTF_8)
+        assertFalse(notebookJson.contains("\"png\""))
+        assertTrue(notebookJson.contains("\"asset\""))
+        assertTrue(
+            entries.getValue("manifest.json").toString(Charsets.UTF_8).contains("\"version\":2")
+        )
+
+        val decoded = MnoteArchiveCodec.decodeFrom(ByteArrayInputStream(encoded))
+        assertContentEquals(
+            byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47),
+            decoded.pages.single().images.single().png
+        )
+    }
+
+    @Test
+    fun `duplicate image bytes share one archive asset`() {
+        val source = archive()
+        val page = source.pages.single()
+        val image = page.images.single()
+        val duplicated = source.copy(
+            pages = listOf(
+                page.copy(
+                    images = listOf(
+                        image,
+                        image.copy(id = ItemId("image-2"), z = 4)
+                    )
+                )
+            )
+        )
+
+        val entries = unzip(MnoteArchiveCodec.encode(duplicated, exportedAt = now))
+
+        assertEquals(1, entries.keys.count { it.startsWith("assets/") })
+    }
+
+    @Test
+    fun `legacy version 1 archive still decodes array-encoded images`() {
+        val legacyNotebook = """
+            {
+              "format":"mnote",
+              "version":1,
+              "notebook":{
+                "id":"notebook-1",
+                "title":"Legacy",
+                "widthPt":595.0,
+                "heightPt":842.0,
+                "template":"DOTTED",
+                "createdAt":"$now",
+                "updatedAt":"$now"
+              },
+              "pages":[{
+                "id":"page-1",
+                "position":0,
+                "widthPt":595.0,
+                "heightPt":842.0,
+                "background":"DOTTED",
+                "notes":"",
+                "ink":[],
+                "math":[],
+                "shapes":[],
+                "images":[{
+                  "id":"image-1",
+                  "z":0,
+                  "x":0.0,
+                  "y":0.0,
+                  "width":10.0,
+                  "height":10.0,
+                  "png":[-119,80,78,71],
+                  "createdAt":"$now"
+                }]
+              }]
+            }
+        """.trimIndent()
+        val bytes = zip(
+            "manifest.json" to """
+                {"format":"mnote","version":1,"exportedAt":"$now","notebookTitle":"Legacy","pageCount":1}
+            """.trimIndent(),
+            "notebook.json" to legacyNotebook
+        )
+
+        val decoded = MnoteArchiveCodec.decode(bytes)
+
+        assertEquals("Legacy", decoded.notebook.title)
+        assertContentEquals(
+            byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47),
+            decoded.pages.single().images.single().png
+        )
     }
 
     @Test
@@ -221,5 +326,17 @@ class MnoteArchiveCodecTest {
             }
         }
         return output.toByteArray()
+    }
+
+    private fun unzip(bytes: ByteArray): Map<String, ByteArray> {
+        val entries = mutableMapOf<String, ByteArray>()
+        ZipInputStream(ByteArrayInputStream(bytes)).use { zip ->
+            while (true) {
+                val entry = zip.nextEntry ?: break
+                entries[entry.name] = zip.readBytes()
+                zip.closeEntry()
+            }
+        }
+        return entries
     }
 }

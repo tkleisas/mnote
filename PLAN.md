@@ -282,7 +282,9 @@ repository transaction. Rendering follows the stored global z-order.
 - [x] Preserve A→B→A reselection while a page load is pending.
 - [x] Restore green CI with current Android/Gradle/JDK actions.
 - [x] Boundary tests for archive expansion, PDF budgets, and atomic rollback.
-- [ ] Stream archive import/export and move images to content-addressed assets.
+- [x] Stream archive import/export with deduplicated binary PNG assets
+  (format v2, version 1 still readable).
+- [ ] Move database images to content-addressed assets with orphan cleanup.
 - [x] Split the large geometry, editor-screen, and repository files by responsibility.
 
 ### 0.12.0 — interactive z-order
@@ -296,6 +298,7 @@ a page-content cache; geometry and math are interaction overlays.
 - [x] Keep wet ink above committed content.
 - [x] Split `GeometryLayer`, `EditorScreen`, and repository row mappers into
   focused files.
+- [x] Archive format v2: binary, deduplicated image assets and streaming I/O.
 
 ### 1.0.0 — stable release
 

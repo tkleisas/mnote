@@ -14,14 +14,22 @@ kind, no asset-to-page link, and no migration history yet.
 
 ### `.mnote` backup format
 
-- A `.mnote` file is a ZIP with two UTF-8 JSON entries:
+- A `.mnote` file is a ZIP with two UTF-8 JSON entries plus optional binary
+  assets:
   - `manifest.json` — format identifier, version, export timestamp, title, page
     count.
   - `notebook.json` — notebook metadata, pages, and every item.
-- Byte arrays (ink input batches and PNG images) are base64-encoded by
-  `kotlinx.serialization` and compressed by the ZIP container.
-- Format version 1 is explicitly validated on import. Unknown manifest fields
-  are ignored for forward compatibility, but the format/version must match.
+  - `assets/<sha256>.png` — PNG image payloads, deduplicated by content hash.
+- Format version 2 stores PNG bytes as binary assets; ink input batches remain
+  JSON byte arrays inside `notebook.json`. Version 1 archives (inline image byte
+  arrays) remain readable and are imported through the same transactional path.
+- Encoding writes entries directly to the destination stream and decoding reads
+  them from the source stream, so the whole archive is not held in memory on
+  either side. Entry sizes, total expansion, archive size, and asset count are
+  bounded before use.
+- The manifest format/version is explicitly validated. Unknown manifest fields
+  are ignored for forward compatibility, but the format and a supported version
+  must match.
 - Import generates new notebook/page/item IDs, preserving page order, item
   z-order, notes, styles, LaTeX source, cached SVG, and timestamps. It is one
   database transaction; the SQLite file itself is never exported.
@@ -60,7 +68,8 @@ kind, no asset-to-page link, and no migration history yet.
 - `.mnote` import is intentionally all-or-nothing. A malformed archive must not
   leave a partially created notebook.
 - The format must remain versioned; changing item DTOs requires a new version
-  and a migration path.
+  and a migration path. Version 2 is the current writer; version 1 is read-only
+  compatibility.
 
 ## Alternatives considered
 
