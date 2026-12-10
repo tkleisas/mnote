@@ -308,6 +308,8 @@ binary assets; v1 remains readable.
 - [x] Binary image assets keyed by SHA-256, one entry per unique PNG.
 - [x] Streaming encode/decode with bounded archive, entry, total, and asset count.
 - [x] Version 1 compatibility test with array-encoded images.
+- [x] Device-level export/import round-trip through the Android store and an
+  in-memory SQLDelight database, including duplicate image assets.
 - [ ] Move database images to content-addressed assets with orphan cleanup.
 
 ### 1.0.0 — stable release
