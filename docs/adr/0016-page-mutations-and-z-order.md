@@ -64,9 +64,10 @@ A review found four correctness risks in the editor:
 - The page painter builds and sorts one small list per snapshot/export; live ink
   still uses the separate low-latency path.
 - Archive ZIP entries and image assets stream end to end at the page level.
-  Import still holds one page and its referenced images in memory, and database
-  images remain inline; content-addressed database assets remain a follow-up.
-  PDF import is likewise page-streamed inside one transaction.
+  Import still holds one page and its referenced images in memory. Database
+  images are content-addressed files referenced by hash, so duplicate images
+  share storage and deletion cleans unreferenced files. PDF import is likewise
+  page-streamed inside one transaction.
 - `EditorViewModel` drops below the 1,000-line ceiling by moving edit
   application into `PageEditApplier`.
 - `PageContentCache` replaces the ink-only cache and includes geometry and math;
@@ -76,6 +77,4 @@ A review found four correctness risks in the editor:
 
 - Serialize all editor mutations through one command queue if profiling shows
   more races between page operations and other commands.
-- Move images out of inline page payloads into the planned content-addressed
-  asset store.
 - Add golden-image, browser smoke, and device performance regression jobs.
