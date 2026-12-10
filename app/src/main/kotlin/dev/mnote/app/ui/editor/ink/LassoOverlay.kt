@@ -26,6 +26,8 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
@@ -69,7 +71,11 @@ internal fun LassoOverlay(
                 accent = accent,
                 lassoPath = lassoPath,
                 state = state,
-                pageScale = pageScale
+                pageScale = pageScale,
+                selectedStrokes = state.selection
+                    ?.indices
+                    ?.mapNotNull { strokes.getOrNull(it) }
+                    .orEmpty()
             )
         }
 
@@ -174,7 +180,8 @@ private fun DrawScope.drawLassoInteraction(
     accent: Color,
     lassoPath: List<Offset>,
     state: LassoState,
-    pageScale: Float
+    pageScale: Float,
+    selectedStrokes: List<InkStroke>
 ) {
     if (lassoPath.size > 1) {
         val path = Path().apply {
@@ -186,20 +193,91 @@ private fun DrawScope.drawLassoInteraction(
         drawPath(path, accent, style = Stroke(width = 2.dp.toPx()))
     }
     state.selection?.let { active ->
-        val left = active.bounds.left * pageScale + state.dragOffset.x * pageScale
-        val top = active.bounds.top * pageScale + state.dragOffset.y * pageScale
-        val width = (active.bounds.right - active.bounds.left) * pageScale
-        val height = (active.bounds.bottom - active.bounds.top) * pageScale
-        drawRect(
-            color = accent,
-            topLeft = Offset(left, top),
-            size = Size(width, height),
-            style = Stroke(
-                width = 2.dp.toPx(),
-                pathEffect = PathEffect.dashPathEffect(
-                    floatArrayOf(DASH_ON, DASH_OFF)
-                )
+        drawSelection(
+            accent = accent,
+            selection = active,
+            dragOffset = state.dragOffset,
+            pageScale = pageScale,
+            selectedStrokes = selectedStrokes
+        )
+    }
+}
+
+private fun DrawScope.drawSelection(
+    accent: Color,
+    selection: LassoSelection,
+    dragOffset: Offset,
+    pageScale: Float,
+    selectedStrokes: List<InkStroke>
+) {
+    val offsetX = dragOffset.x * pageScale
+    val offsetY = dragOffset.y * pageScale
+    val left = selection.bounds.left * pageScale + offsetX
+    val top = selection.bounds.top * pageScale + offsetY
+    val width = (selection.bounds.right - selection.bounds.left) * pageScale
+    val height = (selection.bounds.bottom - selection.bounds.top) * pageScale
+    drawRect(
+        color = accent.copy(alpha = 0.06f),
+        topLeft = Offset(left, top),
+        size = Size(width, height)
+    )
+    selectedStrokes.forEach { stroke ->
+        drawSelectedStroke(stroke, accent, offsetX, offsetY, pageScale)
+    }
+    drawRect(
+        color = accent,
+        topLeft = Offset(left, top),
+        size = Size(width, height),
+        style = Stroke(
+            width = 2.dp.toPx(),
+            pathEffect = PathEffect.dashPathEffect(
+                floatArrayOf(DASH_ON, DASH_OFF)
             )
+        )
+    )
+    drawSelectionHandles(accent, left, top, width, height)
+}
+
+private fun DrawScope.drawSelectedStroke(
+    stroke: InkStroke,
+    accent: Color,
+    offsetX: Float,
+    offsetY: Float,
+    pageScale: Float
+) {
+    val points = stroke.pagePoints()
+    if (points.size <= 1) return
+    val path = Path().apply {
+        moveTo(points.first().x * pageScale + offsetX, points.first().y * pageScale + offsetY)
+        points.drop(1).forEach { point ->
+            lineTo(point.x * pageScale + offsetX, point.y * pageScale + offsetY)
+        }
+    }
+    drawPath(
+        path = path,
+        color = accent.copy(alpha = 0.28f),
+        style = Stroke(
+            width = stroke.brush.size * pageScale + 8.dp.toPx(),
+            cap = StrokeCap.Round,
+            join = StrokeJoin.Round
+        )
+    )
+}
+
+private fun DrawScope.drawSelectionHandles(accent: Color, left: Float, top: Float, width: Float, height: Float) {
+    val handleRadius = 5.dp.toPx()
+    listOf(
+        Offset(left, top),
+        Offset(left + width, top),
+        Offset(left, top + height),
+        Offset(left + width, top + height)
+    ).forEach { center ->
+        drawCircle(color = Color.White, radius = handleRadius, center = center)
+        drawCircle(
+            color = accent,
+            radius = handleRadius,
+            center = center,
+            style = Stroke(width = 2.dp.toPx())
         )
     }
 }

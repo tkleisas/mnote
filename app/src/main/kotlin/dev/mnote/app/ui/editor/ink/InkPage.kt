@@ -1,4 +1,4 @@
-@file:Suppress("LongParameterList", "MagicNumber")
+@file:Suppress("LongMethod", "LongParameterList", "MagicNumber")
 
 package dev.mnote.app.ui.editor.ink
 
@@ -282,7 +282,7 @@ private fun LassoLayer(
 }
 
 @Composable
-private fun PageContentCanvas(
+internal fun PageContentCanvas(
     page: Page,
     pageScale: Float,
     strokes: List<Stroke>,
@@ -327,6 +327,13 @@ private fun PageContentCanvas(
                     )
                 }
             )
+            drawUnpersistedStrokes(
+                canvas = nativeCanvas,
+                strokes = strokes,
+                fromIndex = persistedDecodedCount,
+                renderer = renderer,
+                coordinateMatrix = dryInkMatrix
+            )
         } else {
             cache.ensure(
                 page = page,
@@ -341,18 +348,32 @@ private fun PageContentCanvas(
                 persistedCount = persistedDecodedCount
             )
             cache.draw(nativeCanvas)
-            for (index in persistedDecodedCount until strokes.size) {
-                val matrix = matrixFor(
-                    index = index,
-                    selected = selected,
-                    coordinateMatrix = dryInkMatrix,
-                    pageScale = pageScale,
-                    dragOffset = lassoState.dragOffset
-                )
-                nativeCanvas.withMatrix(matrix) {
-                    renderer.draw(this, strokes[index], matrix)
-                }
-            }
+            drawUnpersistedStrokes(
+                canvas = nativeCanvas,
+                strokes = strokes,
+                fromIndex = persistedDecodedCount,
+                renderer = renderer,
+                coordinateMatrix = dryInkMatrix
+            )
+        }
+    }
+}
+
+/**
+ * Draws strokes that are finished on screen but not yet persisted. They always
+ * sit above the page cache and are never part of a lasso selection, which only
+ * addresses persisted page strokes.
+ */
+private fun drawUnpersistedStrokes(
+    canvas: android.graphics.Canvas,
+    strokes: List<Stroke>,
+    fromIndex: Int,
+    renderer: CanvasStrokeRenderer,
+    coordinateMatrix: android.graphics.Matrix
+) {
+    for (index in fromIndex until strokes.size) {
+        canvas.withMatrix(coordinateMatrix) {
+            renderer.draw(this, strokes[index], coordinateMatrix)
         }
     }
 }
