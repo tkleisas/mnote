@@ -279,6 +279,8 @@ repository transaction. Rendering follows the stored global z-order.
 - [x] Recognition service injected from `AppContainer`; no service locator.
 - [x] CI release build, SDK/doc consistency pass.
 - [x] Serialized page-command queue for load/select/add/delete/duplicate/move.
+- [x] Preserve A→B→A reselection while a page load is pending.
+- [x] Restore green CI with current Android/Gradle/JDK actions.
 - [x] Boundary tests for archive expansion, PDF budgets, and atomic rollback.
 - [ ] Stream archive import/export and move images to content-addressed assets.
 - [ ] Split the remaining large editor/geometry/repository files further.

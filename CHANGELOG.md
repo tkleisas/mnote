@@ -7,6 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.11.2] - 2026-12-10
+
+### Fixed
+
+- A→B→A page reselection is no longer lost when B is still loading. The
+  `selectPage` fast path now only suppresses redundant selections inside the
+  serialized command queue, so the newest request is always processed.
+
+### Changed
+
+- CI now uses current action releases (`checkout` v7, `setup-java` v6,
+  `setup-android` v4, `setup-gradle` v6) and avoids the removed SDK `tools`
+  package during Android SDK setup.
+
+### Notes
+
+- The live editor still uses type-layered rendering while the shared painter
+  uses global z-order; this remains a documented preview limitation.
+
 ## [0.11.1] - 2026-12-10
 
 ### Fixed
