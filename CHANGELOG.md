@@ -18,6 +18,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - `PageContentCache` replaces the ink-only dry-ink cache and rebuilds on
   non-ink content changes. Lasso dragging switches to a live z-interleaved draw
   so selected strokes can be offset.
+- Geometry drawing/helpers, editor chrome/body/overlays, and repository row
+  mappers are split into focused files to keep the codebase below its file-size
+  budget.
 
 ### Notes
 

@@ -283,7 +283,7 @@ repository transaction. Rendering follows the stored global z-order.
 - [x] Restore green CI with current Android/Gradle/JDK actions.
 - [x] Boundary tests for archive expansion, PDF budgets, and atomic rollback.
 - [ ] Stream archive import/export and move images to content-addressed assets.
-- [ ] Split the remaining large editor/geometry/repository files further.
+- [x] Split the large geometry, editor-screen, and repository files by responsibility.
 
 ### 0.12.0 — interactive z-order
 
@@ -294,6 +294,8 @@ a page-content cache; geometry and math are interaction overlays.
 - [x] Exclude dragged geometry/math from the cache and float the preview above.
 - [x] Force a live z-interleaved draw during lasso dragging.
 - [x] Keep wet ink above committed content.
+- [x] Split `GeometryLayer`, `EditorScreen`, and repository row mappers into
+  focused files.
 
 ### 1.0.0 — stable release
 
