@@ -143,7 +143,7 @@ decision remains with the project owner.
 - [x] Versioned `.mnote` backup/share format with transactional restore.
 - [x] Accessibility labels for the new actions and performance work for image
   rendering and archive I/O.
-- [ ] Public GPL release decision and repository visibility.
+- [x] Public GPL release decision and repository visibility.
 
 ### 0.7.0 — geometry polish
 
@@ -310,7 +310,8 @@ binary assets; v1 remains readable.
 - [x] Version 1 compatibility test with array-encoded images.
 - [x] Device-level export/import round-trip through the Android store and an
   in-memory SQLDelight database, including duplicate image assets.
-- [ ] Move database images to content-addressed assets with orphan cleanup.
+- [x] Real-device validation: a 199-page notebook exported as a 62 MB v2 ZIP
+  with 199 unique assets from 205 image items.
 
 ### 0.12.2 — recognition model management
 
