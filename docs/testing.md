@@ -79,8 +79,9 @@ Compose tests cover critical flows only:
 - start a presentation session and return
 
 Cache/painter parity tests render pages with ink, math, shapes, images, and
-mixed z-order. Checked-in golden images and PDF-raster comparison jobs for A4,
-16:10, and 16:9 remain follow-up work.
+mixed z-order. A PDF-raster test renders an exported page back to a bitmap and
+compares it with the shared painter using a mean-channel tolerance. Checked-in
+golden images for A4, 16:10, and 16:9 remain follow-up work.
 
 ### Server and viewer
 

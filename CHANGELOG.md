@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.13.2] - 2026-12-10
+
+### Changed
+
+- PDF export loads and draws one page at a time from the repository instead of
+  materialising the whole notebook first.
+- Added PDF-raster parity and geometry drag-preview regression tests.
+
 ## [0.13.1] - 2026-12-10
 
 ### Changed

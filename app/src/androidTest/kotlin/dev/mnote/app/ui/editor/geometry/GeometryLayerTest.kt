@@ -1,9 +1,15 @@
 package dev.mnote.app.ui.editor.geometry
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -27,6 +33,7 @@ import dev.mnote.core.model.PageTemplate
 import dev.mnote.core.model.ShapePoint
 import java.time.Instant
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -257,6 +264,55 @@ class GeometryLayerTest {
         composeTestRule.runOnIdle {
             assertEquals(shape.id, duplicated?.id)
         }
+    }
+
+    @Test
+    fun dragPreviewIsDrawnWhenCachedContentIsSuppressed() {
+        val shape = line()
+        composeTestRule.setContent {
+            Box(
+                modifier = Modifier
+                    .size(300.dp)
+                    .background(Color.Red)
+                    .testTag("geometry-preview")
+            ) {
+                GeometryLayer(
+                    page = page(listOf(shape)),
+                    pageScale = 1f,
+                    options = GeometryLayerOptions(
+                        toolConfig = tool(DrawingTool.SELECT),
+                        snapEnabled = false,
+                        fillShapes = false,
+                        actions = GeometryActions()
+                    ),
+                    drawContent = false
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithTag("geometry-layer").performTouchInput {
+            click(Offset(100f, 50f))
+        }
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("geometry-layer").performTouchInput {
+            down(Offset(100f, 50f))
+            moveBy(Offset(60f, 0f))
+        }
+        composeTestRule.waitForIdle()
+        val bitmap = composeTestRule
+            .onNodeWithTag("geometry-preview")
+            .captureToImage()
+            .asAndroidBitmap()
+        try {
+            assertNotEquals(
+                "The dragged geometry preview must draw above cached content",
+                Color.Red.toArgb(),
+                bitmap.getPixel(160, 50)
+            )
+        } finally {
+            bitmap.recycle()
+        }
+        composeTestRule.onNodeWithTag("geometry-layer").performTouchInput { up() }
     }
 
     @Test

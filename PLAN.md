@@ -333,7 +333,6 @@ visible and pending-save ink stays on screen.
 - [x] Cache/painter parity tests for mixed z-order, zoom, erase, and undo.
 - [x] Preview APK artifact verification in CI and the release procedure.
 - [ ] Move database images to content-addressed assets with orphan cleanup.
-- [ ] Add checked-in golden images and PDF-raster comparisons.
 
 ### 0.13.1 — metadata bounds
 
@@ -341,6 +340,16 @@ Completed. Page JSON is bounded separately from streamed assets.
 
 - [x] 64 MiB manifest/notebook/page metadata ceiling.
 - [x] Math drag-preview regression test above cached content.
+
+### 0.13.2 — PDF and preview parity
+
+Completed. PDF export is page-streamed and its raster output is compared with
+the shared painter.
+
+- [x] PDF export loads pages one at a time.
+- [x] PDF-raster parity test with mixed content.
+- [x] Geometry drag-preview z-order test.
+- [ ] Checked-in golden images for A4, 16:10, and 16:9.
 
 ### 1.0.0 — stable release
 
