@@ -1,3 +1,5 @@
+@file:Suppress("LongParameterList")
+
 package dev.mnote.app.ui.editor.math
 
 import androidx.compose.foundation.Canvas
@@ -9,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -33,18 +36,30 @@ internal fun MathBlockLayer(
     pageScale: Float,
     actions: MathBlockActions,
     interactive: Boolean,
+    drawContent: Boolean = true,
+    onPreviewIdChanged: (ItemId?) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     Box(modifier = modifier.fillMaxSize()) {
         blocks.forEach { block ->
-            MathBlockBox(block, pageScale, actions, interactive)
+            MathBlockBox(block, pageScale, actions, interactive, drawContent, onPreviewIdChanged)
         }
     }
 }
 
 @Composable
-private fun MathBlockBox(block: MathBlock, pageScale: Float, actions: MathBlockActions, interactive: Boolean) {
+private fun MathBlockBox(
+    block: MathBlock,
+    pageScale: Float,
+    actions: MathBlockActions,
+    interactive: Boolean,
+    drawContent: Boolean,
+    onPreviewIdChanged: (ItemId?) -> Unit
+) {
     var dragOffset by remember(block.id) { mutableStateOf(Offset.Zero) }
+    LaunchedEffect(dragOffset != Offset.Zero) {
+        onPreviewIdChanged(if (dragOffset != Offset.Zero) block.id else null)
+    }
     val density = LocalDensity.current
     val width = with(density) { (block.width * pageScale).toDp() }
     val height = with(density) { (block.height * pageScale).toDp() }
@@ -88,12 +103,14 @@ private fun MathBlockBox(block: MathBlock, pageScale: Float, actions: MathBlockA
             .semantics { contentDescription = block.latex }
             .then(interaction)
     ) {
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            MathBlockRenderer.draw(
-                canvas = drawContext.canvas.nativeCanvas,
-                block = block.copy(x = 0f, y = 0f),
-                scale = pageScale
-            )
+        if (drawContent || dragOffset != Offset.Zero) {
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                MathBlockRenderer.draw(
+                    canvas = drawContext.canvas.nativeCanvas,
+                    block = block.copy(x = 0f, y = 0f),
+                    scale = pageScale
+                )
+            }
         }
     }
 }

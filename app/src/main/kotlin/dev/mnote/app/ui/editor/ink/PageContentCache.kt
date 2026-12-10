@@ -1,3 +1,5 @@
+@file:Suppress("LongParameterList")
+
 package dev.mnote.app.ui.editor.ink
 
 import android.graphics.Bitmap
@@ -6,27 +8,41 @@ import android.util.Log
 import androidx.core.graphics.withMatrix
 import androidx.ink.rendering.android.canvas.CanvasStrokeRenderer
 import androidx.ink.strokes.Stroke
-import dev.mnote.app.render.ImageBlockRenderer
-import dev.mnote.app.render.PageCanvasPainter
+import dev.mnote.app.render.PageContentRenderer
+import dev.mnote.core.model.ItemId
 import dev.mnote.core.model.Page
 import kotlin.math.ceil
 
 private const val NANOS_PER_MILLI = 1_000_000.0
 
 /**
- * Caches the page background and persisted dry strokes at the current scale.
- * Newly persisted strokes are appended; erases, moves, and history changes
- * rebuild the cache. The caller supplies strokes that are already decoded, so
- * opening a large page does not decode its inputs twice.
+ * Caches the page background and all persisted content (images, ink, geometry,
+ * and math) in one z-sorted bitmap at the current scale. New strokes are
+ * appended on top, which is correct because new items receive the next global z.
+ * Geometry/math edits rebuild the cache; transient drag previews stay in their
+ * interactive layers above the cached page.
  */
-internal class DryInkCache {
+internal class PageContentCache {
     private var bitmap: Bitmap? = null
     private var bitmapCanvas: Canvas? = null
     private var scale = 0f
     private var revision = Int.MIN_VALUE
+    private var contentSignature = Int.MIN_VALUE
+    private var showMeasurements = true
     private var renderedCount = -1
 
-    fun ensure(page: Page, pageScale: Float, historyRevision: Int, strokes: List<Stroke>, persistedCount: Int) {
+    fun ensure(
+        page: Page,
+        pageScale: Float,
+        historyRevision: Int,
+        signature: Int,
+        showMeasurements: Boolean,
+        excludedShapeIds: Set<ItemId>,
+        excludedMathIds: Set<ItemId>,
+        decodedStrokes: Map<ItemId, Stroke>,
+        strokes: List<Stroke>,
+        persistedCount: Int
+    ) {
         val width = ceil(page.spec.widthPt * pageScale).toInt().coerceAtLeast(1)
         val height = ceil(page.spec.heightPt * pageScale).toInt().coerceAtLeast(1)
         val current = bitmap
@@ -35,11 +51,24 @@ internal class DryInkCache {
             current.height != height ||
             this.scale != pageScale ||
             this.revision != historyRevision ||
+            this.contentSignature != signature ||
+            this.showMeasurements != showMeasurements ||
             persistedCount < renderedCount
         if (rebuild) {
-            rebuild(page, pageScale, historyRevision, strokes, persistedCount)
+            rebuild(
+                page = page,
+                pageScale = pageScale,
+                historyRevision = historyRevision,
+                signature = signature,
+                showMeasurements = showMeasurements,
+                excludedShapeIds = excludedShapeIds,
+                excludedMathIds = excludedMathIds,
+                decodedStrokes = decodedStrokes
+            )
+            renderedCount = persistedCount
         } else if (persistedCount > renderedCount) {
             append(pageScale, strokes, renderedCount, persistedCount)
+            renderedCount = persistedCount
         }
     }
 
@@ -58,8 +87,11 @@ internal class DryInkCache {
         page: Page,
         pageScale: Float,
         historyRevision: Int,
-        strokes: List<Stroke>,
-        persistedCount: Int
+        signature: Int,
+        showMeasurements: Boolean,
+        excludedShapeIds: Set<ItemId>,
+        excludedMathIds: Set<ItemId>,
+        decodedStrokes: Map<ItemId, Stroke>
     ) {
         val width = ceil(page.spec.widthPt * pageScale).toInt().coerceAtLeast(1)
         val height = ceil(page.spec.heightPt * pageScale).toInt().coerceAtLeast(1)
@@ -73,28 +105,30 @@ internal class DryInkCache {
         val canvas = bitmapCanvas?.takeIf { it.width == width && it.height == height }
             ?: Canvas(target)
         val started = System.nanoTime()
-        PageCanvasPainter.drawBackground(canvas, page, pageScale)
-        ImageBlockRenderer.draw(canvas, page.images, pageScale)
-        drawStrokes(canvas, pageScale, strokes, 0, persistedCount)
+        PageContentRenderer.draw(
+            canvas = canvas,
+            page = page,
+            scale = pageScale,
+            showMeasurements = showMeasurements,
+            excludedShapeIds = excludedShapeIds,
+            excludedMathIds = excludedMathIds,
+            strokeFor = { decodedStrokes[it.id] }
+        )
         val elapsedMs = (System.nanoTime() - started) / NANOS_PER_MILLI
         bitmap = target
         bitmapCanvas = canvas
         scale = pageScale
         revision = historyRevision
-        renderedCount = persistedCount
+        contentSignature = signature
+        this.showMeasurements = showMeasurements
         Log.d(
-            "MnoteInkCache",
-            "rebuilt $persistedCount strokes at ${pageScale}x in ${elapsedMs.toInt()} ms"
+            "MnotePageCache",
+            "rebuilt ${page.inkStrokes.size} strokes at ${pageScale}x in ${elapsedMs.toInt()} ms"
         )
     }
 
     private fun append(pageScale: Float, strokes: List<Stroke>, fromIndex: Int, toIndex: Int) {
         val canvas = bitmapCanvas ?: return
-        drawStrokes(canvas, pageScale, strokes, fromIndex, toIndex)
-        renderedCount = toIndex
-    }
-
-    private fun drawStrokes(canvas: Canvas, pageScale: Float, strokes: List<Stroke>, fromIndex: Int, toIndex: Int) {
         val renderer = CanvasStrokeRenderer.create()
         val matrix = android.graphics.Matrix().apply { setScale(pageScale, pageScale) }
         for (index in fromIndex until minOf(toIndex, strokes.size)) {

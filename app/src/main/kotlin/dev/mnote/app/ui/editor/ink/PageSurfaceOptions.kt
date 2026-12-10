@@ -26,7 +26,7 @@ internal data class InkPageOptions(
     val liveInkEnabled: Boolean,
     val laserActive: Boolean,
     val historyRevision: Int,
-    val cacheDryInk: Boolean,
+    val cachePageContent: Boolean,
     val mathActions: MathBlockActions,
     val geometryActions: GeometryActions,
     val snapEnabled: Boolean,

@@ -4,13 +4,7 @@ package dev.mnote.app.render
 
 import android.graphics.Canvas
 import android.graphics.Color
-import android.graphics.Matrix
 import android.graphics.Paint
-import androidx.core.graphics.withMatrix
-import androidx.ink.rendering.android.canvas.CanvasStrokeRenderer
-import dev.mnote.app.geometry.GeometryRenderer
-import dev.mnote.app.math.MathBlockRenderer
-import dev.mnote.app.ui.editor.ink.toInkStroke
 import dev.mnote.core.model.Page
 import dev.mnote.core.model.PageTemplate
 
@@ -28,27 +22,7 @@ internal object PageCanvasPainter {
     private val axisColor = Color.rgb(196, 189, 176)
 
     fun draw(canvas: Canvas, page: Page, scale: Float = 1f, showMeasurements: Boolean = true) {
-        drawBackground(canvas, page, scale)
-        val inkMatrix = Matrix().apply { setScale(scale, scale) }
-        val inkRenderer = CanvasStrokeRenderer.create()
-        pageRenderItems(page).forEach { item ->
-            when (item) {
-                is PageRenderItem.Image ->
-                    ImageBlockRenderer.draw(canvas, listOf(item.block), scale)
-
-                is PageRenderItem.Ink -> item.stroke.toInkStroke()?.let { stroke ->
-                    canvas.withMatrix(inkMatrix) {
-                        inkRenderer.draw(this, stroke, inkMatrix)
-                    }
-                }
-
-                is PageRenderItem.Shape ->
-                    GeometryRenderer.draw(canvas, item.shape, scale, showMeasurements)
-
-                is PageRenderItem.Math ->
-                    MathBlockRenderer.draw(canvas, item.block, scale)
-            }
-        }
+        PageContentRenderer.draw(canvas, page, scale, showMeasurements)
     }
 
     fun drawBackground(canvas: Canvas, page: Page, scale: Float = 1f) {

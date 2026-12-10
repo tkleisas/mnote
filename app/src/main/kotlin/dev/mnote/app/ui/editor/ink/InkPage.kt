@@ -1,3 +1,5 @@
+@file:Suppress("LongParameterList", "MagicNumber")
+
 package dev.mnote.app.ui.editor.ink
 
 import androidx.compose.foundation.Canvas
@@ -29,7 +31,7 @@ import androidx.ink.brush.Brush
 import androidx.ink.brush.StockBrushes
 import androidx.ink.rendering.android.canvas.CanvasStrokeRenderer
 import androidx.ink.strokes.Stroke
-import dev.mnote.app.render.ImageBlockRenderer
+import dev.mnote.app.render.PageContentRenderer
 import dev.mnote.app.ui.editor.BRUSH_EPSILON_PT
 import dev.mnote.app.ui.editor.DrawingTool
 import dev.mnote.app.ui.editor.HIGHLIGHTER_ALPHA
@@ -39,6 +41,7 @@ import dev.mnote.app.ui.editor.geometry.GeometryLayer
 import dev.mnote.app.ui.editor.geometry.GeometryLayerOptions
 import dev.mnote.app.ui.editor.isGeometryTool
 import dev.mnote.app.ui.editor.math.MathBlockLayer
+import dev.mnote.core.model.ItemId
 import dev.mnote.core.model.NewInkStroke
 import dev.mnote.core.model.Page
 
@@ -52,25 +55,46 @@ internal fun InkPage(
     options: InkPageOptions,
     onPan: (Float, Float) -> Unit
 ) {
+    val decodedStrokes = remember(page.inkStrokes, options.historyRevision) {
+        page.inkStrokes.mapNotNull { stroke ->
+            stroke.toInkStroke()?.let { stroke.id to it }
+        }.toMap()
+    }
+    val indexById = remember(page.inkStrokes) {
+        page.inkStrokes.withIndex().associate { it.value.id to it.index }
+    }
+    val persistedDecodedCount = decodedStrokes.size
+    var geometryPreviewId by remember(page.id) { mutableStateOf<ItemId?>(null) }
+    var mathPreviewId by remember(page.id) { mutableStateOf<ItemId?>(null) }
+    val contentSignature = remember(
+        page,
+        options.showMeasurements,
+        geometryPreviewId,
+        mathPreviewId
+    ) {
+        page.contentSignature(
+            showMeasurements = options.showMeasurements,
+            geometryPreviewId = geometryPreviewId,
+            mathPreviewId = mathPreviewId
+        )
+    }
     val finishedStrokes = remember(page.id) {
-        mutableStateListOf<Stroke>().apply {
-            addAll(page.inkStrokes.mapNotNull { it.toInkStroke() })
-        }
+        mutableStateListOf<Stroke>().apply { addAll(decodedStrokes.values) }
     }
     var lassoState by remember(page.id) { mutableStateOf(LassoState()) }
     var decodedHistoryRevision by remember(page.id) {
         mutableStateOf(options.historyRevision)
     }
-    val dryInkCache = remember(page.id, pageScale, options.cacheDryInk) {
-        if (options.cacheDryInk) DryInkCache() else null
+    val contentCache = remember(page.id, pageScale, options.cachePageContent) {
+        if (options.cachePageContent) PageContentCache() else null
     }
-    DisposableEffect(dryInkCache) {
-        onDispose { dryInkCache?.dispose() }
+    DisposableEffect(contentCache) {
+        onDispose { contentCache?.dispose() }
     }
-    LaunchedEffect(options.historyRevision) {
+    LaunchedEffect(options.historyRevision, decodedStrokes) {
         if (options.historyRevision == 0) return@LaunchedEffect
         finishedStrokes.clear()
-        finishedStrokes.addAll(page.inkStrokes.mapNotNull { it.toInkStroke() })
+        finishedStrokes.addAll(decodedStrokes.values)
         lassoState = LassoState()
         decodedHistoryRevision = options.historyRevision
     }
@@ -101,12 +125,19 @@ internal fun InkPage(
     }
 
     Box(modifier = Modifier.fillMaxSize().then(observer)) {
-        DryInkCanvas(
+        PageContentCanvas(
             page = page,
             pageScale = pageScale,
             strokes = finishedStrokes,
+            decodedStrokes = decodedStrokes,
+            indexById = indexById,
+            persistedDecodedCount = persistedDecodedCount,
+            contentSignature = contentSignature,
+            showMeasurements = options.showMeasurements,
+            excludedShapeIds = setOfNotNull(geometryPreviewId),
+            excludedMathIds = setOfNotNull(mathPreviewId),
             lassoState = lassoState,
-            cache = dryInkCache,
+            cache = contentCache,
             cacheRevision = decodedHistoryRevision
         )
 
@@ -158,6 +189,8 @@ internal fun InkPage(
                 showGuides = options.showGuides,
                 actions = options.geometryActions
             ),
+            drawContent = false,
+            onPreviewIdChanged = { geometryPreviewId = it },
             interactive = !options.laserActive
         )
 
@@ -165,7 +198,9 @@ internal fun InkPage(
             blocks = page.mathBlocks,
             pageScale = pageScale,
             actions = options.mathActions,
-            interactive = !options.laserActive && isLiveInkTool(toolConfig.tool)
+            interactive = !options.laserActive && isLiveInkTool(toolConfig.tool),
+            drawContent = false,
+            onPreviewIdChanged = { mathPreviewId = it }
         )
     }
 }
@@ -247,12 +282,19 @@ private fun LassoLayer(
 }
 
 @Composable
-private fun DryInkCanvas(
+private fun PageContentCanvas(
     page: Page,
     pageScale: Float,
     strokes: List<Stroke>,
+    decodedStrokes: Map<ItemId, Stroke>,
+    indexById: Map<ItemId, Int>,
+    persistedDecodedCount: Int,
+    contentSignature: Int,
+    showMeasurements: Boolean,
+    excludedShapeIds: Set<ItemId>,
+    excludedMathIds: Set<ItemId>,
     lassoState: LassoState,
-    cache: DryInkCache?,
+    cache: PageContentCache?,
     cacheRevision: Int
 ) {
     val renderer = remember { CanvasStrokeRenderer.create() }
@@ -262,41 +304,44 @@ private fun DryInkCanvas(
         }
     }
     Canvas(modifier = Modifier.fillMaxSize()) {
-        // Ink renders dry geometry in stroke/page space. The canvas must receive
-        // the page-to-screen transform as well as the renderer; otherwise
-        // finished strokes draw at page-unit size and collapse toward the origin.
         val nativeCanvas = drawContext.canvas.nativeCanvas
         val selected = lassoState.selection?.indices.orEmpty()
+        val forceLive = lassoState.dragOffset != Offset.Zero
 
-        if (cache == null) {
-            drawPageBackground(template = page.background, pageScale = pageScale)
-            ImageBlockRenderer.draw(
+        if (cache == null || forceLive) {
+            PageContentRenderer.draw(
                 canvas = nativeCanvas,
-                images = page.images,
-                scale = pageScale
-            )
-            strokes.forEachIndexed { index, stroke ->
-                val matrix = matrixFor(
-                    index = index,
-                    selected = selected,
-                    coordinateMatrix = dryInkMatrix,
-                    pageScale = pageScale,
-                    dragOffset = lassoState.dragOffset
-                )
-                nativeCanvas.withMatrix(matrix) {
-                    renderer.draw(this, stroke, matrix)
+                page = page,
+                scale = pageScale,
+                showMeasurements = showMeasurements,
+                excludedShapeIds = excludedShapeIds,
+                excludedMathIds = excludedMathIds,
+                strokeFor = { decodedStrokes[it.id] },
+                matrixForStroke = { stroke, base ->
+                    matrixFor(
+                        index = indexById[stroke.id] ?: -1,
+                        selected = selected,
+                        coordinateMatrix = base,
+                        pageScale = pageScale,
+                        dragOffset = lassoState.dragOffset
+                    )
                 }
-            }
+            )
         } else {
             cache.ensure(
                 page = page,
                 pageScale = pageScale,
                 historyRevision = cacheRevision,
+                signature = contentSignature,
+                showMeasurements = showMeasurements,
+                excludedShapeIds = excludedShapeIds,
+                excludedMathIds = excludedMathIds,
+                decodedStrokes = decodedStrokes,
                 strokes = strokes,
-                persistedCount = page.inkStrokes.size
+                persistedCount = persistedDecodedCount
             )
             cache.draw(nativeCanvas)
-            for (index in page.inkStrokes.size until strokes.size) {
+            for (index in persistedDecodedCount until strokes.size) {
                 val matrix = matrixFor(
                     index = index,
                     selected = selected,
@@ -310,6 +355,26 @@ private fun DryInkCanvas(
             }
         }
     }
+}
+
+private fun Page.contentSignature(showMeasurements: Boolean, geometryPreviewId: ItemId?, mathPreviewId: ItemId?): Int {
+    var result = spec.hashCode()
+    result = 31 * result + background.hashCode()
+    result = 31 * result + showMeasurements.hashCode()
+    result = 31 * result + geometryPreviewId.hashCode()
+    result = 31 * result + mathPreviewId.hashCode()
+    result = 31 * result + shapes.hashCode()
+    result = 31 * result + mathBlocks.hashCode()
+    result = 31 * result + images.size
+    images.forEach { image ->
+        result = 31 * result + image.id.hashCode()
+        result = 31 * result + image.z
+        result = 31 * result + image.x.hashCode()
+        result = 31 * result + image.y.hashCode()
+        result = 31 * result + image.width.hashCode()
+        result = 31 * result + image.height.hashCode()
+    }
+    return result
 }
 
 private fun matrixFor(

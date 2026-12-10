@@ -34,12 +34,14 @@ A review found four correctness risks in the editor:
 - Render page items in one interleaved sequence sorted by the stored global
   `z` in the shared page painter used by thumbnails, PDF export, and
   presentation snapshots.
-- The interactive editor still uses type-layered composables (`DryInkCanvas`
-  and its image/ink layer, then geometry, then math) for wet-ink performance and
-  dry-ink caching. This is a known divergence from the shared painter, not
-  currently fixed. The z-order regression test covers the shared painter only;
-  the editor needs a z-interleaved layer design before it can claim full
-  parity.
+- The interactive editor now draws persisted content through the same
+  z-interleaved renderer into a page-content cache. Geometry and math
+  composables no longer draw their content; they provide hit-testing,
+  selection, drafts, and drag previews above the cached page. During an active
+  geometry/math drag, the original item is excluded from the cache and the
+  moving preview floats above other content, then returns to its global z when
+  the edit commits. Lasso dragging switches the content canvas to a live
+  z-interleaved draw so selected strokes can be offset.
 - Add regression coverage with controllable repository gates that suspend a
   save/erase, switch pages, then complete the operation.
 - Bound archive entry reads and PDF import work:
@@ -63,6 +65,8 @@ A review found four correctness risks in the editor:
   Full streaming and content-addressed image assets remain follow-ups.
 - `EditorViewModel` drops below the 1,000-line ceiling by moving edit
   application into `PageEditApplier`.
+- `PageContentCache` replaces the ink-only cache and includes geometry and math;
+  a content signature rebuilds it when non-ink items change.
 
 ## Follow-ups
 

@@ -1,6 +1,7 @@
 @file:Suppress(
     "MagicNumber",
     "LongMethod",
+    "LongParameterList",
     "CyclomaticComplexMethod",
     "TooManyFunctions"
 )
@@ -76,6 +77,8 @@ internal fun GeometryLayer(
     pageScale: Float,
     options: GeometryLayerOptions,
     interactive: Boolean = true,
+    drawContent: Boolean = true,
+    onPreviewIdChanged: (ItemId?) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val toolConfig = options.toolConfig
@@ -90,6 +93,9 @@ internal fun GeometryLayer(
     var selectedId by remember(page.id) { mutableStateOf<ItemId?>(null) }
     var dragPreview by remember(page.id) { mutableStateOf<GeometryShape?>(null) }
     var rotationPreviewDegrees by remember(page.id) { mutableFloatStateOf(0f) }
+    LaunchedEffect(dragPreview?.id) {
+        onPreviewIdChanged(dragPreview?.id)
+    }
 
     val snapOptions = remember(snapEnabled) {
         GeometrySnapOptions(
@@ -518,13 +524,19 @@ internal fun GeometryLayer(
                     draftPoints = draftPoints
                 )
             }
-            page.shapes.forEach { shape ->
-                val display = if (shape.id == selectedId && dragPreview != null) {
-                    dragPreview!!
-                } else {
-                    shape
+            if (drawContent) {
+                page.shapes.forEach { shape ->
+                    val display = if (shape.id == selectedId && dragPreview != null) {
+                        dragPreview!!
+                    } else {
+                        shape
+                    }
+                    GeometryRenderer.draw(canvas, display, pageScale, showMeasurements)
                 }
-                GeometryRenderer.draw(canvas, display, pageScale, showMeasurements)
+            } else {
+                dragPreview?.let { preview ->
+                    GeometryRenderer.draw(canvas, preview, pageScale, showMeasurements)
+                }
             }
             draftKind?.let { kind ->
                 GeometryRenderer.drawDraft(

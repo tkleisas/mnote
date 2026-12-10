@@ -6,7 +6,7 @@ import android.util.Log
 import androidx.ink.brush.InputToolType
 import androidx.ink.storage.encode
 import androidx.ink.strokes.MutableStrokeInputBatch
-import dev.mnote.app.ui.editor.ink.DryInkCache
+import dev.mnote.app.ui.editor.ink.PageContentCache
 import dev.mnote.app.ui.editor.ink.toInkStroke
 import dev.mnote.core.model.BrushSpec
 import dev.mnote.core.model.InkStroke
@@ -34,13 +34,21 @@ object InkPageBenchmark {
         val (decoded, decodeMillis) = measure {
             page.inkStrokes.mapNotNull { it.toInkStroke() }
         }
-        val cache = DryInkCache()
+        val decodedById = page.inkStrokes.mapNotNull { stroke ->
+            stroke.toInkStroke()?.let { stroke.id to it }
+        }.toMap()
+        val cache = PageContentCache()
         try {
             val started = System.nanoTime()
             cache.ensure(
                 page = page,
                 pageScale = scale,
                 historyRevision = 0,
+                signature = page.hashCode(),
+                showMeasurements = true,
+                excludedShapeIds = emptySet(),
+                excludedMathIds = emptySet(),
+                decodedStrokes = decodedById,
                 strokes = decoded,
                 persistedCount = decoded.size
             )

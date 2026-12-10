@@ -144,15 +144,14 @@ canvas rather than rasterise it. See [ADR 0004](adr/0004-math-rendering.md) and
 [ADR 0007](adr/0007-toolchain-agp9.md).
 
 Page items keep one global z-order across images, ink, geometry, and math. The
-shared page painter used by thumbnails, PDF export, and presentation snapshots
-renders that interleaved order. The live editor still uses type-layered
-composables for wet-ink performance and dry-ink caching, so its interactive
-stack can differ from the exported stack; this is a documented limitation to
-fix with a z-interleaved editor layer. Editor mutations and undo/redo are
-page-scoped: a completion for a page that is no longer displayed cannot change
-the current page's UI or history. Composite undo restores ink and geometry in
-one repository transaction. See
-[ADR 0016](adr/0016-page-mutations-and-z-order.md).
+shared page painter used by thumbnails, PDF export, presentation snapshots, and
+the interactive editor's content cache renders that interleaved order. Geometry
+and math composables are interaction overlays; their content is drawn by the
+cache. Active drag previews float above the cached page and then return to their
+global z when committed. Editor mutations and undo/redo are page-scoped: a
+completion for a page that is no longer displayed cannot change the current
+page's UI or history. Composite undo restores ink and geometry in one repository
+transaction. See [ADR 0016](adr/0016-page-mutations-and-z-order.md).
 
 Math blocks now also have a native visual editor. It owns the Compose palette,
 templates, slot navigation, and responsive half-screen dialog while reusing the
