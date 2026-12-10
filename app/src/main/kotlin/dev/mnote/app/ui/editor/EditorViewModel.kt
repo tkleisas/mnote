@@ -177,8 +177,6 @@ class EditorViewModel(
     }
 
     fun selectPage(pageId: PageId) {
-        if (_state.value.page?.id == pageId) return
-
         viewModelScope.launch {
             pageCommandMutex.withLock {
                 if (_state.value.page?.id == pageId) return@withLock

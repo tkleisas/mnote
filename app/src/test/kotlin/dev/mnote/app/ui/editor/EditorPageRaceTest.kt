@@ -193,4 +193,25 @@ class EditorPageRaceTest {
         assertNotEquals(pageB.id, viewModel.state.value.page?.id)
         assertNotEquals(created.firstPage.id, viewModel.state.value.page?.id)
     }
+
+    @Test
+    fun `A to B to A reselection is not lost while B is loading`() = runBlocking {
+        val repository = FakeNotebookRepository()
+        val created = repository.createNotebook(
+            "A B A",
+            PageSpec.A4_PORTRAIT,
+            PageTemplate.DOTTED
+        )
+        val pageB = repository.addPage(created.notebook.id)
+        val viewModel = EditorViewModel(created.notebook.id, repository)
+        assertEquals(created.firstPage.id, viewModel.state.value.page?.id)
+
+        repository.gatedPageId = pageB.id
+        repository.getPageGate = CompletableDeferred()
+        viewModel.selectPage(pageB.id)
+        viewModel.selectPage(created.firstPage.id)
+        repository.getPageGate?.complete(Unit)
+
+        assertEquals(created.firstPage.id, viewModel.state.value.page?.id)
+    }
 }

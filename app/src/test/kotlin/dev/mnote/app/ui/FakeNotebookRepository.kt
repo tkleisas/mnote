@@ -36,6 +36,8 @@ class FakeNotebookRepository : NotebookRepository {
     var appendInkGate: kotlinx.coroutines.CompletableDeferred<Unit>? = null
     var deleteInkGate: kotlinx.coroutines.CompletableDeferred<Unit>? = null
     var getNotebookGate: kotlinx.coroutines.CompletableDeferred<Unit>? = null
+    var getPageGate: kotlinx.coroutines.CompletableDeferred<Unit>? = null
+    var gatedPageId: PageId? = null
     var addPageGate: kotlinx.coroutines.CompletableDeferred<Unit>? = null
     var deletePageGate: kotlinx.coroutines.CompletableDeferred<Unit>? = null
     var duplicatePageGate: kotlinx.coroutines.CompletableDeferred<Unit>? = null
@@ -91,7 +93,12 @@ class FakeNotebookRepository : NotebookRepository {
         }
     }
 
-    override suspend fun getPage(id: PageId): Page? = pages[id]?.withItems()
+    override suspend fun getPage(id: PageId): Page? {
+        if (gatedPageId == null || gatedPageId == id) {
+            getPageGate?.await()
+        }
+        return pages[id]?.withItems()
+    }
 
     override suspend fun getFirstPage(notebookId: NotebookId): Page? = pagesFor(notebookId).firstOrNull()
 
