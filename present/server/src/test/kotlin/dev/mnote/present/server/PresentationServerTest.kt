@@ -18,6 +18,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 
@@ -244,6 +245,7 @@ class PresentationServerTest {
             val hello = withTimeout(5.seconds) { incoming.receive() } as Frame.Text
             assertTrue(hello.readText().contains("hello"))
 
+            withTimeout(5.seconds) { events.subscriptionCount.first { it > 0 } }
             events.emit(PresentationEvent.Refresh)
 
             val refresh = withTimeout(5.seconds) { incoming.receive() } as Frame.Text
@@ -310,6 +312,8 @@ class PresentationServerTest {
         wsClient.webSocket("/s/$token/ws") {
             val hello = withTimeout(5.seconds) { incoming.receive() } as Frame.Text
             assertTrue(hello.readText().contains("hello"))
+
+            withTimeout(5.seconds) { events.subscriptionCount.first { it > 0 } }
 
             val ink = LiveInkEvent(
                 id = "stroke-1",
