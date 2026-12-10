@@ -65,6 +65,16 @@ interface NotebookRepository {
 
     suspend fun importNotebook(archive: NotebookArchive): NotebookWithFirstPage
 
+    /**
+     * Imports pages lazily so callers can stream an archive or render a PDF one
+     * page at a time. The whole import remains one transaction.
+     */
+    suspend fun importNotebook(notebook: Notebook, pageCount: Int, loadPage: (Int) -> Page): NotebookWithFirstPage {
+        require(pageCount > 0) { "A notebook must contain at least one page" }
+        val pages = (0 until pageCount).map(loadPage)
+        return importNotebook(NotebookArchive(notebook, pages))
+    }
+
     suspend fun updatePageNotes(pageId: PageId, notes: String)
 
     suspend fun deleteNotebook(id: NotebookId)

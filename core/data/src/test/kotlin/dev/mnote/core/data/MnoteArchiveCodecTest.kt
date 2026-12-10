@@ -22,11 +22,13 @@ import java.time.Instant
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
+import kotlin.io.path.createTempDirectory
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Test
 
 class MnoteArchiveCodecTest {
@@ -135,11 +137,11 @@ class MnoteArchiveCodecTest {
             byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47),
             entries.getValue(assetNames.single())
         )
-        val notebookJson = entries.getValue("notebook.json").toString(Charsets.UTF_8)
-        assertFalse(notebookJson.contains("\"png\""))
-        assertTrue(notebookJson.contains("\"asset\""))
+        val pageJson = entries.getValue("pages/000000.json").toString(Charsets.UTF_8)
+        assertFalse(pageJson.contains("\"png\""))
+        assertTrue(pageJson.contains("\"asset\""))
         assertTrue(
-            entries.getValue("manifest.json").toString(Charsets.UTF_8).contains("\"version\":2")
+            entries.getValue("manifest.json").toString(Charsets.UTF_8).contains("\"version\":3")
         )
 
         val decoded = MnoteArchiveCodec.decodeFrom(ByteArrayInputStream(encoded))
@@ -316,12 +318,121 @@ class MnoteArchiveCodecTest {
         }
     }
 
+    @Test
+    fun `streaming writer and reader round trip pages`() = runBlocking {
+        val source = archive()
+        val secondPage = source.pages.single().copy(
+            id = PageId("page-2"),
+            position = 1,
+            notes = "Second"
+        )
+        val output = ByteArrayOutputStream()
+        MnoteArchiveCodec.encodeToStreaming(
+            notebook = source.notebook,
+            pageCount = 2,
+            pageProvider = { index -> if (index == 0) source.pages.single() else secondPage },
+            output = output,
+            exportedAt = now
+        )
+
+        val reader = MnoteArchiveCodec.open(
+            ByteArrayInputStream(output.toByteArray()),
+            createTempDirectory().toFile()
+        )
+        reader.use {
+            assertEquals(2, it.pageCount)
+            assertEquals("page-1", it.readNextPage()?.id?.value)
+            assertEquals("page-2", it.readNextPage()?.id?.value)
+            assertEquals(null, it.readNextPage())
+        }
+    }
+
+    @Test
+    fun `missing referenced image asset is rejected`() {
+        val encoded = MnoteArchiveCodec.encode(archive(), exportedAt = now)
+        val entries = unzip(encoded)
+        val assetName = entries.keys.first { it.startsWith("assets/") }
+        val bytes = zipBytes(
+            "manifest.json" to entries.getValue("manifest.json"),
+            "notebook.json" to entries.getValue("notebook.json"),
+            "pages/000000.json" to entries.getValue("pages/000000.json")
+        )
+
+        val error = assertFailsWith<IllegalArgumentException> {
+            MnoteArchiveCodec.decode(bytes)
+        }
+        assertTrue(error.message.orEmpty().contains(assetName))
+    }
+
+    @Test
+    fun `asset count limit is enforced`() {
+        val encoded = MnoteArchiveCodec.encode(archive(), exportedAt = now)
+        val entries = unzip(encoded)
+        val assetName = entries.keys.first { it.startsWith("assets/") }
+        val extraAsset = "assets/" + "b".repeat(64) + ".png"
+        val bytes = zipBytes(
+            "manifest.json" to entries.getValue("manifest.json"),
+            "notebook.json" to entries.getValue("notebook.json"),
+            assetName to entries.getValue(assetName),
+            extraAsset to byteArrayOf(1, 2, 3),
+            "pages/000000.json" to entries.getValue("pages/000000.json")
+        )
+
+        assertFailsWith<IllegalArgumentException> {
+            MnoteArchiveCodec.decode(
+                bytes,
+                MnoteArchiveCodec.ArchiveLimits(maxAssetCount = 1)
+            )
+        }
+    }
+
+    @Test
+    fun `compressed and expanded size boundaries are exact`() {
+        val encoded = MnoteArchiveCodec.encode(archive(), exportedAt = now)
+        val expanded = unzip(encoded).values.sumOf { it.size.toLong() }
+
+        MnoteArchiveCodec.decode(
+            encoded,
+            MnoteArchiveCodec.ArchiveLimits(
+                maxArchiveBytes = encoded.size.toLong(),
+                maxTotalUncompressedBytes = expanded
+            )
+        )
+
+        assertFailsWith<IllegalArgumentException> {
+            MnoteArchiveCodec.decode(
+                encoded,
+                MnoteArchiveCodec.ArchiveLimits(maxArchiveBytes = encoded.size - 1L)
+            )
+        }
+        assertFailsWith<IllegalArgumentException> {
+            MnoteArchiveCodec.decode(
+                encoded,
+                MnoteArchiveCodec.ArchiveLimits(
+                    maxTotalUncompressedBytes = expanded - 1
+                )
+            )
+        }
+    }
+
     private fun zip(vararg entries: Pair<String, String>): ByteArray {
         val output = ByteArrayOutputStream()
         ZipOutputStream(output).use { zip ->
             entries.forEach { (name, content) ->
                 zip.putNextEntry(ZipEntry(name))
                 zip.write(content.toByteArray())
+                zip.closeEntry()
+            }
+        }
+        return output.toByteArray()
+    }
+
+    private fun zipBytes(vararg entries: Pair<String, ByteArray>): ByteArray {
+        val output = ByteArrayOutputStream()
+        ZipOutputStream(output).use { zip ->
+            entries.forEach { (name, content) ->
+                zip.putNextEntry(ZipEntry(name))
+                zip.write(content)
                 zip.closeEntry()
             }
         }

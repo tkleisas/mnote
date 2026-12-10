@@ -13,7 +13,6 @@ import android.provider.OpenableColumns
 import dev.mnote.core.model.ImageBlock
 import dev.mnote.core.model.ItemId
 import dev.mnote.core.model.Notebook
-import dev.mnote.core.model.NotebookArchive
 import dev.mnote.core.model.NotebookId
 import dev.mnote.core.model.NotebookRepository
 import dev.mnote.core.model.NotebookSummary
@@ -48,34 +47,35 @@ class AndroidPdfImportStore(
 
     override suspend fun import(source: Uri): NotebookSummary = withContext(ioDispatcher) {
         val title = displayName(source)
-        val pages = mutableListOf<Page>()
         val now = Instant.now()
         val budget = PdfImportBudget()
-        contentResolver.openFileDescriptor(source, "r")?.use { descriptor ->
+        val created = contentResolver.openFileDescriptor(source, "r")?.use { descriptor ->
             PdfRenderer(descriptor).use { renderer ->
                 require(renderer.pageCount > 0) { "The PDF has no pages" }
                 require(renderer.pageCount <= MAX_PDF_PAGES) {
                     "The PDF has too many pages (limit $MAX_PDF_PAGES)"
                 }
-                repeat(renderer.pageCount) { index ->
+                val firstPageSpec = renderer.openPage(0).use { firstPage ->
+                    PageSpec(firstPage.width.toFloat(), firstPage.height.toFloat())
+                }
+                val notebook = Notebook(
+                    id = NotebookId(PDF_IMPORT_ID),
+                    title = title,
+                    pageSpec = firstPageSpec,
+                    defaultTemplate = PageTemplate.BLANK,
+                    createdAt = now,
+                    updatedAt = now
+                )
+                repository.importNotebook(notebook, renderer.pageCount) { index ->
                     renderer.openPage(index).use { pdfPage ->
                         val rendered = renderPage(pdfPage, index, now)
                         budget.record(rendered.pixels, rendered.pngBytes)
-                        pages += rendered.page
+                        rendered.page
                     }
                 }
             }
         } ?: error("Could not open the PDF")
 
-        val notebook = Notebook(
-            id = NotebookId(PDF_IMPORT_ID),
-            title = title,
-            pageSpec = pages.first().spec,
-            defaultTemplate = PageTemplate.BLANK,
-            createdAt = now,
-            updatedAt = now
-        )
-        val created = repository.importNotebook(NotebookArchive(notebook, pages))
         NotebookSummary(
             id = created.notebook.id,
             title = created.notebook.title,

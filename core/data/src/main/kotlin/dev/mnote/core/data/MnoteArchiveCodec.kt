@@ -1,4 +1,13 @@
-@file:Suppress("NestedBlockDepth", "TooManyFunctions")
+@file:Suppress(
+    "CyclomaticComplexMethod",
+    "InstanceOfCheckForException",
+    "LongMethod",
+    "LongParameterList",
+    "NestedBlockDepth",
+    "ThrowsCount",
+    "TooGenericExceptionCaught",
+    "TooManyFunctions"
+)
 
 package dev.mnote.core.data
 
@@ -21,10 +30,14 @@ import dev.mnote.core.model.PageTemplate
 import dev.mnote.core.model.ShapePoint
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
+import java.io.Closeable
+import java.io.File
+import java.io.FileOutputStream
 import java.io.InputStream
 import java.io.OutputStream
 import java.security.MessageDigest
 import java.time.Instant
+import java.util.UUID
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
@@ -33,15 +46,36 @@ import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
+class MnoteArchiveReader internal constructor(
+    val notebook: Notebook,
+    val pageCount: Int,
+    private val nextPage: () -> Page?,
+    private val closeAction: () -> Unit
+) : Closeable {
+    private var closed = false
+
+    fun readNextPage(): Page? = if (closed) null else nextPage()
+
+    override fun close() {
+        if (!closed) {
+            closed = true
+            closeAction()
+        }
+    }
+}
+
 object MnoteArchiveCodec {
     const val FORMAT: String = "mnote"
-    const val VERSION: Int = 2
+    const val VERSION: Int = 3
     private const val LEGACY_VERSION: Int = 1
+    private const val V2_VERSION: Int = 2
     private const val MANIFEST_ENTRY = "manifest.json"
     private const val NOTEBOOK_ENTRY = "notebook.json"
+    private const val PAGES_DIR = "pages/"
     private const val ASSET_DIR = "assets/"
     private const val ASSET_SUFFIX = ".png"
     private val ASSET_NAME = Regex("^assets/[0-9a-f]{64}\\.png$")
+    private val PAGE_NAME = Regex("^pages/[0-9]{6}\\.json$")
     const val MAX_ARCHIVE_BYTES = 512L * 1024 * 1024
     private const val MAX_ENTRY_BYTES = 512L * 1024 * 1024
     private const val MAX_TOTAL_UNCOMPRESSED_BYTES = 512L * 1024 * 1024
@@ -51,12 +85,14 @@ object MnoteArchiveCodec {
     private const val HEX_DIGIT_BITS = 4
     private const val LOW_NIBBLE_MASK = 0x0F
     private const val BYTE_MASK = 0xFF
+    private const val PAGE_DIGITS = 6
 
     internal data class ArchiveLimits(
         val maxArchiveBytes: Long = MAX_ARCHIVE_BYTES,
         val maxEntryBytes: Long = MAX_ENTRY_BYTES,
         val maxTotalUncompressedBytes: Long = MAX_TOTAL_UNCOMPRESSED_BYTES,
-        val maxAssetCount: Int = 4096
+        val maxAssetCount: Int = 4096,
+        val maxPageCount: Int = 10_000
     )
 
     private val json = Json {
@@ -72,24 +108,30 @@ object MnoteArchiveCodec {
     }
 
     fun encodeTo(archive: NotebookArchive, output: OutputStream, exportedAt: Instant = Instant.now()) {
-        val assets = LinkedHashMap<String, ByteArray>()
-        val manifest = ManifestDto(
-            format = FORMAT,
-            version = VERSION,
-            exportedAt = exportedAt.toString(),
-            notebookTitle = archive.notebook.title,
-            pageCount = archive.pages.size
-        )
-        val notebook = ArchiveDto(
-            format = FORMAT,
-            version = VERSION,
-            notebook = archive.notebook.toDto(),
-            pages = archive.pages.sortedBy { it.position }.map { it.toDto(assets) }
-        )
+        val pages = archive.pages.sortedBy { it.position }
         ZipOutputStream(output).use { zip ->
-            zip.writeEntry(MANIFEST_ENTRY, json.encodeToString(manifest).toByteArray(Charsets.UTF_8))
-            zip.writeEntry(NOTEBOOK_ENTRY, json.encodeToString(notebook).toByteArray(Charsets.UTF_8))
-            assets.forEach { (name, bytes) -> zip.writeEntry(name, bytes) }
+            writeHeader(zip, archive.notebook, pages.size, exportedAt)
+            val assets = HashSet<String>()
+            pages.forEachIndexed { index, page ->
+                writePage(zip, page, index, assets)
+            }
+        }
+    }
+
+    suspend fun encodeToStreaming(
+        notebook: Notebook,
+        pageCount: Int,
+        pageProvider: suspend (Int) -> Page,
+        output: OutputStream,
+        exportedAt: Instant = Instant.now()
+    ) {
+        require(pageCount > 0) { "A notebook archive must contain at least one page" }
+        ZipOutputStream(output).use { zip ->
+            writeHeader(zip, notebook, pageCount, exportedAt)
+            val assets = HashSet<String>()
+            repeat(pageCount) { index ->
+                writePage(zip, pageProvider(index), index, assets)
+            }
         }
     }
 
@@ -108,89 +150,298 @@ object MnoteArchiveCodec {
     fun decodeFrom(input: InputStream): NotebookArchive = decodeFrom(input, ArchiveLimits())
 
     internal fun decodeFrom(input: InputStream, limits: ArchiveLimits): NotebookArchive {
-        val entries = runCatching {
-            readEntries(BoundedInputStream(input, limits.maxArchiveBytes), limits)
-        }.getOrElse {
-            if (it is IllegalArgumentException || it is IllegalStateException) throw it
-            throw IllegalArgumentException("Invalid notebook archive", it)
+        val tempRoot = File(System.getProperty("java.io.tmpdir") ?: ".")
+        return open(input, tempRoot, limits).use { reader ->
+            val pages = ArrayList<Page>(reader.pageCount)
+            while (true) {
+                pages += reader.readNextPage() ?: break
+            }
+            require(pages.size == reader.pageCount) { "Notebook archive is missing pages" }
+            NotebookArchive(reader.notebook, pages)
         }
-        val manifest = json.decodeFromString<ManifestDto>(
-            entries.manifest.toString(Charsets.UTF_8)
-        )
-        require(manifest.format == FORMAT) {
-            "Unsupported notebook archive format: ${manifest.format}"
-        }
-        require(manifest.version == VERSION || manifest.version == LEGACY_VERSION) {
-            "Unsupported notebook archive version: ${manifest.version}"
-        }
-        val notebook = entries.notebook
-            ?: error("Notebook archive is missing $NOTEBOOK_ENTRY")
-        val dto = json.decodeFromString<ArchiveDto>(
-            notebook.toString(Charsets.UTF_8)
-        )
-        require(dto.format == FORMAT) { "Unsupported notebook archive format" }
-        require(dto.version == manifest.version) { "Notebook archive version mismatch" }
-        return NotebookArchive(
-            notebook = dto.notebook.toDomain(),
-            pages = dto.pages
-                .map { it.toDomain(dto.notebook.id, entries.assets) }
-                .sortedBy { it.position }
-        )
     }
 
-    private data class DecodedEntries(
-        val manifest: ByteArray,
-        val notebook: ByteArray?,
-        val assets: Map<String, ByteArray>
-    )
+    fun open(input: InputStream, tempRoot: File): MnoteArchiveReader = open(input, tempRoot, ArchiveLimits())
 
-    private fun readEntries(input: InputStream, limits: ArchiveLimits): DecodedEntries {
-        var manifest: ByteArray? = null
-        var notebook: ByteArray? = null
-        val assets = LinkedHashMap<String, ByteArray>()
+    internal fun open(input: InputStream, tempRoot: File, limits: ArchiveLimits): MnoteArchiveReader {
+        val tempDir = File(tempRoot, "mnote-import-${UUID.randomUUID()}")
+        require(tempDir.mkdirs() || tempDir.isDirectory) {
+            "Could not create a temporary directory for the archive"
+        }
+        val zip = ZipInputStream(BoundedInputStream(input, limits.maxArchiveBytes))
+        val assets = LinkedHashMap<String, File>()
         var totalBytes = 0L
-        ZipInputStream(input).use { zip ->
-            while (true) {
-                val entry = zip.nextEntry ?: break
+        var manifest: ManifestDto? = null
+        var notebookDto: NotebookDto? = null
+        var legacyDto: ArchiveDto? = null
+
+        fun account(bytes: Long) {
+            totalBytes += bytes
+            require(totalBytes <= limits.maxTotalUncompressedBytes) {
+                "Notebook archive expands to too much data"
+            }
+        }
+
+        try {
+            while (notebookDto == null) {
+                val entry = zip.nextEntry
+                    ?: error("Notebook archive is missing $NOTEBOOK_ENTRY")
                 if (!entry.isDirectory) {
-                    val data = zip.readBounded(limits.maxEntryBytes)
-                    totalBytes += data.size
-                    require(totalBytes <= limits.maxTotalUncompressedBytes) {
-                        "Notebook archive expands to too much data"
-                    }
                     when {
                         entry.name == MANIFEST_ENTRY -> {
-                            require(manifest == null) { "Duplicate notebook archive entry: ${entry.name}" }
-                            manifest = data
+                            require(manifest == null) {
+                                "Duplicate notebook archive entry: ${entry.name}"
+                            }
+                            val data = zip.readBounded(limits.maxEntryBytes)
+                            account(data.size.toLong())
+                            val parsed = json.decodeFromString<ManifestDto>(
+                                data.toString(Charsets.UTF_8)
+                            )
+                            require(parsed.format == FORMAT) {
+                                "Unsupported notebook archive format: ${parsed.format}"
+                            }
+                            require(
+                                parsed.version == VERSION ||
+                                    parsed.version == V2_VERSION ||
+                                    parsed.version == LEGACY_VERSION
+                            ) {
+                                "Unsupported notebook archive version: ${parsed.version}"
+                            }
+                            require(parsed.pageCount in 1..limits.maxPageCount) {
+                                "Notebook archive page count is out of range"
+                            }
+                            manifest = parsed
                         }
 
                         entry.name == NOTEBOOK_ENTRY -> {
-                            require(notebook == null) { "Duplicate notebook archive entry: ${entry.name}" }
-                            notebook = data
+                            val currentManifest = manifest
+                                ?: error("Notebook archive is missing $MANIFEST_ENTRY")
+                            val data = zip.readBounded(limits.maxEntryBytes)
+                            account(data.size.toLong())
+                            if (currentManifest.version == VERSION) {
+                                val dto = json.decodeFromString<NotebookEntryDto>(
+                                    data.toString(Charsets.UTF_8)
+                                )
+                                require(dto.format == FORMAT) {
+                                    "Unsupported notebook archive format"
+                                }
+                                require(dto.version == currentManifest.version) {
+                                    "Notebook archive version mismatch"
+                                }
+                                notebookDto = dto.notebook
+                            } else {
+                                val dto = json.decodeFromString<ArchiveDto>(
+                                    data.toString(Charsets.UTF_8)
+                                )
+                                require(dto.format == FORMAT) {
+                                    "Unsupported notebook archive format"
+                                }
+                                require(dto.version == currentManifest.version) {
+                                    "Notebook archive version mismatch"
+                                }
+                                notebookDto = dto.notebook
+                                legacyDto = dto
+                            }
                         }
 
                         ASSET_NAME.matches(entry.name) -> {
-                            require(assets.size < limits.maxAssetCount) {
-                                "Notebook archive contains too many assets"
-                            }
-                            require(assets.put(entry.name, data) == null) {
-                                "Duplicate notebook archive entry: ${entry.name}"
+                            account(spoolAsset(zip, entry.name, assets, tempDir, limits))
+                        }
+
+                        PAGE_NAME.matches(entry.name) -> {
+                            require(false) {
+                                "Notebook archive has a page before $NOTEBOOK_ENTRY"
                             }
                         }
 
-                        else -> throw IllegalArgumentException(
+                        else -> require(false) {
                             "Unexpected notebook archive entry: ${entry.name}"
-                        )
+                        }
                     }
                 }
                 zip.closeEntry()
             }
+
+            val currentManifest = manifest ?: error("Notebook archive is missing $MANIFEST_ENTRY")
+            val sourceNotebook = notebookDto.toDomain()
+            if (currentManifest.version == VERSION) {
+                var pageIndex = 0
+                return MnoteArchiveReader(
+                    notebook = sourceNotebook,
+                    pageCount = currentManifest.pageCount,
+                    nextPage = {
+                        readV3Page(
+                            zip = zip,
+                            notebook = sourceNotebook,
+                            assets = assets,
+                            tempDir = tempDir,
+                            pageIndex = pageIndex,
+                            pageCount = currentManifest.pageCount,
+                            limits = limits,
+                            account = ::account
+                        ).also { page ->
+                            if (page != null) pageIndex++
+                        }
+                    },
+                    closeAction = {
+                        zip.close()
+                        tempDir.deleteRecursively()
+                    }
+                )
+            }
+
+            while (true) {
+                val entry = zip.nextEntry ?: break
+                if (!entry.isDirectory) {
+                    if (ASSET_NAME.matches(entry.name)) {
+                        account(spoolAsset(zip, entry.name, assets, tempDir, limits))
+                    } else {
+                        require(false) {
+                            "Unexpected notebook archive entry: ${entry.name}"
+                        }
+                    }
+                }
+                zip.closeEntry()
+            }
+            val dto = legacyDto
+                ?: error("Notebook archive is missing $NOTEBOOK_ENTRY")
+            val legacyAssets = assets.mapValues { (_, file) -> file.readBytes() }
+            val archive = NotebookArchive(
+                notebook = dto.notebook.toDomain(),
+                pages = dto.pages
+                    .map { page ->
+                        page.toDomain(dto.notebook.id) { name ->
+                            requireNotNull(legacyAssets[name]) {
+                                "Notebook archive is missing image asset: $name"
+                            }
+                        }
+                    }
+                    .sortedBy { it.position }
+            )
+            zip.close()
+            var pageIndex = 0
+            return MnoteArchiveReader(
+                notebook = archive.notebook,
+                pageCount = archive.pages.size,
+                nextPage = { archive.pages.getOrNull(pageIndex++) },
+                closeAction = { tempDir.deleteRecursively() }
+            )
+        } catch (error: Throwable) {
+            zip.close()
+            tempDir.deleteRecursively()
+            if (error is IllegalArgumentException || error is IllegalStateException) throw error
+            throw IllegalArgumentException("Invalid notebook archive", error)
         }
-        return DecodedEntries(
-            manifest = manifest ?: error("Notebook archive is missing $MANIFEST_ENTRY"),
-            notebook = notebook,
-            assets = assets
+    }
+
+    private fun writeHeader(zip: ZipOutputStream, notebook: Notebook, pageCount: Int, exportedAt: Instant) {
+        require(pageCount > 0) { "A notebook archive must contain at least one page" }
+        val manifest = ManifestDto(
+            format = FORMAT,
+            version = VERSION,
+            exportedAt = exportedAt.toString(),
+            notebookTitle = notebook.title,
+            pageCount = pageCount
         )
+        zip.writeEntry(MANIFEST_ENTRY, json.encodeToString(manifest).toByteArray(Charsets.UTF_8))
+        val entry = NotebookEntryDto(
+            format = FORMAT,
+            version = VERSION,
+            notebook = notebook.toDto()
+        )
+        zip.writeEntry(NOTEBOOK_ENTRY, json.encodeToString(entry).toByteArray(Charsets.UTF_8))
+    }
+
+    private fun writePage(zip: ZipOutputStream, page: Page, index: Int, assets: MutableSet<String>) {
+        val dto = page.toDto { name, bytes ->
+            if (assets.add(name)) {
+                zip.writeEntry(name, bytes)
+            }
+        }
+        zip.writeEntry(
+            pageEntryName(index),
+            json.encodeToString(dto).toByteArray(Charsets.UTF_8)
+        )
+    }
+
+    private fun readV3Page(
+        zip: ZipInputStream,
+        notebook: Notebook,
+        assets: MutableMap<String, File>,
+        tempDir: File,
+        pageIndex: Int,
+        pageCount: Int,
+        limits: ArchiveLimits,
+        account: (Long) -> Unit
+    ): Page? {
+        while (true) {
+            val entry = zip.nextEntry
+            if (entry == null) {
+                require(pageIndex == pageCount) {
+                    "Notebook archive is missing pages"
+                }
+                return null
+            }
+            if (!entry.isDirectory) {
+                when {
+                    entry.name == pageEntryName(pageIndex) -> {
+                        val data = zip.readBounded(limits.maxEntryBytes)
+                        account(data.size.toLong())
+                        val page = json.decodeFromString<PageDto>(
+                            data.toString(Charsets.UTF_8)
+                        ).toDomain(notebook.id.value) { name ->
+                            requireNotNull(assets[name]?.readBytes()) {
+                                "Notebook archive is missing image asset: $name"
+                            }
+                        }
+                        zip.closeEntry()
+                        return page
+                    }
+
+                    ASSET_NAME.matches(entry.name) -> {
+                        account(spoolAsset(zip, entry.name, assets, tempDir, limits))
+                    }
+
+                    entry.name == MANIFEST_ENTRY || entry.name == NOTEBOOK_ENTRY -> {
+                        require(false) {
+                            "Duplicate notebook archive entry: ${entry.name}"
+                        }
+                    }
+
+                    PAGE_NAME.matches(entry.name) -> {
+                        require(false) {
+                            "Unexpected notebook archive entry: ${entry.name}"
+                        }
+                    }
+
+                    else -> require(false) {
+                        "Unexpected notebook archive entry: ${entry.name}"
+                    }
+                }
+            }
+            zip.closeEntry()
+        }
+    }
+
+    private fun spoolAsset(
+        zip: ZipInputStream,
+        name: String,
+        assets: MutableMap<String, File>,
+        tempDir: File,
+        limits: ArchiveLimits
+    ): Long {
+        require(assets.size < limits.maxAssetCount) {
+            "Notebook archive contains too many assets"
+        }
+        require(!assets.containsKey(name)) {
+            "Duplicate notebook archive entry: $name"
+        }
+        val file = File(tempDir, name.substringAfterLast('/'))
+        val bytes = FileOutputStream(file).use { output ->
+            zip.copyBounded(limits.maxEntryBytes, output)
+        }
+        assets[name] = file
+        return bytes
     }
 
     private fun ZipOutputStream.writeEntry(name: String, bytes: ByteArray) {
@@ -199,8 +450,12 @@ object MnoteArchiveCodec {
         closeEntry()
     }
 
-    private fun ZipInputStream.readBounded(limit: Long): ByteArray {
-        val output = ByteArrayOutputStream()
+    private fun ZipInputStream.readBounded(limit: Long): ByteArray = ByteArrayOutputStream().use { output ->
+        copyBounded(limit, output)
+        output.toByteArray()
+    }
+
+    private fun ZipInputStream.copyBounded(limit: Long, output: OutputStream): Long {
         val buffer = ByteArray(COPY_BUFFER_BYTES)
         var total = 0L
         while (true) {
@@ -210,8 +465,10 @@ object MnoteArchiveCodec {
             require(total <= limit) { "Notebook archive entry is too large" }
             output.write(buffer, 0, read)
         }
-        return output.toByteArray()
+        return total
     }
+
+    private fun pageEntryName(index: Int): String = PAGES_DIR + index.toString().padStart(PAGE_DIGITS, '0') + ".json"
 
     private fun Notebook.toDto() = NotebookDto(
         id = id.value,
@@ -232,7 +489,7 @@ object MnoteArchiveCodec {
         updatedAt = Instant.parse(updatedAt)
     )
 
-    private fun Page.toDto(assets: MutableMap<String, ByteArray>) = PageDto(
+    private fun Page.toDto(onAsset: (String, ByteArray) -> Unit) = PageDto(
         id = id.value,
         position = position,
         widthPt = spec.widthPt,
@@ -242,10 +499,10 @@ object MnoteArchiveCodec {
         ink = inkStrokes.map { it.toDto() },
         math = mathBlocks.map { it.toDto() },
         shapes = shapes.map { it.toDto() },
-        images = images.map { it.toDto(assets) }
+        images = images.map { it.toDto(onAsset) }
     )
 
-    private fun PageDto.toDomain(notebookId: String, assets: Map<String, ByteArray>) = Page(
+    private fun PageDto.toDomain(notebookId: String, asset: (String) -> ByteArray) = Page(
         id = PageId(id),
         notebookId = NotebookId(notebookId),
         position = position,
@@ -255,7 +512,7 @@ object MnoteArchiveCodec {
         inkStrokes = ink.map { it.toDomain() },
         mathBlocks = math.map { it.toDomain() },
         shapes = shapes.map { it.toDomain() },
-        images = images.map { it.toDomain(assets) }
+        images = images.map { it.toDomain(asset) }
     )
 
     private fun InkStroke.toDto() = InkDto(
@@ -323,33 +580,33 @@ object MnoteArchiveCodec {
         rotationDegrees = rotationDegrees
     )
 
-    private fun ImageBlock.toDto(assets: MutableMap<String, ByteArray>) = ImageDto(
+    private fun ImageBlock.toDto(onAsset: (String, ByteArray) -> Unit) = ImageDto(
         id = id.value,
         z = z,
         x = x,
         y = y,
         width = width,
         height = height,
-        asset = assetName().also { name ->
-            val existing = assets.putIfAbsent(name, png)
-            require(existing == null || existing.contentEquals(png)) {
-                "Image asset hash collision: $name"
-            }
-        },
+        asset = assetName().also { name -> onAsset(name, png) },
         createdAt = createdAt.toString()
     )
 
-    private fun ImageDto.toDomain(assets: Map<String, ByteArray>) = ImageBlock(
-        id = ItemId(id),
-        z = z,
-        x = x,
-        y = y,
-        width = width,
-        height = height,
-        png = png ?: asset?.let { assets[it] }
-            ?: error("Notebook archive is missing image asset: $asset"),
-        createdAt = Instant.parse(createdAt)
-    )
+    private fun ImageDto.toDomain(asset: (String) -> ByteArray): ImageBlock {
+        val bytes = png ?: run {
+            val name = this.asset ?: error("Notebook archive image is missing an asset")
+            asset(name)
+        }
+        return ImageBlock(
+            id = ItemId(id),
+            z = z,
+            x = x,
+            y = y,
+            width = width,
+            height = height,
+            png = bytes,
+            createdAt = Instant.parse(createdAt)
+        )
+    }
 
     private fun ImageBlock.assetName(): String {
         val digest = MessageDigest.getInstance("SHA-256").digest(png)
@@ -386,6 +643,9 @@ object MnoteArchiveCodec {
         val notebookTitle: String,
         val pageCount: Int
     )
+
+    @Serializable
+    private data class NotebookEntryDto(val format: String, val version: Int, val notebook: NotebookDto)
 
     @Serializable
     private data class ArchiveDto(

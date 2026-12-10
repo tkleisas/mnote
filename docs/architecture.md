@@ -88,11 +88,13 @@ The `asset` table is reserved for a future content-addressed store. Page
 thumbnails are cache files keyed by page version.
 
 `.mnote` is the portable export format: a versioned ZIP containing
-`manifest.json`, `notebook.json`, and binary `assets/<sha256>.png` image
-entries. Version 2 deduplicates images by content hash and streams the archive
-to and from the file, bounding peak memory; version 1 archives remain readable.
-Import is transactional and assigns new IDs. The SQLite file itself is an
-implementation detail. See [ADR 0011](adr/0011-backup-and-pdf-import.md).
+`manifest.json`, notebook metadata, one JSON entry per page, and binary
+`assets/<sha256>.png` image entries. Version 3 writes and reads one page at a
+time, deduplicates images by content hash, and spools assets to a temporary
+directory during import; the repository inserts all pages in one transaction.
+Peak memory is bounded by the largest page rather than the notebook. Versions 1
+and 2 remain readable. The SQLite file itself is an implementation detail. See
+[ADR 0011](adr/0011-backup-and-pdf-import.md).
 
 ## Ink and rendering
 

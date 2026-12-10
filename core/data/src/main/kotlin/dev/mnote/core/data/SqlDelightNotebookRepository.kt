@@ -611,22 +611,31 @@ class SqlDelightNotebookRepository(
         )
     }
 
-    override suspend fun importNotebook(archive: NotebookArchive): NotebookWithFirstPage = write {
-        val sourceNotebook = archive.notebook
-        val title = sourceNotebook.title.trim()
+    override suspend fun importNotebook(archive: NotebookArchive): NotebookWithFirstPage {
+        val pages = archive.pages.sortedBy { it.position }
+        return importNotebook(archive.notebook, pages.size) { pages[it] }
+    }
+
+    override suspend fun importNotebook(
+        notebook: Notebook,
+        pageCount: Int,
+        loadPage: (Int) -> Page
+    ): NotebookWithFirstPage = write {
+        require(pageCount > 0) { "A notebook must contain at least one page" }
+        val title = notebook.title.trim()
         require(title.isNotEmpty()) { "Imported notebook title must not be blank" }
         val now = clock.instant()
         val nowMillis = now.toEpochMilli()
         val notebookId = NotebookId(idGenerator.newId())
-        val notebook = Notebook(
+        val createdNotebook = Notebook(
             id = notebookId,
             title = title,
-            pageSpec = sourceNotebook.pageSpec,
-            defaultTemplate = sourceNotebook.defaultTemplate,
+            pageSpec = notebook.pageSpec,
+            defaultTemplate = notebook.defaultTemplate,
             createdAt = now,
             updatedAt = now
         )
-        val importedPages = mutableListOf<Page>()
+        var firstPage: Page? = null
 
         database.transaction {
             queries.insertNotebook(
@@ -634,43 +643,52 @@ class SqlDelightNotebookRepository(
                 title,
                 nowMillis,
                 nowMillis,
-                sourceNotebook.pageSpec.widthPt.toDouble(),
-                sourceNotebook.pageSpec.heightPt.toDouble(),
-                sourceNotebook.defaultTemplate.name
+                notebook.pageSpec.widthPt.toDouble(),
+                notebook.pageSpec.heightPt.toDouble(),
+                notebook.defaultTemplate.name
             )
-            archive.pages.sortedBy { it.position }.forEachIndexed { index, sourcePage ->
-                val pageId = PageId(idGenerator.newId())
-                queries.insertPage(
-                    pageId.value,
-                    notebookId.value,
-                    index.toLong(),
-                    sourcePage.spec.widthPt.toDouble(),
-                    sourcePage.spec.heightPt.toDouble(),
-                    sourcePage.background.name,
-                    sourcePage.notes,
-                    nowMillis,
-                    nowMillis
-                )
-                val ink = importInk(pageId, sourcePage)
-                val math = importMath(pageId, sourcePage)
-                val shapes = importShapes(pageId, sourcePage)
-                val images = importImages(pageId, sourcePage)
-                importedPages += Page(
-                    id = pageId,
+            repeat(pageCount) { index ->
+                val page = insertImportedPage(
                     notebookId = notebookId,
                     position = index,
-                    spec = sourcePage.spec,
-                    background = sourcePage.background,
-                    notes = sourcePage.notes,
-                    inkStrokes = ink,
-                    mathBlocks = math,
-                    shapes = shapes,
-                    images = images
+                    sourcePage = loadPage(index),
+                    nowMillis = nowMillis
                 )
+                if (index == 0) firstPage = page
             }
         }
 
-        NotebookWithFirstPage(notebook, importedPages.first())
+        NotebookWithFirstPage(
+            notebook = createdNotebook,
+            firstPage = firstPage ?: error("The imported notebook has no pages")
+        )
+    }
+
+    private fun insertImportedPage(notebookId: NotebookId, position: Int, sourcePage: Page, nowMillis: Long): Page {
+        val pageId = PageId(idGenerator.newId())
+        queries.insertPage(
+            pageId.value,
+            notebookId.value,
+            position.toLong(),
+            sourcePage.spec.widthPt.toDouble(),
+            sourcePage.spec.heightPt.toDouble(),
+            sourcePage.background.name,
+            sourcePage.notes,
+            nowMillis,
+            nowMillis
+        )
+        return Page(
+            id = pageId,
+            notebookId = notebookId,
+            position = position,
+            spec = sourcePage.spec,
+            background = sourcePage.background,
+            notes = sourcePage.notes,
+            inkStrokes = importInk(pageId, sourcePage),
+            mathBlocks = importMath(pageId, sourcePage),
+            shapes = importShapes(pageId, sourcePage),
+            images = importImages(pageId, sourcePage)
+        )
     }
 
     private fun importInk(pageId: PageId, sourcePage: Page): List<InkStroke> = sourcePage.inkStrokes.map { stroke ->

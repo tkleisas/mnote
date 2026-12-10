@@ -14,18 +14,24 @@ kind, no asset-to-page link, and no migration history yet.
 
 ### `.mnote` backup format
 
-- A `.mnote` file is a ZIP with two UTF-8 JSON entries plus optional binary
-  assets:
+- A `.mnote` file is a ZIP with UTF-8 JSON entries plus optional binary assets:
   - `manifest.json` — format identifier, version, export timestamp, title, page
     count.
-  - `notebook.json` — notebook metadata, pages, and every item.
-  - `assets/<sha256>.png` — PNG image payloads, deduplicated by content hash.
-- Format version 2 stores PNG bytes as binary assets; ink input batches remain
-  JSON byte arrays inside `notebook.json`. Version 1 archives (inline image byte
-  arrays) remain readable and are imported through the same transactional path.
-- Encoding writes entries directly to the destination stream and decoding reads
-  them from the source stream, so the whole archive is not held in memory on
-  either side. Entry sizes, total expansion, archive size, and asset count are
+  - `notebook.json` — notebook metadata only.
+  - `pages/000000.json`, `pages/000001.json`, … — one entry per page, with item
+    metadata and image asset references.
+  - `assets/<sha256>.png` — PNG image payloads, deduplicated by content hash and
+    written before the page entry that first references them.
+- Format version 3 is the current writer. Version 1 (inline image byte arrays)
+  and version 2 (single notebook JSON plus assets) remain readable and are
+  imported through the same transactional path.
+- Encoding asks the repository for one page at a time and writes each page entry
+  before loading the next, so export peak memory is bounded by the largest page,
+  not the notebook. Decoding spools assets to a temporary directory and hands
+  pages to the repository one at a time; the repository inserts all pages in one
+  transaction. The whole archive and all page objects are never materialised
+  together.
+- Entry sizes, total expansion, archive size, asset count, and page count are
   bounded before use.
 - The manifest format/version is explicitly validated. Unknown manifest fields
   are ignored for forward compatibility, but the format and a supported version
@@ -47,9 +53,10 @@ kind, no asset-to-page link, and no migration history yet.
   imported notebook is the merge path. Imported PDF pages are **raster**, not
   vector: `PdfRenderer` does not expose a vector import path. App-authored
   content remains vector.
-- Import is capped at 100 pages to bound memory and archive size. Rendering and
-  database import run off the main thread; page bitmaps are recycled after PNG
-  compression.
+- Import is capped at 100 pages to bound work and archive size. Each page is
+  rendered, inserted, and released before the next page is rendered; page
+  bitmaps are recycled after PNG compression. The whole import remains one
+  database transaction.
 
 ### PNG export
 
@@ -58,18 +65,19 @@ kind, no asset-to-page link, and no migration history yet.
 
 ## Consequences
 
-- Image blocks live inline in the `pageItem` table as CBOR PNG payloads. This
-  avoids a schema migration and keeps backups self-contained, at the cost of
-  larger databases and archives for image-heavy notebooks. The existing
-  `asset` table is reserved for a future content-addressed store.
+- Image blocks still live inline in the `pageItem` table as CBOR PNG payloads.
+  This avoids a schema migration and keeps backups self-contained, at the cost
+  of larger databases. Archive export/import now streams page-by-page, but a
+  single image-heavy page is still materialised in memory. The existing `asset`
+  table is reserved for a future content-addressed store.
 - Imported PDFs are not searchable or vector-scalable beyond their rendered
   resolution. A future vector import path would need a PDF parser and a new
   page-item kind rather than silently changing image semantics.
 - `.mnote` import is intentionally all-or-nothing. A malformed archive must not
   leave a partially created notebook.
 - The format must remain versioned; changing item DTOs requires a new version
-  and a migration path. Version 2 is the current writer; version 1 is read-only
-  compatibility.
+  and a migration path. Version 3 is the current writer; versions 1 and 2 are
+  read-only compatibility.
 
 ## Alternatives considered
 

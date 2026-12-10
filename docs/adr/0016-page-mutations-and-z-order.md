@@ -44,10 +44,12 @@ A review found four correctness risks in the editor:
   z-interleaved draw so selected strokes can be offset.
 - Add regression coverage with controllable repository gates that suspend a
   save/erase, switch pages, then complete the operation.
-- Bound archive entry reads and PDF import work:
-  - archive entries are limited before and during decompression;
-  - PDF imports cap total rendered pixels and PNG bytes and reduce the page
-    count ceiling.
+- Bound archive and PDF import work:
+  - archive v3 writes and reads one page entry at a time, spooling image assets
+    to a temporary directory during import;
+  - the repository imports streamed pages inside one transaction;
+  - PDF imports render, insert, and release one page at a time, and cap total
+    rendered pixels and PNG bytes.
 - Inject `MathRecognitionService` from `AppContainer`; the process-wide
   `MathRecognitionProvider` service locator is removed.
 
@@ -61,8 +63,10 @@ A review found four correctness risks in the editor:
   or an image above a shape, without special cases.
 - The page painter builds and sorts one small list per snapshot/export; live ink
   still uses the separate low-latency path.
-- Archives and PDFs remain in-memory in this release but have hard budgets.
-  Full streaming and content-addressed image assets remain follow-ups.
+- Archive ZIP entries and image assets stream end to end at the page level.
+  Import still holds one page and its referenced images in memory, and database
+  images remain inline; content-addressed database assets remain a follow-up.
+  PDF import is likewise page-streamed inside one transaction.
 - `EditorViewModel` drops below the 1,000-line ceiling by moving edit
   application into `PageEditApplier`.
 - `PageContentCache` replaces the ink-only cache and includes geometry and math;
@@ -74,7 +78,4 @@ A review found four correctness risks in the editor:
   more races between page operations and other commands.
 - Move images out of inline page payloads into the planned content-addressed
   asset store.
-- Stream archive import/export and PDF page import to reduce peak memory.
-- Split `GeometryLayer`, `SqlDelightNotebookRepository`, and `EditorScreen`
-  along their existing responsibilities before the next major feature family.
 - Add golden-image, browser smoke, and device performance regression jobs.

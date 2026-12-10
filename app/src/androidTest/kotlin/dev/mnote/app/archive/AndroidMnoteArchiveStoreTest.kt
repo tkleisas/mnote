@@ -72,15 +72,25 @@ class AndroidMnoteArchiveStoreTest {
                     image("image-2", z = 1, png = png, createdAt = now)
                 )
             )
-            val created = repository.importNotebook(NotebookArchive(notebook, listOf(sourcePage)))
+            val secondPage = sourcePage.copy(
+                id = PageId("archive-page-2"),
+                position = 1,
+                notes = "second"
+            )
+            val created = repository.importNotebook(
+                NotebookArchive(notebook, listOf(sourcePage, secondPage))
+            )
             val store = AndroidMnoteArchiveStore(context, repository)
 
             store.export(created.notebook.id, Uri.fromFile(file))
 
             assertTrue(file.length() > 0)
             val imported = store.import(Uri.fromFile(file))
-            val page = repository.getFirstPage(imported.id)
-                ?: error("Imported notebook has no page")
+            val pages = repository.listPages(imported.id)
+            assertEquals(2, pages.size)
+            assertEquals(listOf(0, 1), pages.map { it.position })
+            assertEquals(listOf("notes", "second"), pages.map { it.notes })
+            val page = pages.first()
             assertEquals(2, page.images.size)
             assertEquals(listOf(0, 1), page.images.map { it.z })
             page.images.forEach { importedImage ->

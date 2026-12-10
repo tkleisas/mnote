@@ -13,6 +13,8 @@ import dev.mnote.core.model.Notebook
 import dev.mnote.core.model.NotebookArchive
 import dev.mnote.core.model.NotebookId
 import dev.mnote.core.model.NotebookRepository
+import dev.mnote.core.model.Page
+import dev.mnote.core.model.PageId
 import dev.mnote.core.model.PageSpec
 import dev.mnote.core.model.PageTemplate
 import dev.mnote.core.model.ShapePoint
@@ -24,6 +26,7 @@ import java.time.Instant
 import java.time.ZoneOffset
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -680,6 +683,80 @@ class SqlDelightNotebookRepositoryTest {
             assertEquals("image-1", image.id.value)
             assertEquals(595f, image.width)
             assertContentEquals(png, image.png)
+        }
+    }
+
+    @Test
+    fun `streaming import loads pages lazily inside one transaction`() = runTest {
+        inMemoryDatabase().use { testDb ->
+            val repository = repository(
+                database = testDb.database,
+                ids = SequenceIdGenerator("notebook-1", "page-1", "page-2")
+            )
+            val notebook = Notebook(
+                id = NotebookId("source-notebook"),
+                title = "Streamed",
+                pageSpec = PageSpec.A4_PORTRAIT,
+                defaultTemplate = PageTemplate.BLANK,
+                createdAt = clock.instant(),
+                updatedAt = clock.instant()
+            )
+            val loads = mutableListOf<Int>()
+
+            val imported = repository.importNotebook(notebook, pageCount = 2) { index ->
+                loads += index
+                Page(
+                    id = PageId("source-page-$index"),
+                    notebookId = notebook.id,
+                    position = index,
+                    spec = PageSpec.A4_PORTRAIT,
+                    background = PageTemplate.BLANK,
+                    notes = "Page $index",
+                    inkStrokes = emptyList()
+                )
+            }
+
+            assertEquals(listOf(0, 1), loads)
+            assertEquals("notebook-1", imported.notebook.id.value)
+            assertEquals(0, imported.firstPage.position)
+            assertEquals(
+                listOf(0, 1),
+                repository.listPageSummaries(imported.notebook.id).map { it.position }
+            )
+        }
+    }
+
+    @Test
+    fun `streaming import rolls back when a page cannot be loaded`() = runTest {
+        inMemoryDatabase().use { testDb ->
+            val repository = repository(
+                database = testDb.database,
+                ids = SequenceIdGenerator("notebook-1", "page-1", "page-2")
+            )
+            val notebook = Notebook(
+                id = NotebookId("source-notebook"),
+                title = "Broken",
+                pageSpec = PageSpec.A4_PORTRAIT,
+                defaultTemplate = PageTemplate.BLANK,
+                createdAt = clock.instant(),
+                updatedAt = clock.instant()
+            )
+
+            assertFailsWith<IllegalStateException> {
+                repository.importNotebook(notebook, pageCount = 2) { index ->
+                    check(index == 0) { "broken page" }
+                    Page(
+                        id = PageId("source-page-$index"),
+                        notebookId = notebook.id,
+                        position = index,
+                        spec = PageSpec.A4_PORTRAIT,
+                        background = PageTemplate.BLANK,
+                        notes = "",
+                        inkStrokes = emptyList()
+                    )
+                }
+            }
+            assertEquals(emptyList(), repository.listNotebooks())
         }
     }
 

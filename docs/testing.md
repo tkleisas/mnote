@@ -9,7 +9,8 @@ deterministic, and close to the behaviour they describe.
 
 - domain entities, page geometry, `PageSpec` and viewport transforms
 - commands, undo/redo inverses, selection arithmetic
-- serialization round-trips and schema-version compatibility
+- serialization round-trips and schema-version compatibility, including archive
+  v1/v2 compatibility and v3 streaming boundaries
 - math parsing/layout models
 - geometry snapping and measurement
 - protocol codecs and session state machines
@@ -29,6 +30,8 @@ Required cases:
 - rollback on failed transaction
 - migration from every released schema version
 - indices used by the hot queries (query-plan checks where practical)
+- streamed archive import inserts pages in order and rolls back if a page
+  loader fails
 
 ### Ink regression checklist (device)
 
@@ -55,10 +58,14 @@ Run the connected Compose tests on a device or emulator:
 The suite covers the page-manager safety rules, notebook-chip actions, math SVG
 rendering and gesture handling, Greek math vector export, geometry shape
 rendering, selection/rotation/duplication/label gestures, geometry point
-dragging and shape erasing, and PNG/image page rendering. Archive and PDF-import
-codecs, repository restoration, geometry recognition, and undo/redo have JVM
-coverage. Full navigation and drawing-flow
-tests are follow-up work.
+dragging and shape erasing, and PNG/image page rendering. It also covers the
+page-content cache against the shared painter at multiple zooms, mixed
+image/ink/geometry/math z-order, cache rebuilds after erase/undo, pending-save
+ink during a lasso drag, and visible lasso selection feedback. The Android
+archive store is exercised end to end against an in-memory database. Archive
+and PDF-import codecs, repository restoration, geometry recognition, and
+undo/redo have JVM coverage. Full navigation and drawing-flow tests are
+follow-up work.
 
 > **Warning:** `connectedDebugAndroidTest` installs and then uninstalls the app
 > under test, which deletes its local database on that device. Back up any real
@@ -71,8 +78,9 @@ Compose tests cover critical flows only:
 - insert a math block and edit it
 - start a presentation session and return
 
-Screenshot/golden tests cover A4, 16:10, and 16:9 pages with ink, math, shapes,
-and Greek text. PDF output is rendered back to images and compared.
+Cache/painter parity tests render pages with ink, math, shapes, images, and
+mixed z-order. Checked-in golden images and PDF-raster comparison jobs for A4,
+16:10, and 16:9 remain follow-up work.
 
 ### Server and viewer
 
