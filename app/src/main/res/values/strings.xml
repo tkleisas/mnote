@@ -231,6 +231,7 @@
     <string name="formula_assist_approve">Approve formula</string>
     <string name="formula_assist_dismiss">Dismiss formula</string>
     <string name="formula_assist_resize">Resize formula preview</string>
+    <string name="formula_assist_lasso_action">Recognize as formula</string>
     <string name="formula_assist_model_missing">Install the recognition model from the math editor first.</string>
     <string name="formula_assist_failed">Formula recognition failed.</string>
     <string name="formula_assist_no_text">No formula was recognized.</string>

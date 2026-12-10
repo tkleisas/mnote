@@ -179,7 +179,8 @@ private fun EditorScreenContent(
                 editingMathId = it.id.value
                 showMath = true
             },
-            onMove = viewModel::moveMathBlock
+            onMove = viewModel::moveMathBlock,
+            onDelete = viewModel::deleteMathBlock
         ),
         geometryActions = GeometryActions(
             onInsert = viewModel::insertGeometryShape,

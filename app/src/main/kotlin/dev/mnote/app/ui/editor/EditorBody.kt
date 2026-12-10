@@ -103,6 +103,7 @@ internal fun EditorBody(
                     onMoveStrokes = viewModel::moveStrokes,
                     onDuplicateStrokes = viewModel::duplicateStrokes,
                     onRecognizeStroke = viewModel::recognizeStroke,
+                    onRecognizeFormula = viewModel::recognizeFormulaSelection,
                     onLiveInk = viewModel.presentation::sendLiveInk,
                     onLaser = viewModel.presentation::sendLaser
                 ),

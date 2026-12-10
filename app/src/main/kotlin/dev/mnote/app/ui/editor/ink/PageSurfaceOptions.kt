@@ -23,7 +23,8 @@ internal data class PageSurfaceOptions(
     val showGuides: Boolean = false,
     val onPageAreaFractionChanged: ((Float) -> Unit)? = null,
     val formulaGhost: FormulaGhost? = null,
-    val formulaGhostActions: FormulaGhostActions = FormulaGhostActions()
+    val formulaGhostActions: FormulaGhostActions = FormulaGhostActions(),
+    val formulaAssistEnabled: Boolean = false
 )
 
 internal data class InkPageOptions(
@@ -38,5 +39,6 @@ internal data class InkPageOptions(
     val showMeasurements: Boolean,
     val showGuides: Boolean,
     val formulaGhost: FormulaGhost? = null,
-    val formulaGhostActions: FormulaGhostActions = FormulaGhostActions()
+    val formulaGhostActions: FormulaGhostActions = FormulaGhostActions(),
+    val formulaAssistEnabled: Boolean = false
 )

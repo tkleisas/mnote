@@ -102,7 +102,8 @@ internal fun PageInkSurface(
                     showMeasurements = options.showMeasurements,
                     showGuides = options.showGuides,
                     formulaGhost = options.formulaGhost,
-                    formulaGhostActions = options.formulaGhostActions
+                    formulaGhostActions = options.formulaGhostActions,
+                    formulaAssistEnabled = options.formulaAssistEnabled
                 ),
                 onPan = { dx, dy ->
                     val current = options.pageView

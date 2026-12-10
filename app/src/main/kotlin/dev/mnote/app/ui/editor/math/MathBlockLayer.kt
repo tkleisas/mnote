@@ -1,30 +1,43 @@
-@file:Suppress("LongParameterList")
+@file:Suppress("LongMethod", "LongParameterList")
 
 package dev.mnote.app.ui.editor.math
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
+import dev.mnote.app.R
 import dev.mnote.app.math.MathBlockRenderer
 import dev.mnote.core.model.ItemId
 import dev.mnote.core.model.MathBlock
@@ -37,12 +50,21 @@ internal fun MathBlockLayer(
     actions: MathBlockActions,
     interactive: Boolean,
     drawContent: Boolean = true,
+    showDelete: Boolean = false,
     onPreviewIdChanged: (ItemId?) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     Box(modifier = modifier.fillMaxSize()) {
         blocks.forEach { block ->
-            MathBlockBox(block, pageScale, actions, interactive, drawContent, onPreviewIdChanged)
+            MathBlockBox(
+                block = block,
+                pageScale = pageScale,
+                actions = actions,
+                interactive = interactive,
+                drawContent = drawContent,
+                showDelete = showDelete,
+                onPreviewIdChanged = onPreviewIdChanged
+            )
         }
     }
 }
@@ -54,12 +76,14 @@ private fun MathBlockBox(
     actions: MathBlockActions,
     interactive: Boolean,
     drawContent: Boolean,
+    showDelete: Boolean,
     onPreviewIdChanged: (ItemId?) -> Unit
 ) {
     var dragOffset by remember(block.id) { mutableStateOf(Offset.Zero) }
     LaunchedEffect(dragOffset != Offset.Zero) {
         onPreviewIdChanged(if (dragOffset != Offset.Zero) block.id else null)
     }
+    val deleteLabel = stringResource(R.string.math_delete)
     val density = LocalDensity.current
     val width = with(density) { (block.width * pageScale).toDp() }
     val height = with(density) { (block.height * pageScale).toDp() }
@@ -110,6 +134,27 @@ private fun MathBlockBox(
                     block = block.copy(x = 0f, y = 0f),
                     scale = pageScale
                 )
+            }
+        }
+        if (showDelete) {
+            Surface(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(2.dp)
+                    .size(24.dp)
+                    .clip(CircleShape)
+                    .testTag("math-delete-${block.id.value}")
+                    .clickable { actions.onDelete(block) }
+                    .semantics {
+                        contentDescription = deleteLabel
+                    },
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.errorContainer,
+                tonalElevation = 2.dp
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Text("🗑", color = MaterialTheme.colorScheme.onErrorContainer)
+                }
             }
         }
     }

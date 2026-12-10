@@ -231,6 +231,7 @@
     <string name="formula_assist_approve">Έγκριση τύπου</string>
     <string name="formula_assist_dismiss">Απόρριψη τύπου</string>
     <string name="formula_assist_resize">Αλλαγή μεγέθους τύπου</string>
+    <string name="formula_assist_lasso_action">Αναγνώριση ως τύπος</string>
     <string name="formula_assist_model_missing">Εγκαταστήστε πρώτα το μοντέλο αναγνώρισης από τον επεξεργαστή μαθηματικών.</string>
     <string name="formula_assist_failed">Η αναγνώριση τύπου απέτυχε.</string>
     <string name="formula_assist_no_text">Δεν αναγνωρίστηκε τύπος.</string>

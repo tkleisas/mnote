@@ -12,5 +12,6 @@ internal data class LassoActions(
     val onMove: (Set<Int>, Offset) -> Unit,
     val onDuplicate: (Set<Int>) -> Unit,
     val onRecognize: (Int) -> Unit,
+    val onRecognizeFormula: (Set<Int>) -> Unit,
     val onDelete: (Set<Int>) -> Unit
 )

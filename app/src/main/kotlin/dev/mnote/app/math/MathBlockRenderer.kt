@@ -36,7 +36,7 @@ private object MathSvgCache {
 }
 
 object MathBlockRenderer {
-    fun draw(canvas: Canvas, block: MathBlock, scale: Float) {
+    fun draw(canvas: Canvas, block: MathBlock, scale: Float, tintArgb: Int? = null) {
         if (!block.hasValidGeometry()) return
         val parsed = MathSvgCache.get(block.svg)
         val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
@@ -54,16 +54,16 @@ object MathBlockRenderer {
         )
         canvas.clipRect(0f, 0f, block.svgWidth, block.svgHeight)
         parsed.filledPaths.forEach { (path, color) ->
-            fill.color = color
+            fill.color = tintArgb ?: color
             canvas.drawPath(path, fill)
         }
         parsed.strokedPaths.forEach { (path, color, width) ->
-            stroke.color = color
+            stroke.color = tintArgb ?: color
             stroke.strokeWidth = width
             canvas.drawPath(path, stroke)
         }
         parsed.lines.forEach { line ->
-            stroke.color = line.color
+            stroke.color = tintArgb ?: line.color
             stroke.strokeWidth = line.strokeWidth
             canvas.drawLine(line.x1, line.y1, line.x2, line.y2, stroke)
         }

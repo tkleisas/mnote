@@ -201,6 +201,7 @@ internal fun InkPage(
             actions = options.mathActions,
             interactive = !options.laserActive && isLiveInkTool(toolConfig.tool),
             drawContent = false,
+            showDelete = options.formulaAssistEnabled,
             onPreviewIdChanged = { mathPreviewId = it }
         )
 
@@ -280,6 +281,10 @@ private fun LassoLayer(
             },
             onRecognize = { index ->
                 callbacks.onRecognizeStroke(index)
+                onStateChange(LassoState())
+            },
+            onRecognizeFormula = { indices ->
+                callbacks.onRecognizeFormula(indices)
                 onStateChange(LassoState())
             },
             onDelete = { indices ->

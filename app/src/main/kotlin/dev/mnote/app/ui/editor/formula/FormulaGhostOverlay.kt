@@ -3,6 +3,7 @@
 package dev.mnote.app.ui.editor.formula
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Box
@@ -23,7 +24,9 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -49,6 +52,11 @@ internal fun FormulaGhostOverlay(
     val scale = pageScale
     val widthDp = with(density) { (ghost.width * scale).toDp() }
     val heightDp = with(density) { (ghost.height * scale).toDp() }
+    val boundsLeft = (ghost.bounds.left * scale).roundToInt()
+    val boundsTop = (ghost.bounds.top * scale).roundToInt()
+    val boundsWidthDp = with(density) { (ghost.bounds.width * scale).toDp() }
+    val boundsHeightDp = with(density) { (ghost.bounds.height * scale).toDp() }
+    val ghostColor = MaterialTheme.colorScheme.primary.toArgb()
     val left = (ghost.x * scale).roundToInt()
     val top = (ghost.y * scale).roundToInt()
     val block = remember(ghost) {
@@ -74,6 +82,12 @@ internal fun FormulaGhostOverlay(
     Box(modifier = modifier.fillMaxSize()) {
         Box(
             modifier = Modifier
+                .offset { IntOffset(boundsLeft, boundsTop) }
+                .size(width = boundsWidthDp, height = boundsHeightDp)
+                .background(Color.White.copy(alpha = 0.8f))
+        )
+        Box(
+            modifier = Modifier
                 .offset { IntOffset(left, top) }
                 .size(width = widthDp, height = heightDp)
                 .border(
@@ -90,7 +104,8 @@ internal fun FormulaGhostOverlay(
                 MathBlockRenderer.draw(
                     canvas = drawContext.canvas.nativeCanvas,
                     block = block,
-                    scale = scale
+                    scale = scale,
+                    tintArgb = ghostColor
                 )
             }
             Box(

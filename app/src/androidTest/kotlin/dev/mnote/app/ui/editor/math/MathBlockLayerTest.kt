@@ -144,6 +144,29 @@ class MathBlockLayerTest {
     }
 
     @Test
+    fun deleteControlRemovesABlockWhenEnabled() {
+        var deleted: MathBlock? = null
+        composeTestRule.setContent {
+            Box(modifier = Modifier.size(300.dp)) {
+                MathBlockLayer(
+                    blocks = listOf(block),
+                    pageScale = 1f,
+                    actions = MathBlockActions(onDelete = { deleted = it }),
+                    interactive = true,
+                    drawContent = false,
+                    showDelete = true
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithTag("math-delete-math-1").performClick()
+
+        composeTestRule.runOnIdle {
+            assertEquals(block.id, deleted?.id)
+        }
+    }
+
+    @Test
     fun nonInteractiveLayerIgnoresTaps() {
         var edits = 0
         composeTestRule.setContent {

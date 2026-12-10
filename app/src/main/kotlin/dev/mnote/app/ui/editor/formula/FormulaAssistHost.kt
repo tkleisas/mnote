@@ -7,9 +7,12 @@
 
 package dev.mnote.app.ui.editor.formula
 
+import android.util.Log
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.unit.sp
 import com.hrm.latex.renderer.export.SvgExportConfig
 import com.hrm.latex.renderer.export.SvgTextMode
@@ -46,29 +49,39 @@ internal fun FormulaAssistHost(
     val recognitionDispatcher = remember {
         Dispatchers.Default.limitedParallelism(1)
     }
+    val currentPage by rememberUpdatedState(page)
     LaunchedEffect(page.id, enabled) {
         viewModel.formulaCandidates.collectLatest { candidate ->
-            if (candidate.pageId != page.id) return@collectLatest
+            val activePage = currentPage ?: return@collectLatest
+            if (candidate.pageId != activePage.id) return@collectLatest
             if (!viewModel.isFormulaCandidateCurrent(candidate.id)) return@collectLatest
+            Log.d(TAG, "candidate ${candidate.id}: ${candidate.strokeIds.size} strokes")
             val result = withContext(recognitionDispatcher) {
                 if (!recognitionService.isModelInstalled()) {
+                    Log.w(TAG, "recognition model is not installed")
                     return@withContext FormulaRecognitionResult.MissingModel(candidate.id)
                 }
-                val bitmap = FormulaCandidateRasterizer.render(page, candidate)
-                    ?: return@withContext FormulaRecognitionResult.Failed(candidate.id)
+                val bitmap = FormulaCandidateRasterizer.render(activePage, candidate)
+                if (bitmap == null) {
+                    Log.w(TAG, "rasterizer produced no bitmap for candidate ${candidate.id}")
+                    return@withContext FormulaRecognitionResult.Failed(candidate.id)
+                }
                 val latex = try {
                     recognitionService.recognize(bitmap)
                 } catch (error: Exception) {
+                    Log.e(TAG, "recognition failed for candidate ${candidate.id}", error)
                     bitmap.recycle()
                     return@withContext FormulaRecognitionResult.Failed(candidate.id)
                 }
                 if (latex.isBlank()) {
+                    Log.w(TAG, "recognizer returned blank LaTeX for candidate ${candidate.id}")
                     bitmap.recycle()
                     return@withContext FormulaRecognitionResult.NoText(candidate.id)
                 }
+                Log.d(TAG, "candidate ${candidate.id} recognized as: $latex")
                 val sampleId = viewModel.recordFormulaSample(bitmap, latex)
                 bitmap.recycle()
-                val svg = runCatching {
+                val svg = try {
                     exporter.exportSvg(
                         latex,
                         exportConfig,
@@ -78,9 +91,14 @@ internal fun FormulaAssistHost(
                             textMode = SvgTextMode.PATH
                         )
                     )
-                }.getOrNull() ?: return@withContext FormulaRecognitionResult.Failed(
-                    candidate.id
-                )
+                } catch (error: Exception) {
+                    Log.e(TAG, "SVG export failed for candidate ${candidate.id}", error)
+                    null
+                }
+                if (svg == null) {
+                    Log.w(TAG, "no SVG for candidate ${candidate.id}, LaTeX: $latex")
+                    return@withContext FormulaRecognitionResult.Failed(candidate.id)
+                }
                 FormulaRecognitionResult.Recognized(
                     candidateId = candidate.id,
                     latex = latex,
@@ -90,7 +108,10 @@ internal fun FormulaAssistHost(
                     sampleId = sampleId
                 )
             }
-            if (!viewModel.isFormulaCandidateCurrent(candidate.id)) return@collectLatest
+            if (!viewModel.isFormulaCandidateCurrent(candidate.id)) {
+                Log.d(TAG, "discarding stale result for candidate ${candidate.id}")
+                return@collectLatest
+            }
             when (result) {
                 is FormulaRecognitionResult.Recognized -> viewModel.onFormulaRecognitionResult(
                     result.candidateId,
@@ -119,6 +140,8 @@ internal fun FormulaAssistHost(
         }
     }
 }
+
+private const val TAG = "MnoteFormula"
 
 private sealed interface FormulaRecognitionResult {
     data class Recognized(

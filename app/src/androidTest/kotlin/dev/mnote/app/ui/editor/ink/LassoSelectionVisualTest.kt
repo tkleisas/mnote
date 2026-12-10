@@ -14,6 +14,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import androidx.ink.brush.InputToolType
 import androidx.ink.storage.encode
@@ -23,6 +24,7 @@ import dev.mnote.core.model.InkStroke
 import dev.mnote.core.model.ItemId
 import java.io.ByteArrayOutputStream
 import java.time.Instant
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Rule
 import org.junit.Test
@@ -57,6 +59,7 @@ class LassoSelectionVisualTest {
                         onMove = { _, _ -> },
                         onDuplicate = {},
                         onRecognize = {},
+                        onRecognizeFormula = {},
                         onDelete = {}
                     )
                 )
@@ -76,6 +79,41 @@ class LassoSelectionVisualTest {
             )
         } finally {
             bitmap.recycle()
+        }
+    }
+
+    @Test
+    fun lassoFormulaActionPassesSelectedIndices() {
+        val stroke = requireNotNull(inkStroke().toInkStroke())
+        var selected: Set<Int>? = null
+        composeTestRule.setContent {
+            Box(modifier = Modifier.size(200.dp)) {
+                LassoOverlay(
+                    pageScale = 1f,
+                    strokes = remember { mutableStateListOf(stroke) },
+                    selectableCount = 1,
+                    state = LassoState(
+                        selection = LassoSelection(
+                            indices = setOf(0),
+                            bounds = PageBounds(0f, 0f, 200f, 100f)
+                        )
+                    ),
+                    actions = LassoActions(
+                        onSelectionChange = {},
+                        onDragOffsetChange = {},
+                        onMove = { _, _ -> },
+                        onDuplicate = {},
+                        onRecognize = {},
+                        onRecognizeFormula = { selected = it },
+                        onDelete = {}
+                    )
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithTag("lasso-recognize-formula").performClick()
+        composeTestRule.runOnIdle {
+            assertEquals(setOf(0), selected)
         }
     }
 

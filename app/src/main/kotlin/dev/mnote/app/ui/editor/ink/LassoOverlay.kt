@@ -32,6 +32,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.ink.strokes.Stroke as InkStroke
@@ -42,6 +43,7 @@ private const val MIN_LASSO_POINTS = 3
 private const val DASH_ON = 12f
 private const val DASH_OFF = 8f
 
+@Suppress("LongMethod")
 @Composable
 internal fun LassoOverlay(
     pageScale: Float,
@@ -98,6 +100,12 @@ internal fun LassoOverlay(
                         ) {
                             Text(stringResource(R.string.recognize_selection))
                         }
+                    }
+                    TextButton(
+                        onClick = { actions.onRecognizeFormula(selection.indices) },
+                        modifier = androidx.compose.ui.Modifier.testTag("lasso-recognize-formula")
+                    ) {
+                        Text(stringResource(R.string.formula_assist_lasso_action))
                     }
                     TextButton(onClick = { actions.onDuplicate(selection.indices) }) {
                         Text(stringResource(R.string.duplicate_selection))

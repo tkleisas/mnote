@@ -403,6 +403,38 @@ class EditorViewModel(
         }
     }
 
+    @Suppress("ReturnCount")
+    fun recognizeFormulaSelection(indices: Set<Int>) {
+        val page = _state.value.page ?: return
+        val strokes = indices.mapNotNull { page.inkStrokes.getOrNull(it) }
+        if (strokes.isEmpty()) return
+        val bounds = FormulaCandidateRasterizer.boundsFor(strokes, page) ?: return
+        val notice = if (recognitionService?.isModelInstalled() == false) {
+            FormulaAssistNotice.MODEL_MISSING
+        } else {
+            null
+        }
+        formulaIdleJob?.cancel()
+        formulaSession = FormulaSession(
+            pageId = page.id,
+            strokeIds = strokes.map { it.id }.toMutableSet(),
+            bounds = bounds,
+            lastStrokeAt = System.currentTimeMillis()
+        )
+        pendingFormulaCandidateId = null
+        _state.update {
+            it.copy(
+                formulaAssist = it.formulaAssist.copy(
+                    enabled = true,
+                    status = FormulaAssistStatus.COLLECTING,
+                    ghost = null,
+                    notice = notice
+                )
+            )
+        }
+        if (notice == null) emitFormulaCandidate(force = true)
+    }
+
     fun dismissFormulaGhost() {
         _state.value.formulaAssist.ghost?.let { ghost ->
             sampleRecorder?.recordDecision(ghost.sampleId, approved = false, latex = null)
@@ -630,25 +662,27 @@ class EditorViewModel(
     }
 
     @Suppress("ReturnCount")
-    private fun emitFormulaCandidate() {
+    private fun emitFormulaCandidate(force: Boolean = false) {
         val session = formulaSession ?: return
         val current = _state.value
         val page = current.page ?: return
-        if (!current.formulaAssist.enabled || current.tool != DrawingTool.PEN) return
+        if (!force && (!current.formulaAssist.enabled || current.tool != DrawingTool.PEN)) return
         if (page.id != session.pageId) return
-        if (session.strokeIds.size > FORMULA_MAX_STROKES) {
+        if (!force && session.strokeIds.size > FORMULA_MAX_STROKES) {
             formulaSession = null
             return
         }
-        val maxWidth = page.spec.widthPt * FORMULA_MAX_PAGE_FRACTION
-        val maxHeight = page.spec.heightPt * FORMULA_MAX_PAGE_FRACTION
-        val tooSmall = session.bounds.width < FORMULA_MIN_WIDTH_PT ||
-            session.bounds.height < FORMULA_MIN_HEIGHT_PT
-        val tooLarge = session.bounds.width > maxWidth ||
-            session.bounds.height > maxHeight
-        if (tooSmall || tooLarge) {
-            formulaSession = null
-            return
+        if (!force) {
+            val maxWidth = page.spec.widthPt * FORMULA_MAX_PAGE_FRACTION
+            val maxHeight = page.spec.heightPt * FORMULA_MAX_PAGE_FRACTION
+            val tooSmall = session.bounds.width < FORMULA_MIN_WIDTH_PT ||
+                session.bounds.height < FORMULA_MIN_HEIGHT_PT
+            val tooLarge = session.bounds.width > maxWidth ||
+                session.bounds.height > maxHeight
+            if (tooSmall || tooLarge) {
+                formulaSession = null
+                return
+            }
         }
         val id = ++formulaCandidateCounter
         pendingFormulaCandidateId = id

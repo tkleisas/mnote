@@ -5,5 +5,6 @@ import dev.mnote.core.model.MathBlock
 
 internal data class MathBlockActions(
     val onEdit: (MathBlock) -> Unit = {},
-    val onMove: (ItemId, Float, Float) -> Unit = { _, _, _ -> }
+    val onMove: (ItemId, Float, Float) -> Unit = { _, _, _ -> },
+    val onDelete: (MathBlock) -> Unit = {}
 )
