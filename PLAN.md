@@ -300,6 +300,16 @@ a page-content cache; geometry and math are interaction overlays.
   focused files.
 - [x] Archive format v2: binary, deduplicated image assets and streaming I/O.
 
+### 0.12.1 — archive memory
+
+Completed. `.mnote` v2 streams ZIP entries and stores PNGs as deduplicated
+binary assets; v1 remains readable.
+
+- [x] Binary image assets keyed by SHA-256, one entry per unique PNG.
+- [x] Streaming encode/decode with bounded archive, entry, total, and asset count.
+- [x] Version 1 compatibility test with array-encoded images.
+- [ ] Move database images to content-addressed assets with orphan cleanup.
+
 ### 1.0.0 — stable release
 
 Field testing, migration checks, documentation, licence/notices, release signing,
