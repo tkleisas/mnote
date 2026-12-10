@@ -34,18 +34,20 @@ internal class Pix2TextRecognizer(
     }
     private val mutex = Mutex()
 
-    private val encoder: OrtSession by lazy {
-        createSession("encoder_model_quantized.onnx")
-    }
-    private val decoder: OrtSession by lazy {
-        createSession("decoder_model_quantized.onnx")
-    }
-    private val decoderWithPast: OrtSession by lazy {
-        createSession("decoder_with_past_model_quantized.onnx")
-    }
+    private val encoder = lazy { createSession("encoder_model_quantized.onnx") }
+    private val decoder = lazy { createSession("decoder_model_quantized.onnx") }
+    private val decoderWithPast =
+        lazy { createSession("decoder_with_past_model_quantized.onnx") }
 
     suspend fun recognize(bitmap: Bitmap): String = withContext(Dispatchers.Default) {
         mutex.withLock { recognizeLocked(bitmap) }
+    }
+
+    fun close() {
+        if (encoder.isInitialized()) encoder.value.close()
+        if (decoder.isInitialized()) decoder.value.close()
+        if (decoderWithPast.isInitialized()) decoderWithPast.value.close()
+        options.close()
     }
 
     private fun createSession(fileName: String): OrtSession {
@@ -73,12 +75,12 @@ internal class Pix2TextRecognizer(
         )
         val firstResult: OrtSession.Result
         try {
-            val encoderResult = encoder.run(mapOf("pixel_values" to pixelTensor))
+            val encoderResult = encoder.value.run(mapOf("pixel_values" to pixelTensor))
             firstResult = encoderResult.use { result ->
                 val hidden = result.get("last_hidden_state").orElseThrow() as OnnxTensor
                 val startTensor = tokenTensor(START_TOKEN)
                 try {
-                    decoder.run(
+                    decoder.value.run(
                         mapOf(
                             "input_ids" to startTensor,
                             "encoder_hidden_states" to hidden
@@ -118,7 +120,7 @@ internal class Pix2TextRecognizer(
                             as OnnxTensor
                 }
                 val nextResult = try {
-                    decoderWithPast.run(inputs)
+                    decoderWithPast.value.run(inputs)
                 } finally {
                     inputTensor.close()
                 }

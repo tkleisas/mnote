@@ -1,5 +1,7 @@
 package dev.mnote.app.ui.settings
 
+import android.graphics.Bitmap
+import dev.mnote.app.recognition.MathRecognitionService
 import dev.mnote.app.settings.ChromePreferences
 import dev.mnote.app.settings.FakeSettingsRepository
 import dev.mnote.app.settings.MathEditorMode
@@ -12,6 +14,8 @@ import dev.mnote.core.model.PageOrientation
 import dev.mnote.core.model.PageSetup
 import dev.mnote.core.model.PageTemplate
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
@@ -81,6 +85,33 @@ class SettingsViewModelTest {
     }
 
     @Test
+    fun `recognition model state is exposed and deletion updates it`() {
+        val service = FakeRecognitionService(installed = true)
+        val viewModel = SettingsViewModel(FakeSettingsRepository(), service)
+
+        assertTrue(viewModel.state.value.recognitionModelInstalled)
+
+        viewModel.deleteRecognitionModel()
+
+        assertEquals(1, service.deleteCalls)
+        assertFalse(viewModel.state.value.recognitionModelInstalled)
+        assertFalse(viewModel.state.value.recognitionModelBusy)
+        assertFalse(viewModel.state.value.recognitionModelError)
+    }
+
+    @Test
+    fun `recognition deletion failure is surfaced`() {
+        val service = FakeRecognitionService(installed = true, failDelete = true)
+        val viewModel = SettingsViewModel(FakeSettingsRepository(), service)
+
+        viewModel.deleteRecognitionModel()
+
+        assertTrue(viewModel.state.value.recognitionModelInstalled)
+        assertTrue(viewModel.state.value.recognitionModelError)
+        assertFalse(viewModel.state.value.recognitionModelBusy)
+    }
+
+    @Test
     fun `math editor mode is written through the repository`() {
         val repository = FakeSettingsRepository()
         val viewModel = SettingsViewModel(repository)
@@ -90,4 +121,22 @@ class SettingsViewModelTest {
         assertEquals(MathEditorMode.LATEX, repository.mathEditorMode.value)
         assertEquals(MathEditorMode.LATEX, viewModel.state.value.mathEditorMode)
     }
+}
+
+private class FakeRecognitionService(private var installed: Boolean, private val failDelete: Boolean = false) :
+    MathRecognitionService {
+    var deleteCalls: Int = 0
+        private set
+
+    override fun isModelInstalled(): Boolean = installed
+
+    override suspend fun downloadModel(onProgress: (downloadedBytes: Long, totalBytes: Long) -> Unit) = Unit
+
+    override suspend fun deleteModel() {
+        deleteCalls++
+        if (failDelete) error("delete failed")
+        installed = false
+    }
+
+    override suspend fun recognize(bitmap: Bitmap): String = ""
 }

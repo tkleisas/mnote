@@ -24,6 +24,7 @@ fun MnoteApp() {
     when {
         showSettings -> SettingsScreen(
             repository = settingsRepository,
+            mathRecognitionService = application.container.mathRecognitionService,
             onBack = { showSettings = false }
         )
 

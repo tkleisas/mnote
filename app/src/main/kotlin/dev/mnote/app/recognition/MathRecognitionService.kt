@@ -13,5 +13,7 @@ interface MathRecognitionService {
 
     suspend fun downloadModel(onProgress: (downloadedBytes: Long, totalBytes: Long) -> Unit)
 
+    suspend fun deleteModel() = Unit
+
     suspend fun recognize(bitmap: Bitmap): String
 }

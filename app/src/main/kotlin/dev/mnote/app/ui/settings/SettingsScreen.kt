@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -38,6 +39,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.mnote.app.R
 import dev.mnote.app.perf.InkPageBenchmark
+import dev.mnote.app.recognition.MathRecognitionService
 import dev.mnote.app.settings.MathEditorMode
 import dev.mnote.app.settings.NotebookChipMode
 import dev.mnote.app.settings.PaletteMode
@@ -52,9 +54,9 @@ import kotlinx.coroutines.withContext
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(repository: SettingsRepository, onBack: () -> Unit) {
+fun SettingsScreen(repository: SettingsRepository, mathRecognitionService: MathRecognitionService, onBack: () -> Unit) {
     val viewModel: SettingsViewModel = viewModel(
-        factory = SettingsViewModel.factory(repository)
+        factory = SettingsViewModel.factory(repository, mathRecognitionService)
     )
     val state by viewModel.state.collectAsStateWithLifecycle()
 
@@ -94,6 +96,10 @@ private fun SettingsContent(state: SettingsUiState, viewModel: SettingsViewModel
         HorizontalDivider()
         Spacer(modifier = Modifier.height(24.dp))
         MathEditorSettings(state = state, viewModel = viewModel)
+        Spacer(modifier = Modifier.height(24.dp))
+        HorizontalDivider()
+        Spacer(modifier = Modifier.height(24.dp))
+        RecognitionSettings(state = state, viewModel = viewModel)
         Spacer(modifier = Modifier.height(24.dp))
         HorizontalDivider()
         Spacer(modifier = Modifier.height(24.dp))
@@ -174,6 +180,74 @@ private fun MathEditorSettings(state: SettingsUiState, viewModel: SettingsViewMo
             )
         }
     }
+}
+
+@Composable
+private fun RecognitionSettings(state: SettingsUiState, viewModel: SettingsViewModel) {
+    var confirmDelete by remember { mutableStateOf(false) }
+    SettingsSection(title = stringResource(R.string.settings_recognition_title)) {
+        Text(
+            text = stringResource(R.string.settings_recognition_body),
+            style = MaterialTheme.typography.bodyMedium
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        Text(
+            text = stringResource(
+                if (state.recognitionModelInstalled) {
+                    R.string.settings_recognition_installed
+                } else {
+                    R.string.settings_recognition_missing
+                }
+            ),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        if (state.recognitionModelInstalled) {
+            Spacer(modifier = Modifier.height(12.dp))
+            Button(
+                onClick = { confirmDelete = true },
+                enabled = !state.recognitionModelBusy
+            ) {
+                Text(stringResource(R.string.settings_recognition_delete))
+            }
+        }
+        if (state.recognitionModelError) {
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = stringResource(R.string.settings_recognition_delete_failed),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.error
+            )
+        }
+    }
+    if (confirmDelete) {
+        RecognitionDeleteDialog(
+            onConfirm = {
+                confirmDelete = false
+                viewModel.deleteRecognitionModel()
+            },
+            onDismiss = { confirmDelete = false }
+        )
+    }
+}
+
+@Composable
+private fun RecognitionDeleteDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.settings_recognition_delete_title)) },
+        text = { Text(stringResource(R.string.settings_recognition_delete_body)) },
+        confirmButton = {
+            TextButton(onClick = onConfirm) {
+                Text(stringResource(R.string.delete))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.cancel))
+            }
+        }
+    )
 }
 
 @Composable

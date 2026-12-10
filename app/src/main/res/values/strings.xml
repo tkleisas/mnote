@@ -60,6 +60,14 @@
     <string name="settings_existing_notes">Existing notebooks keep their page setup.</string>
     <string name="settings_math_editor_title">Math editor</string>
     <string name="settings_math_editor_body">Choose the default editor for math blocks. You can switch modes inside the editor.</string>
+    <string name="settings_recognition_title">Image recognition</string>
+    <string name="settings_recognition_body">The Pix2Text-MFR model (about 41 MB) is stored only on this device and works offline.</string>
+    <string name="settings_recognition_installed">The recognition model is installed.</string>
+    <string name="settings_recognition_missing">The recognition model is not installed. It downloads when you first use recognition.</string>
+    <string name="settings_recognition_delete">Delete model</string>
+    <string name="settings_recognition_delete_title">Delete the recognition model?</string>
+    <string name="settings_recognition_delete_body">The model will be removed from this device. You can download it again later.</string>
+    <string name="settings_recognition_delete_failed">Could not delete the recognition model.</string>
     <string name="settings_chrome_title">Editor chrome (experimental)</string>
     <string name="settings_chrome_body">Try different floating layouts. The options may be simplified after testing.</string>
     <string name="palette_placement_title">Tool palette placement</string>

@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import dev.mnote.app.recognition.MathRecognitionService
 import dev.mnote.app.settings.ChromePreferences
 import dev.mnote.app.settings.MathEditorMode
 import dev.mnote.app.settings.NotebookChipMode
@@ -18,6 +19,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 data class SettingsUiState(
@@ -25,11 +27,21 @@ data class SettingsUiState(
     val pageTemplate: PageTemplate = PageTemplate.DOTTED,
     val chrome: ChromePreferences = ChromePreferences(),
     val mathEditorMode: MathEditorMode = MathEditorMode.VISUAL,
-    val isLoading: Boolean = true
+    val isLoading: Boolean = true,
+    val recognitionModelInstalled: Boolean = false,
+    val recognitionModelBusy: Boolean = false,
+    val recognitionModelError: Boolean = false
 )
 
-class SettingsViewModel(private val repository: SettingsRepository) : ViewModel() {
-    private val _state = MutableStateFlow(SettingsUiState())
+class SettingsViewModel(
+    private val repository: SettingsRepository,
+    private val recognitionService: MathRecognitionService? = null
+) : ViewModel() {
+    private val _state = MutableStateFlow(
+        SettingsUiState(
+            recognitionModelInstalled = recognitionService?.isModelInstalled() == true
+        )
+    )
     val state: StateFlow<SettingsUiState> = _state.asStateFlow()
 
     init {
@@ -47,7 +59,15 @@ class SettingsViewModel(private val repository: SettingsRepository) : ViewModel(
                     mathEditorMode = mathEditorMode,
                     isLoading = false
                 )
-            }.collect { _state.value = it }
+            }.collect { settings ->
+                _state.update { current ->
+                    settings.copy(
+                        recognitionModelInstalled = current.recognitionModelInstalled,
+                        recognitionModelBusy = current.recognitionModelBusy,
+                        recognitionModelError = current.recognitionModelError
+                    )
+                }
+            }
         }
     }
 
@@ -105,9 +125,33 @@ class SettingsViewModel(private val repository: SettingsRepository) : ViewModel(
         }
     }
 
-    companion object {
-        fun factory(repository: SettingsRepository) = viewModelFactory {
-            initializer { SettingsViewModel(repository) }
+    fun deleteRecognitionModel() {
+        val service = recognitionService ?: return
+        viewModelScope.launch {
+            _state.update {
+                it.copy(recognitionModelBusy = true, recognitionModelError = false)
+            }
+            runCatching { service.deleteModel() }
+                .onSuccess {
+                    _state.update {
+                        it.copy(
+                            recognitionModelInstalled = false,
+                            recognitionModelBusy = false
+                        )
+                    }
+                }
+                .onFailure {
+                    _state.update {
+                        it.copy(recognitionModelBusy = false, recognitionModelError = true)
+                    }
+                }
         }
+    }
+
+    companion object {
+        fun factory(repository: SettingsRepository, recognitionService: MathRecognitionService? = null) =
+            viewModelFactory {
+                initializer { SettingsViewModel(repository, recognitionService) }
+            }
     }
 }

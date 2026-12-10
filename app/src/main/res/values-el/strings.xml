@@ -60,6 +60,14 @@
     <string name="settings_existing_notes">Τα υπάρχοντα σημειωματάρια διατηρούν τις ρυθμίσεις σελίδας τους.</string>
     <string name="settings_math_editor_title">Επεξεργαστής μαθηματικών</string>
     <string name="settings_math_editor_body">Επιλέξτε τον προεπιλεγμένο επεξεργαστή για τα μαθηματικά μπλοκ. Μπορείτε να αλλάξετε λειτουργία μέσα στον επεξεργαστή.</string>
+    <string name="settings_recognition_title">Αναγνώριση εικόνας</string>
+    <string name="settings_recognition_body">Το μοντέλο Pix2Text-MFR (περίπου 41 MB) αποθηκεύεται μόνο σε αυτή τη συσκευή και λειτουργεί χωρίς σύνδεση.</string>
+    <string name="settings_recognition_installed">Το μοντέλο αναγνώρισης είναι εγκατεστημένο.</string>
+    <string name="settings_recognition_missing">Το μοντέλο αναγνώρισης δεν είναι εγκατεστημένο. Θα ληφθεί όταν χρησιμοποιήσετε πρώτη φορά την αναγνώριση.</string>
+    <string name="settings_recognition_delete">Διαγραφή μοντέλου</string>
+    <string name="settings_recognition_delete_title">Διαγραφή του μοντέλου αναγνώρισης;</string>
+    <string name="settings_recognition_delete_body">Το μοντέλο θα αφαιρεθεί από αυτή τη συσκευή. Μπορείτε να το κατεβάσετε ξανά αργότερα.</string>
+    <string name="settings_recognition_delete_failed">Δεν ήταν δυνατή η διαγραφή του μοντέλου αναγνώρισης.</string>
     <string name="settings_chrome_title">Στοιχεία επεξεργαστή (πειραματικά)</string>
     <string name="settings_chrome_body">Δοκιμάστε διαφορετικές διατάξεις. Οι επιλογές μπορεί να απλοποιηθούν μετά τη δοκιμή.</string>
     <string name="palette_placement_title">Θέση παλέτας εργαλείων</string>

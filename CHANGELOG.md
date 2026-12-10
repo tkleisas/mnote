@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.12.2] - 2026-12-10
+
+### Added
+
+- Settings reports whether the optional Pix2Text-MFR recognition model is
+  installed and can delete it, freeing disk space and its ONNX sessions. The
+  model downloads again on demand.
+
 ## [0.12.1] - 2026-12-10
 
 ### Changed

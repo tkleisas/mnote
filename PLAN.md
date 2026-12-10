@@ -261,7 +261,7 @@ in the visual editor for correction.
 - [x] Printed and handwritten sample verification.
 - [ ] Benchmark TexTeller 3 on the tablet if a larger optional model is
   justified later.
-- [ ] Add a Settings model-management/delete action.
+- [x] Add a Settings model-management/delete action.
 - [ ] Build a labelled Greek/`\text{}`/matrix evaluation corpus.
 
 ### 0.11.0 — editor correctness and page navigation
@@ -311,6 +311,14 @@ binary assets; v1 remains readable.
 - [x] Device-level export/import round-trip through the Android store and an
   in-memory SQLDelight database, including duplicate image assets.
 - [ ] Move database images to content-addressed assets with orphan cleanup.
+
+### 0.12.2 — recognition model management
+
+Completed. Settings shows the optional model state and can delete it.
+
+- [x] Installed/missing status from the recognition service.
+- [x] Confirmed delete that closes ONNX sessions and removes model files.
+- [x] Downloads remain on demand through the math editor.
 
 ### 1.0.0 — stable release
 

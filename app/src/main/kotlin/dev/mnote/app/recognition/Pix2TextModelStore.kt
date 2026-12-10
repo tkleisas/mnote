@@ -56,6 +56,12 @@ class Pix2TextModelStore(context: Context) {
         file.isFile && file.length() == model.bytes
     }
 
+    suspend fun delete() = withContext(Dispatchers.IO) {
+        if (directory.exists() && !directory.deleteRecursively()) {
+            throw IOException("Could not delete the recognition model")
+        }
+    }
+
     suspend fun download(onProgress: (downloadedBytes: Long, totalBytes: Long) -> Unit) = withContext(Dispatchers.IO) {
         if (isInstalled()) {
             onProgress(Pix2TextModel.totalBytes, Pix2TextModel.totalBytes)
