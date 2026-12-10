@@ -1,10 +1,18 @@
 package dev.mnote.app.ui.editor.math
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeRight
@@ -14,6 +22,7 @@ import dev.mnote.core.model.ItemId
 import dev.mnote.core.model.MathBlock
 import java.time.Instant
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -91,6 +100,47 @@ class MathBlockLayerTest {
             assertTrue(movedX > block.x)
             assertEquals(block.y, movedY, 1f)
         }
+    }
+
+    @Test
+    fun dragPreviewIsDrawnWhenCachedContentIsSuppressed() {
+        composeTestRule.setContent {
+            Box(
+                modifier = Modifier
+                    .size(300.dp)
+                    .background(Color.Red)
+                    .testTag("math-preview")
+            ) {
+                MathBlockLayer(
+                    blocks = listOf(block),
+                    pageScale = 1f,
+                    actions = MathBlockActions(),
+                    interactive = true,
+                    drawContent = false
+                )
+            }
+        }
+
+        val node = composeTestRule.onNodeWithContentDescription("x^2")
+        node.performTouchInput {
+            down(center)
+            moveBy(Offset(60f, 0f))
+        }
+        composeTestRule.waitForIdle()
+        val bitmap = composeTestRule
+            .onNodeWithTag("math-preview")
+            .captureToImage()
+            .asAndroidBitmap()
+        try {
+            assertNotEquals(
+                "The dragged math preview must draw above cached content",
+                Color.Red.toArgb(),
+                bitmap.getPixel(80, 20)
+            )
+        } finally {
+            bitmap.recycle()
+        }
+        node.performTouchInput { up() }
     }
 
     @Test

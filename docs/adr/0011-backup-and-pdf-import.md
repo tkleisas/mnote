@@ -31,8 +31,10 @@ kind, no asset-to-page link, and no migration history yet.
   pages to the repository one at a time; the repository inserts all pages in one
   transaction. The whole archive and all page objects are never materialised
   together.
-- Entry sizes, total expansion, archive size, asset count, and page count are
-  bounded before use.
+- Manifest, notebook, and page JSON entries have a separate 64 MiB metadata
+  ceiling. Image assets stream to disk under the general entry limit. Total
+  expansion, archive size, asset count, and page count are also bounded before
+  use.
 - The manifest format/version is explicitly validated. Unknown manifest fields
   are ignored for forward compatibility, but the format and a supported version
   must match.

@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.13.1] - 2026-12-10
+
+### Changed
+
+- Manifest, notebook, and page JSON entries now have a separate 64 MiB
+  metadata ceiling; image assets continue to stream to disk under the general
+  entry limit.
+- Added a drag-preview regression test confirming the math overlay draws above
+  cached content.
+
 ## [0.13.0] - 2026-12-10
 
 ### Changed

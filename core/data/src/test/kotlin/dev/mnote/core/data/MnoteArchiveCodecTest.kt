@@ -295,7 +295,7 @@ class MnoteArchiveCodecTest {
         assertFailsWith<IllegalArgumentException> {
             MnoteArchiveCodec.decode(
                 bytes,
-                MnoteArchiveCodec.ArchiveLimits(maxEntryBytes = 4)
+                MnoteArchiveCodec.ArchiveLimits(maxMetadataEntryBytes = 4)
             )
         }
     }

@@ -78,6 +78,7 @@ object MnoteArchiveCodec {
     private val PAGE_NAME = Regex("^pages/[0-9]{6}\\.json$")
     const val MAX_ARCHIVE_BYTES = 512L * 1024 * 1024
     private const val MAX_ENTRY_BYTES = 512L * 1024 * 1024
+    private const val MAX_METADATA_ENTRY_BYTES = 64L * 1024 * 1024
     private const val MAX_TOTAL_UNCOMPRESSED_BYTES = 512L * 1024 * 1024
     private const val COPY_BUFFER_BYTES = 64 * 1024
     private const val ZIP_MAGIC_LENGTH = 4
@@ -90,6 +91,7 @@ object MnoteArchiveCodec {
     internal data class ArchiveLimits(
         val maxArchiveBytes: Long = MAX_ARCHIVE_BYTES,
         val maxEntryBytes: Long = MAX_ENTRY_BYTES,
+        val maxMetadataEntryBytes: Long = MAX_METADATA_ENTRY_BYTES,
         val maxTotalUncompressedBytes: Long = MAX_TOTAL_UNCOMPRESSED_BYTES,
         val maxAssetCount: Int = 4096,
         val maxPageCount: Int = 10_000
@@ -192,7 +194,7 @@ object MnoteArchiveCodec {
                             require(manifest == null) {
                                 "Duplicate notebook archive entry: ${entry.name}"
                             }
-                            val data = zip.readBounded(limits.maxEntryBytes)
+                            val data = zip.readBounded(limits.maxMetadataEntryBytes)
                             account(data.size.toLong())
                             val parsed = json.decodeFromString<ManifestDto>(
                                 data.toString(Charsets.UTF_8)
@@ -216,7 +218,7 @@ object MnoteArchiveCodec {
                         entry.name == NOTEBOOK_ENTRY -> {
                             val currentManifest = manifest
                                 ?: error("Notebook archive is missing $MANIFEST_ENTRY")
-                            val data = zip.readBounded(limits.maxEntryBytes)
+                            val data = zip.readBounded(limits.maxMetadataEntryBytes)
                             account(data.size.toLong())
                             if (currentManifest.version == VERSION) {
                                 val dto = json.decodeFromString<NotebookEntryDto>(
@@ -385,7 +387,7 @@ object MnoteArchiveCodec {
             if (!entry.isDirectory) {
                 when {
                     entry.name == pageEntryName(pageIndex) -> {
-                        val data = zip.readBounded(limits.maxEntryBytes)
+                        val data = zip.readBounded(limits.maxMetadataEntryBytes)
                         account(data.size.toLong())
                         val page = json.decodeFromString<PageDto>(
                             data.toString(Charsets.UTF_8)

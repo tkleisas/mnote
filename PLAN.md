@@ -335,6 +335,13 @@ visible and pending-save ink stays on screen.
 - [ ] Move database images to content-addressed assets with orphan cleanup.
 - [ ] Add checked-in golden images and PDF-raster comparisons.
 
+### 0.13.1 — metadata bounds
+
+Completed. Page JSON is bounded separately from streamed assets.
+
+- [x] 64 MiB manifest/notebook/page metadata ceiling.
+- [x] Math drag-preview regression test above cached content.
+
 ### 1.0.0 — stable release
 
 Field testing, migration checks, documentation, licence/notices, release signing,
