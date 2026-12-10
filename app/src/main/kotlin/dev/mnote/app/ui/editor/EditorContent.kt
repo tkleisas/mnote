@@ -239,6 +239,9 @@ private fun paletteActions(
         onMeasurementsChange = viewModel::setShowMeasurements,
         onGuidesChange = viewModel::setShowGuides
     ),
+    formula = FormulaPaletteActions(
+        onEnabledChange = viewModel::setFormulaAssistEnabled
+    ),
     placement = PlacementActions(
         onEdgePlacement = chrome.callbacks.onPaletteEdgePlacement,
         onFreePlacement = chrome.callbacks.onPaletteFreePlacement

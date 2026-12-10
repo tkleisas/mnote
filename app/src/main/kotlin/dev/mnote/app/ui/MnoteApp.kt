@@ -44,6 +44,7 @@ fun MnoteApp() {
             pngExporter = application.container.pngExporter,
             settingsRepository = settingsRepository,
             mathRecognitionService = application.container.mathRecognitionService,
+            recognitionSampleRecorder = application.container.recognitionSampleRecorder,
             onBack = { openNotebookId = null }
         )
     }

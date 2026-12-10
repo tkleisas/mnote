@@ -40,6 +40,16 @@ interface NotebookRepository {
 
     suspend fun deleteMathBlock(pageId: PageId, blockId: ItemId)
 
+    suspend fun replaceInkStrokesWithMath(pageId: PageId, strokeIds: Set<ItemId>, block: NewMathBlock): MathBlock =
+        throw UnsupportedOperationException(
+            "This repository does not support replacing ink with math"
+        )
+
+    suspend fun replaceMathBlockWithInk(pageId: PageId, blockId: ItemId, strokes: List<InkStroke>): Unit =
+        throw UnsupportedOperationException(
+            "This repository does not support restoring math as ink"
+        )
+
     suspend fun appendGeometryShape(pageId: PageId, shape: NewGeometryShape): GeometryShape
 
     suspend fun updateGeometryShape(pageId: PageId, shape: GeometryShape)

@@ -37,6 +37,7 @@ import dev.mnote.app.ui.editor.DrawingTool
 import dev.mnote.app.ui.editor.HIGHLIGHTER_ALPHA
 import dev.mnote.app.ui.editor.HIGHLIGHTER_SIZE_MULTIPLIER
 import dev.mnote.app.ui.editor.InkToolConfig
+import dev.mnote.app.ui.editor.formula.FormulaGhostOverlay
 import dev.mnote.app.ui.editor.geometry.GeometryLayer
 import dev.mnote.app.ui.editor.geometry.GeometryLayerOptions
 import dev.mnote.app.ui.editor.isGeometryTool
@@ -202,6 +203,16 @@ internal fun InkPage(
             drawContent = false,
             onPreviewIdChanged = { mathPreviewId = it }
         )
+
+        options.formulaGhost
+            ?.takeIf { it.pageId == page.id }
+            ?.let { ghost ->
+                FormulaGhostOverlay(
+                    ghost = ghost,
+                    pageScale = pageScale,
+                    actions = options.formulaGhostActions
+                )
+            }
     }
 }
 

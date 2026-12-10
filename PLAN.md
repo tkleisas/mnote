@@ -363,6 +363,21 @@ Completed. Image bytes live once on disk, referenced by SHA-256.
 - [x] Real-tablet migration: database 134 MB → under 1 MB, 205 shared PNG files.
 - [x] Real v3 archive import and cleanup verification.
 
+### 0.15.0 — formula assist (beta)
+
+In progress. Opt-in Formula assist is available for device testing.
+
+- [x] Palette toggle, default off.
+- [x] Pen-burst grouping with idle debounce and size/stroke filters.
+- [x] Ink-only candidate rasterizer at bounded resolution.
+- [x] Serialized background recognition and LaTeX-to-SVG export.
+- [x] Non-destructive ghost with approve, dismiss, and resize.
+- [x] Atomic ink-to-math replacement and undo.
+- [x] Debug-only sample capture and ZIP export.
+- [ ] Device tuning from real handwriting samples.
+- [ ] Edit-before-approve flow.
+- [ ] Math-block resizing after approval.
+
 ### 1.0.0 — stable release
 
 Field testing, migration checks, documentation, licence/notices, release signing,

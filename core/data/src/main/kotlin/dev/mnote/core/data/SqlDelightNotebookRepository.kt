@@ -406,6 +406,81 @@ class SqlDelightNotebookRepository(
         }
     }
 
+    override suspend fun replaceInkStrokesWithMath(
+        pageId: PageId,
+        strokeIds: Set<ItemId>,
+        block: NewMathBlock
+    ): MathBlock = write {
+        val now = clock.instant()
+        val nowMillis = now.toEpochMilli()
+        val id = ItemId(idGenerator.newId())
+        var z = 0
+        database.transaction {
+            val page = queries.selectPageById(pageId.value).executeAsOneOrNull()
+                ?: error("Page ${pageId.value} does not exist")
+            val items = queries.selectPageItems(pageId.value).executeAsList()
+                .filter { it.id in strokeIds.map(ItemId::value) && it.kind == INK_ITEM_KIND }
+            require(items.isNotEmpty()) { "No ink strokes were found for this formula" }
+            z = items.maxOf { it.z.toInt() }
+            items.forEach { queries.deletePageItem(pageId.value, it.id) }
+            queries.insertPageItem(
+                id.value,
+                pageId.value,
+                z.toLong(),
+                MATH_ITEM_KIND,
+                MathPayloadCodec.encode(block),
+                block.x.toDouble(),
+                block.y.toDouble(),
+                (block.x + block.width).toDouble(),
+                (block.y + block.height).toDouble(),
+                nowMillis
+            )
+            queries.touchPage(nowMillis, pageId.value)
+            queries.touchNotebook(nowMillis, page.notebookId)
+        }
+        MathBlock(
+            id = id,
+            z = z,
+            x = block.x,
+            y = block.y,
+            width = block.width,
+            height = block.height,
+            latex = block.latex,
+            svg = block.svg,
+            svgWidth = block.svgWidth,
+            svgHeight = block.svgHeight,
+            createdAt = now
+        )
+    }
+
+    override suspend fun replaceMathBlockWithInk(pageId: PageId, blockId: ItemId, strokes: List<InkStroke>) {
+        write {
+            val page = queries.selectPageById(pageId.value).executeAsOneOrNull() ?: return@write
+            val now = clock.instant().toEpochMilli()
+            database.transaction {
+                queries.deletePageItem(pageId.value, blockId.value)
+                strokes.forEach { stroke ->
+                    queries.insertPageItem(
+                        stroke.id.value,
+                        pageId.value,
+                        stroke.z.toLong(),
+                        INK_ITEM_KIND,
+                        InkPayloadCodec.encode(
+                            NewInkStroke(input = stroke.input, brush = stroke.brush)
+                        ),
+                        null,
+                        null,
+                        null,
+                        null,
+                        stroke.createdAt.toEpochMilli()
+                    )
+                }
+                queries.touchPage(now, pageId.value)
+                queries.touchNotebook(now, page.notebookId)
+            }
+        }
+    }
+
     override suspend fun appendGeometryShape(pageId: PageId, shape: NewGeometryShape): GeometryShape = write {
         val now = clock.instant()
         val nowMillis = now.toEpochMilli()

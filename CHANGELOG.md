@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- Experimental opt-in Formula assist: compact pen bursts are recognized after a
+  pause and offered as a non-destructive ghost with approve/dismiss/resize
+  controls. Approval replaces the ink with a math block atomically.
+- Debug-only, opt-in recognition sample capture and ZIP export for regression
+  testing and future model evaluation. Samples never leave the device unless
+  explicitly exported.
+
 ## [0.14.0] - 2026-12-10
 
 ### Changed

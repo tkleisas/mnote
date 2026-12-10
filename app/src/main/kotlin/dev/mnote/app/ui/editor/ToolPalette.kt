@@ -67,6 +67,7 @@ import dev.mnote.app.settings.PaletteMode
 import dev.mnote.app.settings.PaletteSide
 import dev.mnote.app.ui.editor.chrome.ChromePlacement
 import dev.mnote.app.ui.editor.chrome.PlacementBounds
+import dev.mnote.app.ui.editor.formula.FormulaAssistNotice
 import kotlin.math.roundToInt
 
 private const val TOOLS_PER_ROW = 3
@@ -288,6 +289,7 @@ private fun ExpandedPalette(
         PaletteToolChips(toolConfig = toolConfig, actions = actions)
         GeometryToolChips(toolConfig = toolConfig, actions = actions)
         GeometryOptions(state = state, actions = actions.geometry)
+        FormulaAssistOption(state = state, actions = actions.formula)
         Row(horizontalArrangement = Arrangement.spacedBy(0.dp)) {
             InkColors.forEach { color ->
                 InkColorSwatch(
@@ -457,6 +459,40 @@ private fun GeometryOptions(state: EditorUiState, actions: GeometryPaletteAction
         style = MaterialTheme.typography.labelSmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant
     )
+}
+
+@Composable
+private fun FormulaAssistOption(state: EditorUiState, actions: FormulaPaletteActions) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        FilterChip(
+            selected = state.formulaAssist.enabled,
+            onClick = {
+                actions.onEnabledChange(!state.formulaAssist.enabled)
+            },
+            label = { Text(stringResource(R.string.formula_assist_toggle)) }
+        )
+        when (state.formulaAssist.notice) {
+            FormulaAssistNotice.MODEL_MISSING -> Text(
+                text = stringResource(R.string.formula_assist_model_missing),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.error
+            )
+
+            FormulaAssistNotice.RECOGNITION_FAILED -> Text(
+                text = stringResource(R.string.formula_assist_failed),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.error
+            )
+
+            FormulaAssistNotice.NO_TEXT -> Text(
+                text = stringResource(R.string.formula_assist_no_text),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.error
+            )
+
+            null -> Unit
+        }
+    }
 }
 
 @Composable

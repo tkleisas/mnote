@@ -1,7 +1,11 @@
+@file:Suppress("TooManyFunctions")
+
 package dev.mnote.app.ui.settings
 
 import android.content.pm.ApplicationInfo
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -40,6 +44,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.mnote.app.R
 import dev.mnote.app.perf.InkPageBenchmark
 import dev.mnote.app.recognition.MathRecognitionService
+import dev.mnote.app.recognition.RecognitionSampleRecorder
 import dev.mnote.app.settings.MathEditorMode
 import dev.mnote.app.settings.NotebookChipMode
 import dev.mnote.app.settings.PaletteMode
@@ -424,6 +429,66 @@ private fun DeveloperSettings() {
                 style = MaterialTheme.typography.bodyMedium
             )
         }
+        RecognitionSampleSettings(context = context, scope = scope)
+    }
+}
+
+@Composable
+private fun RecognitionSampleSettings(context: android.content.Context, scope: kotlinx.coroutines.CoroutineScope) {
+    val recorder = remember(context) { RecognitionSampleRecorder(context) }
+    var enabled by remember { mutableStateOf(recorder.isEnabled()) }
+    var hasSamples by remember { mutableStateOf(recorder.hasSamples()) }
+    val exportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/zip")
+    ) { uri ->
+        if (uri != null) {
+            scope.launch(Dispatchers.IO) {
+                runCatching { recorder.export(uri) }
+            }
+        }
+    }
+
+    Spacer(modifier = Modifier.height(24.dp))
+    HorizontalDivider()
+    Spacer(modifier = Modifier.height(16.dp))
+    Text(
+        text = stringResource(R.string.settings_samples_title),
+        style = MaterialTheme.typography.titleSmall
+    )
+    Spacer(modifier = Modifier.height(4.dp))
+    Text(
+        text = stringResource(R.string.settings_samples_body),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant
+    )
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            text = stringResource(R.string.settings_samples_toggle),
+            modifier = Modifier.weight(1f)
+        )
+        Switch(
+            checked = enabled,
+            onCheckedChange = {
+                recorder.setEnabled(it)
+                enabled = it
+                hasSamples = recorder.hasSamples()
+            }
+        )
+    }
+    Button(
+        onClick = { exportLauncher.launch("mnote-recognition-samples.zip") },
+        enabled = hasSamples
+    ) {
+        Text(stringResource(R.string.settings_samples_export))
+    }
+    TextButton(
+        onClick = {
+            recorder.clear()
+            enabled = false
+            hasSamples = false
+        }
+    ) {
+        Text(stringResource(R.string.settings_samples_clear))
     }
 }
 

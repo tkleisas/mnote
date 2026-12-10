@@ -2,6 +2,7 @@ package dev.mnote.app.ui.editor
 
 import dev.mnote.core.model.GeometryShape
 import dev.mnote.core.model.InkStroke
+import dev.mnote.core.model.NewMathBlock
 import dev.mnote.core.model.NotebookRepository
 import dev.mnote.core.model.Page
 import dev.mnote.core.model.PageId
@@ -34,6 +35,20 @@ internal class PageEditApplier(private val repository: NotebookRepository) {
                 if (undo) edit.before else edit.after
             )
 
+            is PageEdit.FormulaApproval -> if (undo) {
+                repository.replaceMathBlockWithInk(
+                    pageId,
+                    edit.mathBlock.id,
+                    edit.removedStrokes
+                )
+            } else {
+                repository.replaceInkStrokesWithMath(
+                    pageId,
+                    edit.removedStrokes.map { it.id }.toSet(),
+                    edit.mathBlock.toNewMathBlock()
+                )
+            }
+
             is PageEdit.Composite -> {
                 if (currentPage?.id == pageId) {
                     val target = applyToPage(currentPage, edit, undo)
@@ -57,6 +72,22 @@ internal class PageEditApplier(private val repository: NotebookRepository) {
         is PageEdit.ShapeUpdated -> page.copy(
             shapes = applyEditToShapes(page.shapes, edit, undo)
         )
+
+        is PageEdit.FormulaApproval -> if (undo) {
+            page.copy(
+                inkStrokes = (page.inkStrokes + edit.removedStrokes)
+                    .distinctBy { it.id }
+                    .sortedBy { it.z },
+                mathBlocks = page.mathBlocks.filterNot { it.id == edit.mathBlock.id }
+            )
+        } else {
+            page.copy(
+                inkStrokes = page.inkStrokes.filterNot { it.id in edit.removedStrokes.map { s -> s.id } },
+                mathBlocks = (page.mathBlocks + edit.mathBlock)
+                    .distinctBy { it.id }
+                    .sortedBy { it.z }
+            )
+        }
 
         is PageEdit.Composite -> {
             val edits = if (undo) edit.edits.asReversed() else edit.edits
@@ -114,7 +145,8 @@ internal class PageEditApplier(private val repository: NotebookRepository) {
                 }
             }
 
-            is PageEdit.Ink -> shapes
+            is PageEdit.Ink,
+            is PageEdit.FormulaApproval -> shapes
         }
 
     private fun applyEditToStrokes(strokes: List<InkStroke>, edit: StrokeEdit, undo: Boolean): List<InkStroke> {
@@ -139,3 +171,14 @@ internal class PageEditApplier(private val repository: NotebookRepository) {
         }
     }
 }
+
+private fun dev.mnote.core.model.MathBlock.toNewMathBlock(): NewMathBlock = NewMathBlock(
+    x = x,
+    y = y,
+    width = width,
+    height = height,
+    latex = latex,
+    svg = svg,
+    svgWidth = svgWidth,
+    svgHeight = svgHeight
+)

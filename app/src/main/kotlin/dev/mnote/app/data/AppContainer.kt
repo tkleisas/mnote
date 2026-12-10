@@ -13,6 +13,7 @@ import dev.mnote.app.export.NotebookPdfExporter
 import dev.mnote.app.export.PagePngExporter
 import dev.mnote.app.recognition.MathRecognitionService
 import dev.mnote.app.recognition.Pix2TextMathRecognitionService
+import dev.mnote.app.recognition.RecognitionSampleRecorder
 import dev.mnote.app.settings.DataStoreSettingsRepository
 import dev.mnote.app.settings.SettingsRepository
 import dev.mnote.app.settings.settingsDataStore
@@ -75,6 +76,9 @@ class AppContainer(context: Context) {
     val mathRecognitionService: MathRecognitionService = Pix2TextMathRecognitionService(
         context.applicationContext
     )
+
+    val recognitionSampleRecorder: RecognitionSampleRecorder =
+        RecognitionSampleRecorder(context.applicationContext)
 
     private companion object {
         const val DATABASE_NAME = "mnote.db"

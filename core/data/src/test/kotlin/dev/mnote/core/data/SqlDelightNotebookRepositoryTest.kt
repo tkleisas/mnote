@@ -37,6 +37,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 
+@Suppress("LargeClass")
 class SqlDelightNotebookRepositoryTest {
     private val clock = Clock.fixed(Instant.parse("2026-12-08T10:15:30Z"), ZoneOffset.UTC)
 
@@ -326,6 +327,53 @@ class SqlDelightNotebookRepositoryTest {
             shouldThrow<IllegalStateException> {
                 repository.deletePage(created.firstPage.id)
             }
+        }
+    }
+
+    @Test
+    fun `formula approval replaces ink and undo restores it`() = runTest {
+        inMemoryDatabase().use { testDb ->
+            val repository = repository(
+                database = testDb.database,
+                ids = SequenceIdGenerator("notebook-1", "page-1", "stroke-1", "math-1")
+            )
+            val created = repository.createNotebook(
+                "Formula",
+                PageSpec.A4_PORTRAIT,
+                PageTemplate.BLANK
+            )
+            val stroke = repository.appendInkStrokes(
+                created.firstPage.id,
+                listOf(NewInkStroke(byteArrayOf(1, 2, 3), BrushSpec()))
+            ).single()
+            val block = NewMathBlock(
+                x = 10f,
+                y = 20f,
+                width = 100f,
+                height = 30f,
+                latex = "x^2",
+                svg = "<svg width=\"100\" height=\"30\"></svg>",
+                svgWidth = 100f,
+                svgHeight = 30f
+            )
+
+            val math = repository.replaceInkStrokesWithMath(
+                created.firstPage.id,
+                setOf(stroke.id),
+                block
+            )
+
+            assertEquals("math-1", math.id.value)
+            assertEquals(stroke.z, math.z)
+            var page = requireNotNull(repository.getPage(created.firstPage.id))
+            assertEquals(emptyList(), page.inkStrokes)
+            assertEquals(1, page.mathBlocks.size)
+
+            repository.replaceMathBlockWithInk(created.firstPage.id, math.id, listOf(stroke))
+
+            page = requireNotNull(repository.getPage(created.firstPage.id))
+            assertEquals(1, page.inkStrokes.size)
+            assertEquals(emptyList(), page.mathBlocks)
         }
     }
 

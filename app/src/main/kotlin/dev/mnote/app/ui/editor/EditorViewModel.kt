@@ -10,7 +10,20 @@ import dev.mnote.app.export.PagePngExporter
 import dev.mnote.app.logging.AndroidAppLogger
 import dev.mnote.app.logging.AppLogger
 import dev.mnote.app.presentation.PageSnapshotRenderer
+import dev.mnote.app.recognition.MathRecognitionService
+import dev.mnote.app.recognition.RecognitionSampleRecorder
+import dev.mnote.app.ui.editor.formula.FormulaAssistNotice
+import dev.mnote.app.ui.editor.formula.FormulaAssistStatus
+import dev.mnote.app.ui.editor.formula.FormulaAssistUiState
+import dev.mnote.app.ui.editor.formula.FormulaBounds
+import dev.mnote.app.ui.editor.formula.FormulaCandidate
+import dev.mnote.app.ui.editor.formula.FormulaCandidateRasterizer
+import dev.mnote.app.ui.editor.formula.FormulaGhost
+import dev.mnote.app.ui.editor.formula.fitGhost
+import dev.mnote.app.ui.editor.ink.pagePoints
+import dev.mnote.app.ui.editor.ink.toInkStroke
 import dev.mnote.app.ui.editor.math.MathBlockDraft
+import dev.mnote.core.model.BrushFamilyId
 import dev.mnote.core.model.GeometryShape
 import dev.mnote.core.model.InkStroke
 import dev.mnote.core.model.ItemId
@@ -27,8 +40,12 @@ import dev.mnote.present.server.PresentationScreenMode
 import dev.mnote.present.server.PresentationSnapshot
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.update
@@ -63,7 +80,8 @@ data class EditorUiState(
     val showMeasurements: Boolean = true,
     val showGuides: Boolean = false,
     val pageView: PageViewState = PageViewState(),
-    val pageThumbnails: Map<PageId, ByteArray> = emptyMap()
+    val pageThumbnails: Map<PageId, ByteArray> = emptyMap(),
+    val formulaAssist: FormulaAssistUiState = FormulaAssistUiState()
 ) {
     val toolConfig: InkToolConfig
         get() = InkToolConfig(tool, inkColorArgb, inkSizePt)
@@ -93,18 +111,33 @@ enum class EditorError {
     RECOGNITION_FAILED
 }
 
-@Suppress("TooManyFunctions")
+@Suppress("LargeClass", "LongParameterList", "TooManyFunctions")
 class EditorViewModel(
     private val notebookId: NotebookId,
     internal val repository: NotebookRepository,
     private val pdfExporter: NotebookPdfExporter? = null,
     internal val pngExporter: PagePngExporter? = null,
     private val logger: AppLogger = AppLogger.None,
-    private val snapshotRenderer: PageSnapshotRenderer = PageSnapshotRenderer()
+    private val snapshotRenderer: PageSnapshotRenderer = PageSnapshotRenderer(),
+    private val recognitionService: MathRecognitionService? = null,
+    private val sampleRecorder: RecognitionSampleRecorder? = null
 ) : ViewModel() {
     private val _state = MutableStateFlow(EditorUiState())
     val state: StateFlow<EditorUiState> = _state.asStateFlow()
+    private val _formulaCandidates = MutableSharedFlow<FormulaCandidate>(extraBufferCapacity = 1)
+    val formulaCandidates: SharedFlow<FormulaCandidate> = _formulaCandidates.asSharedFlow()
     private var lastDrawingTool: DrawingTool = DrawingTool.PEN
+    private data class FormulaSession(
+        val pageId: PageId,
+        val strokeIds: MutableSet<ItemId>,
+        var bounds: FormulaBounds,
+        var lastStrokeAt: Long
+    )
+
+    private var formulaSession: FormulaSession? = null
+    private var formulaIdleJob: Job? = null
+    private var formulaCandidateCounter = 0L
+    private var pendingFormulaCandidateId: Long? = null
     private val previewRenderer = PageSnapshotRenderer(scale = PREVIEW_SCALE)
     private val thumbnailRenderer = PageSnapshotRenderer(scale = THUMBNAIL_SCALE)
     private var previewJob: Job? = null
@@ -177,6 +210,7 @@ class EditorViewModel(
     }
 
     fun selectPage(pageId: PageId) {
+        dismissFormulaGhost()
         viewModelScope.launch {
             pageCommandMutex.withLock {
                 if (_state.value.page?.id == pageId) return@withLock
@@ -196,6 +230,7 @@ class EditorViewModel(
     }
 
     fun addPage() {
+        dismissFormulaGhost()
         viewModelScope.launch {
             pageCommandMutex.withLock {
                 runCatching {
@@ -213,6 +248,7 @@ class EditorViewModel(
     }
 
     fun deletePage(pageId: PageId) {
+        dismissFormulaGhost()
         viewModelScope.launch {
             pageCommandMutex.withLock {
                 val pages = _state.value.pages
@@ -257,6 +293,7 @@ class EditorViewModel(
     }
 
     fun duplicatePage(pageId: PageId) {
+        dismissFormulaGhost()
         viewModelScope.launch {
             pageCommandMutex.withLock {
                 runCatching {
@@ -335,6 +372,7 @@ class EditorViewModel(
                         syncHistoryState()
                     }
                 }
+                addFormulaStrokes(page, saved)
                 invalidateThumbnail(page.id)
                 presentation.notifyContentChanged()
             }.onFailure { error ->
@@ -346,7 +384,294 @@ class EditorViewModel(
         }
     }
 
+    fun setFormulaAssistEnabled(enabled: Boolean) {
+        formulaIdleJob?.cancel()
+        formulaSession = null
+        pendingFormulaCandidateId = null
+        val notice = if (enabled && recognitionService?.isModelInstalled() == false) {
+            FormulaAssistNotice.MODEL_MISSING
+        } else {
+            null
+        }
+        _state.update {
+            it.copy(
+                formulaAssist = FormulaAssistUiState(
+                    enabled = enabled,
+                    notice = notice
+                )
+            )
+        }
+    }
+
+    fun dismissFormulaGhost() {
+        _state.value.formulaAssist.ghost?.let { ghost ->
+            sampleRecorder?.recordDecision(ghost.sampleId, approved = false, latex = null)
+        }
+        formulaIdleJob?.cancel()
+        formulaSession = null
+        pendingFormulaCandidateId = null
+        _state.update {
+            it.copy(
+                formulaAssist = it.formulaAssist.copy(
+                    status = FormulaAssistStatus.IDLE,
+                    ghost = null,
+                    notice = null
+                )
+            )
+        }
+    }
+
+    fun resizeFormulaGhost(width: Float) {
+        val page = _state.value.page ?: return
+        val ghost = _state.value.formulaAssist.ghost ?: return
+        val aspect = ghost.svgWidth / ghost.svgHeight
+        val targetWidth = width.coerceIn(
+            FORMULA_MIN_GHOST_WIDTH_PT,
+            page.spec.widthPt.coerceAtLeast(FORMULA_MIN_GHOST_WIDTH_PT)
+        )
+        val targetHeight = (targetWidth / aspect).coerceAtMost(page.spec.heightPt)
+        val left = (ghost.x + ghost.width / 2f - targetWidth / 2f)
+            .coerceIn(0f, (page.spec.widthPt - targetWidth).coerceAtLeast(0f))
+        val top = (ghost.y + ghost.height / 2f - targetHeight / 2f)
+            .coerceIn(0f, (page.spec.heightPt - targetHeight).coerceAtLeast(0f))
+        _state.update {
+            it.copy(
+                formulaAssist = it.formulaAssist.copy(
+                    ghost = ghost.copy(
+                        x = left,
+                        y = top,
+                        width = targetWidth,
+                        height = targetHeight
+                    )
+                )
+            )
+        }
+    }
+
+    @Suppress("ReturnCount")
+    fun approveFormulaGhost() {
+        val page = _state.value.page ?: return
+        val ghost = _state.value.formulaAssist.ghost ?: return
+        if (ghost.pageId != page.id) return
+        val block = NewMathBlock(
+            x = ghost.x,
+            y = ghost.y,
+            width = ghost.width,
+            height = ghost.height,
+            latex = ghost.latex,
+            svg = ghost.svg,
+            svgWidth = ghost.svgWidth,
+            svgHeight = ghost.svgHeight
+        )
+        viewModelScope.launch {
+            runCatching {
+                repository.replaceInkStrokesWithMath(page.id, ghost.strokeIds, block)
+            }.onSuccess { saved ->
+                val removed = page.inkStrokes.filter { it.id in ghost.strokeIds }
+                _state.update { current ->
+                    if (current.page?.id != page.id) return@update current
+                    current.copy(
+                        page = current.page.copy(
+                            inkStrokes = current.page.inkStrokes.filterNot {
+                                it.id in ghost.strokeIds
+                            },
+                            mathBlocks = current.page.mathBlocks + saved
+                        ),
+                        inkHistoryRevision = current.inkHistoryRevision + 1,
+                        formulaAssist = current.formulaAssist.copy(
+                            status = FormulaAssistStatus.IDLE,
+                            ghost = null,
+                            notice = null
+                        ),
+                        error = null
+                    )
+                }
+                historyMutex.withLock {
+                    if (_state.value.page?.id == page.id) {
+                        history.record(PageEdit.FormulaApproval(removed, saved))
+                        syncHistoryState()
+                    }
+                }
+                sampleRecorder?.recordDecision(
+                    ghost.sampleId,
+                    approved = true,
+                    latex = ghost.latex
+                )
+                formulaSession = null
+                pendingFormulaCandidateId = null
+                invalidateThumbnail(page.id)
+                presentation.notifyContentChanged()
+            }.onFailure { error ->
+                logger.error("Failed to replace formula ink", error)
+                _state.update { it.copy(error = EditorError.SAVE_FAILED) }
+            }
+        }
+    }
+
+    @Suppress("ReturnCount")
+    internal fun isFormulaCandidateCurrent(candidateId: Long): Boolean = pendingFormulaCandidateId == candidateId
+
+    internal fun recordFormulaSample(bitmap: android.graphics.Bitmap, latex: String): String? =
+        sampleRecorder?.recordCandidate(bitmap, latex)
+
+    @Suppress("ReturnCount")
+    internal fun onFormulaRecognitionResult(
+        candidateId: Long,
+        latex: String,
+        svg: String,
+        svgWidth: Float,
+        svgHeight: Float,
+        sampleId: String?
+    ) {
+        if (pendingFormulaCandidateId != candidateId) return
+        val session = formulaSession ?: return
+        val current = _state.value
+        if (current.page?.id != session.pageId) return
+        val candidate = FormulaCandidate(
+            id = candidateId,
+            pageId = session.pageId,
+            strokeIds = session.strokeIds.toSet(),
+            bounds = session.bounds
+        )
+        val ghost = fitGhost(candidate, latex, svg, svgWidth, svgHeight, sampleId)
+        pendingFormulaCandidateId = null
+        _state.update {
+            it.copy(
+                formulaAssist = it.formulaAssist.copy(
+                    status = FormulaAssistStatus.GHOST,
+                    ghost = ghost,
+                    notice = null
+                )
+            )
+        }
+    }
+
+    internal fun onFormulaRecognitionFailed(candidateId: Long, notice: FormulaAssistNotice) {
+        if (pendingFormulaCandidateId != candidateId) return
+        pendingFormulaCandidateId = null
+        formulaSession = null
+        _state.update {
+            it.copy(
+                formulaAssist = it.formulaAssist.copy(
+                    status = FormulaAssistStatus.IDLE,
+                    ghost = null,
+                    notice = notice
+                )
+            )
+        }
+    }
+
+    @Suppress("ComplexCondition", "LongMethod", "ReturnCount")
+    private fun addFormulaStrokes(page: Page, strokes: List<InkStroke>) {
+        val current = _state.value
+        if (!current.formulaAssist.enabled || current.tool != DrawingTool.PEN) return
+        val penStrokes = strokes.filter { it.brush.family == BrushFamilyId.PRESSURE_PEN }
+        if (penStrokes.isEmpty()) return
+        val bounds = FormulaCandidateRasterizer.boundsFor(penStrokes, page) ?: return
+        val now = System.currentTimeMillis()
+        val ghost = current.formulaAssist.ghost
+        var session = formulaSession
+        if (ghost != null) {
+            if (ghost.pageId == page.id &&
+                ghost.bounds.intersects(bounds, FORMULA_MERGE_MARGIN_PT)
+            ) {
+                session = FormulaSession(
+                    pageId = page.id,
+                    strokeIds = ghost.strokeIds.toMutableSet(),
+                    bounds = ghost.bounds,
+                    lastStrokeAt = now
+                )
+            } else {
+                _state.update {
+                    it.copy(
+                        formulaAssist = it.formulaAssist.copy(
+                            status = FormulaAssistStatus.IDLE,
+                            ghost = null
+                        )
+                    )
+                }
+                session = null
+            }
+        }
+        if (session == null || session.pageId != page.id) {
+            session = FormulaSession(
+                pageId = page.id,
+                strokeIds = mutableSetOf(),
+                bounds = bounds,
+                lastStrokeAt = now
+            )
+        } else if (!session.bounds.intersects(bounds, FORMULA_MERGE_MARGIN_PT)) {
+            session = FormulaSession(
+                pageId = page.id,
+                strokeIds = mutableSetOf(),
+                bounds = bounds,
+                lastStrokeAt = now
+            )
+        } else {
+            session.bounds = session.bounds.union(bounds)
+        }
+        penStrokes.forEach { session.strokeIds += it.id }
+        session.lastStrokeAt = now
+        formulaSession = session
+        pendingFormulaCandidateId = null
+        _state.update {
+            it.copy(
+                formulaAssist = it.formulaAssist.copy(
+                    status = FormulaAssistStatus.COLLECTING,
+                    ghost = null
+                )
+            )
+        }
+        formulaIdleJob?.cancel()
+        formulaIdleJob = viewModelScope.launch {
+            delay(FORMULA_IDLE_MS)
+            emitFormulaCandidate()
+        }
+    }
+
+    @Suppress("ReturnCount")
+    private fun emitFormulaCandidate() {
+        val session = formulaSession ?: return
+        val current = _state.value
+        val page = current.page ?: return
+        if (!current.formulaAssist.enabled || current.tool != DrawingTool.PEN) return
+        if (page.id != session.pageId) return
+        if (session.strokeIds.size > FORMULA_MAX_STROKES) {
+            formulaSession = null
+            return
+        }
+        val maxWidth = page.spec.widthPt * FORMULA_MAX_PAGE_FRACTION
+        val maxHeight = page.spec.heightPt * FORMULA_MAX_PAGE_FRACTION
+        val tooSmall = session.bounds.width < FORMULA_MIN_WIDTH_PT ||
+            session.bounds.height < FORMULA_MIN_HEIGHT_PT
+        val tooLarge = session.bounds.width > maxWidth ||
+            session.bounds.height > maxHeight
+        if (tooSmall || tooLarge) {
+            formulaSession = null
+            return
+        }
+        val id = ++formulaCandidateCounter
+        pendingFormulaCandidateId = id
+        _state.update {
+            it.copy(
+                formulaAssist = it.formulaAssist.copy(
+                    status = FormulaAssistStatus.RECOGNIZING,
+                    notice = null
+                )
+            )
+        }
+        _formulaCandidates.tryEmit(
+            FormulaCandidate(
+                id = id,
+                pageId = session.pageId,
+                strokeIds = session.strokeIds.toSet(),
+                bounds = session.bounds
+            )
+        )
+    }
+
     fun eraseStrokes(encodedInputs: List<ByteArray>) {
+        dismissFormulaGhost()
         val page = _state.value.page
         val removed = when {
             page == null || encodedInputs.isEmpty() -> emptyList()
@@ -390,6 +715,7 @@ class EditorViewModel(
     }
 
     fun moveStrokes(translatedInputs: Map<ItemId, ByteArray>) {
+        dismissFormulaGhost()
         val page = _state.value.page
         if (page == null || translatedInputs.isEmpty()) return
         val before = page.inkStrokes.filter { it.id in translatedInputs }
@@ -435,6 +761,7 @@ class EditorViewModel(
     fun redo() = applyHistory(undo = false)
 
     private fun applyHistory(undo: Boolean) {
+        dismissFormulaGhost()
         val page = _state.value.page ?: return
         viewModelScope.launch {
             historyMutex.withLock {
@@ -712,6 +1039,7 @@ class EditorViewModel(
     }
 
     fun selectTool(tool: DrawingTool) {
+        if (tool != DrawingTool.PEN) dismissFormulaGhost()
         if (tool == DrawingTool.PEN || tool == DrawingTool.HIGHLIGHTER) {
             lastDrawingTool = tool
         }
@@ -875,12 +1203,21 @@ class EditorViewModel(
         private const val PREVIEW_SCALE = 0.5f
         private const val THUMBNAIL_SCALE = 0.35f
         private const val MATH_MAX_PAGE_FRACTION = 0.8f
+        private const val FORMULA_IDLE_MS = 900L
+        private const val FORMULA_MERGE_MARGIN_PT = 16f
+        private const val FORMULA_MIN_GHOST_WIDTH_PT = 32f
+        private const val FORMULA_MIN_WIDTH_PT = 24f
+        private const val FORMULA_MIN_HEIGHT_PT = 18f
+        private const val FORMULA_MAX_PAGE_FRACTION = 0.75f
+        private const val FORMULA_MAX_STROKES = 24
 
         fun factory(
             notebookId: NotebookId,
             repository: NotebookRepository,
             pdfExporter: NotebookPdfExporter?,
             pngExporter: PagePngExporter?,
+            mathRecognitionService: MathRecognitionService? = null,
+            sampleRecorder: RecognitionSampleRecorder? = null,
             logger: AppLogger = AndroidAppLogger
         ) = viewModelFactory {
             initializer {
@@ -889,7 +1226,9 @@ class EditorViewModel(
                     repository = repository,
                     pdfExporter = pdfExporter,
                     pngExporter = pngExporter,
-                    logger = logger
+                    logger = logger,
+                    recognitionService = mathRecognitionService,
+                    sampleRecorder = sampleRecorder
                 )
             }
         }

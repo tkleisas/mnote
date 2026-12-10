@@ -45,12 +45,14 @@ import dev.mnote.app.R
 import dev.mnote.app.export.NotebookPdfExporter
 import dev.mnote.app.export.PagePngExporter
 import dev.mnote.app.recognition.MathRecognitionService
+import dev.mnote.app.recognition.RecognitionSampleRecorder
 import dev.mnote.app.settings.ChromePreferences
 import dev.mnote.app.settings.MathEditorMode
 import dev.mnote.app.settings.PaletteMode
 import dev.mnote.app.settings.PaletteSide
 import dev.mnote.app.settings.SettingsRepository
 import dev.mnote.app.ui.editor.chrome.ImmersiveSystemBars
+import dev.mnote.app.ui.editor.formula.FormulaAssistHost
 import dev.mnote.app.ui.editor.geometry.GeometryActions
 import dev.mnote.app.ui.editor.geometry.GeometryLabelDialog
 import dev.mnote.app.ui.editor.ink.InkCallbacks
@@ -78,6 +80,7 @@ fun EditorScreen(
     pngExporter: PagePngExporter,
     settingsRepository: SettingsRepository,
     mathRecognitionService: MathRecognitionService,
+    recognitionSampleRecorder: RecognitionSampleRecorder,
     onBack: () -> Unit
 ) {
     val viewModel: EditorViewModel = viewModel(
@@ -86,7 +89,9 @@ fun EditorScreen(
             notebookId = notebookId,
             repository = repository,
             pdfExporter = pdfExporter,
-            pngExporter = pngExporter
+            pngExporter = pngExporter,
+            mathRecognitionService = mathRecognitionService,
+            sampleRecorder = recognitionSampleRecorder
         )
     )
     EditorScreenContent(
@@ -184,6 +189,13 @@ private fun EditorScreenContent(
             onLabel = { labelPoint = it },
             onEditLabel = { editingLabel = it }
         )
+    )
+
+    FormulaAssistHost(
+        viewModel = viewModel,
+        page = state.page,
+        enabled = state.formulaAssist.enabled,
+        recognitionService = mathRecognitionService
     )
 
     EditorDialogs(

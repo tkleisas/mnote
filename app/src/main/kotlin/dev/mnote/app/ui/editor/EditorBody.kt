@@ -51,6 +51,7 @@ import dev.mnote.app.settings.PaletteMode
 import dev.mnote.app.settings.PaletteSide
 import dev.mnote.app.settings.SettingsRepository
 import dev.mnote.app.ui.editor.chrome.ImmersiveSystemBars
+import dev.mnote.app.ui.editor.formula.FormulaGhostActions
 import dev.mnote.app.ui.editor.geometry.GeometryActions
 import dev.mnote.app.ui.editor.geometry.GeometryLabelDialog
 import dev.mnote.app.ui.editor.ink.InkCallbacks
@@ -118,7 +119,13 @@ internal fun EditorBody(
                     fillShapes = state.fillShapes,
                     showMeasurements = state.showMeasurements,
                     showGuides = state.showGuides,
-                    onPageAreaFractionChanged = onPageAreaFractionChanged
+                    onPageAreaFractionChanged = onPageAreaFractionChanged,
+                    formulaGhost = state.formulaAssist.ghost,
+                    formulaGhostActions = FormulaGhostActions(
+                        onApprove = viewModel::approveFormulaGhost,
+                        onDismiss = viewModel::dismissFormulaGhost,
+                        onResize = viewModel::resizeFormulaGhost
+                    )
                 ),
                 modifier = Modifier.fillMaxSize()
             )
