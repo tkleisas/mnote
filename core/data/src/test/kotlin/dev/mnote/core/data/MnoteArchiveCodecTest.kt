@@ -19,6 +19,7 @@ import dev.mnote.core.model.ShapePoint
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.time.Instant
+import java.util.zip.CRC32
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
@@ -365,6 +366,45 @@ class MnoteArchiveCodecTest {
     }
 
     @Test
+    fun `duplicate manifest notebook and asset entries are rejected`() {
+        val encoded = MnoteArchiveCodec.encode(archive(), exportedAt = now)
+        val entries = unzip(encoded)
+        val assetName = entries.keys.first { it.startsWith("assets/") }
+        val manifest = entries.getValue("manifest.json")
+        val notebook = entries.getValue("notebook.json")
+        val page = entries.getValue("pages/000000.json")
+        val asset = entries.getValue(assetName)
+
+        val duplicateManifest = rawZip(
+            "manifest.json" to manifest,
+            "manifest.json" to manifest,
+            "notebook.json" to notebook,
+            assetName to asset,
+            "pages/000000.json" to page
+        )
+        val duplicateNotebook = rawZip(
+            "manifest.json" to manifest,
+            "notebook.json" to notebook,
+            "notebook.json" to notebook,
+            assetName to asset,
+            "pages/000000.json" to page
+        )
+        val duplicateAsset = rawZip(
+            "manifest.json" to manifest,
+            "notebook.json" to notebook,
+            assetName to asset,
+            assetName to asset,
+            "pages/000000.json" to page
+        )
+
+        listOf(duplicateManifest, duplicateNotebook, duplicateAsset).forEach { bytes ->
+            assertFailsWith<IllegalArgumentException> {
+                MnoteArchiveCodec.decode(bytes)
+            }
+        }
+    }
+
+    @Test
     fun `asset count limit is enforced`() {
         val encoded = MnoteArchiveCodec.encode(archive(), exportedAt = now)
         val entries = unzip(encoded)
@@ -437,6 +477,71 @@ class MnoteArchiveCodecTest {
             }
         }
         return output.toByteArray()
+    }
+
+    private fun rawZip(vararg entries: Pair<String, ByteArray>): ByteArray {
+        val output = ByteArrayOutputStream()
+        val central = ByteArrayOutputStream()
+        entries.forEach { (name, data) ->
+            val nameBytes = name.toByteArray()
+            val crc = CRC32().apply { update(data) }.value
+            val offset = output.size()
+            output.writeInt(0x04034b50)
+            output.writeShort(20)
+            output.writeShort(0)
+            output.writeShort(0)
+            output.writeShort(0)
+            output.writeShort(0)
+            output.writeInt(crc.toInt())
+            output.writeInt(data.size)
+            output.writeInt(data.size)
+            output.writeShort(nameBytes.size)
+            output.writeShort(0)
+            output.write(nameBytes)
+            output.write(data)
+
+            central.writeInt(0x02014b50)
+            central.writeShort(20)
+            central.writeShort(20)
+            central.writeShort(0)
+            central.writeShort(0)
+            central.writeShort(0)
+            central.writeShort(0)
+            central.writeInt(crc.toInt())
+            central.writeInt(data.size)
+            central.writeInt(data.size)
+            central.writeShort(nameBytes.size)
+            central.writeShort(0)
+            central.writeShort(0)
+            central.writeShort(0)
+            central.writeShort(0)
+            central.writeInt(0)
+            central.writeInt(offset)
+            central.write(nameBytes)
+        }
+        val centralOffset = output.size()
+        output.write(central.toByteArray())
+        output.writeInt(0x06054b50)
+        output.writeShort(0)
+        output.writeShort(0)
+        output.writeShort(entries.size)
+        output.writeShort(entries.size)
+        output.writeInt(central.size())
+        output.writeInt(centralOffset)
+        output.writeShort(0)
+        return output.toByteArray()
+    }
+
+    private fun ByteArrayOutputStream.writeShort(value: Int) {
+        write(value and 0xFF)
+        write((value ushr 8) and 0xFF)
+    }
+
+    private fun ByteArrayOutputStream.writeInt(value: Int) {
+        write(value and 0xFF)
+        write((value ushr 8) and 0xFF)
+        write((value ushr 16) and 0xFF)
+        write((value ushr 24) and 0xFF)
     }
 
     private fun unzip(bytes: ByteArray): Map<String, ByteArray> {
