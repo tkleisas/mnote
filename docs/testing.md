@@ -32,6 +32,8 @@ Required cases:
 - indices used by the hot queries (query-plan checks where practical)
 - streamed archive import inserts pages in order and rolls back if a page
   loader fails
+- content-addressed image migration, duplicate-image deduplication, and orphan
+  cleanup after notebook deletion
 
 ### Ink regression checklist (device)
 

@@ -49,8 +49,8 @@ scaffolding. This keeps the build fast and the boundaries honest.
 - `Page` — notebook, ordered position, size in PDF points, background/template,
   presenter notes.
 - `PageItem` — ordered by `z`. v1 item kinds: ink stroke, shape, math block,
-  image, label. Images are inline PNG payloads; imported PDF pages use one
-  full-page image.
+  image, label. Images are content-addressed PNG files referenced by SHA-256;
+  imported PDF pages use one full-page image.
 - `InkStroke` — opaque Ink `StrokeInputBatch` bytes in page coordinates, brush
   metadata (colour, size, epsilon, family), timestamps, bounds.
 - `PageSpec` — width/height in points plus template. A4 portrait is the default
@@ -82,10 +82,11 @@ never as bitmaps. A page is loaded with one ordered query. Writes happen per
 command in a transaction; no per-point database writes. WAL mode and foreign
 keys are enabled. Migrations are versioned and tested.
 
-Large binaries (imported PDF pages) are currently inline PNG payloads on the
-image page item, so backups remain self-contained without a schema migration.
-The `asset` table is reserved for a future content-addressed store. Page
-thumbnails are cache files keyed by page version.
+PNG images are stored once under `files/images/assets/<prefix>/<sha256>.png`
+and indexed by the `asset` table. Image page-item payloads store placement plus
+the SHA-256 hash, not the bytes. Inline version-1 payloads remain readable and
+are migrated on library load; deleting pages/notebooks removes unreferenced
+asset rows and files. Page thumbnails are cache files keyed by page version.
 
 `.mnote` is the portable export format: a versioned ZIP containing
 `manifest.json`, notebook metadata, one JSON entry per page, and binary

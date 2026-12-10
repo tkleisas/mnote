@@ -6,6 +6,7 @@ import dev.mnote.core.model.NewImageBlock
 import java.time.Instant
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import org.junit.jupiter.api.Test
 
 class ImagePayloadTest {
@@ -21,7 +22,7 @@ class ImagePayloadTest {
             png = png
         )
 
-        val decoded = ImagePayloadCodec.decode(ImagePayloadCodec.encode(image)).image
+        val decoded = ImagePayloadCodec.decode(ImagePayloadCodec.encode(image))
 
         assertEquals(image.x, decoded.x)
         assertEquals(image.height, decoded.height)
@@ -41,9 +42,27 @@ class ImagePayloadTest {
             createdAt = Instant.EPOCH
         )
 
-        val decoded = ImagePayloadCodec.decode(ImagePayloadCodec.encode(image)).image
+        val decoded = ImagePayloadCodec.decode(ImagePayloadCodec.encode(image))
 
         assertEquals(image.width, decoded.width)
         assertContentEquals(png, decoded.png)
+    }
+
+    @Test
+    fun `asset payload stores only the hash`() {
+        val image = NewImageBlock(
+            x = 1f,
+            y = 2f,
+            width = 30f,
+            height = 40f,
+            png = png
+        )
+
+        val decoded = ImagePayloadCodec.decode(
+            ImagePayloadCodec.encode(image, asset = "abc123")
+        )
+
+        assertEquals("abc123", decoded.asset)
+        assertNull(decoded.png)
     }
 }

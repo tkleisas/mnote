@@ -332,7 +332,7 @@ visible and pending-save ink stays on screen.
 - [x] Selection halo, tinted bounds, and handles for lasso-selected strokes.
 - [x] Cache/painter parity tests for mixed z-order, zoom, erase, and undo.
 - [x] Preview APK artifact verification in CI and the release procedure.
-- [ ] Move database images to content-addressed assets with orphan cleanup.
+- [x] Move database images to content-addressed assets with orphan cleanup.
 
 ### 0.13.1 — metadata bounds
 
@@ -350,6 +350,18 @@ the shared painter.
 - [x] PDF-raster parity test with mixed content.
 - [x] Geometry drag-preview z-order test.
 - [x] Checked-in golden images for A4, 16:10, and 16:9.
+
+### 0.14.0 — content-addressed image assets
+
+Completed. Image bytes live once on disk, referenced by SHA-256.
+
+- [x] File-backed asset store with prefix sharding and atomic writes.
+- [x] Image payload v2 references a hash; version 1 remains readable.
+- [x] One-time inline-image migration on library load.
+- [x] Duplicate images share one file and asset row.
+- [x] Orphan cleanup after page/notebook deletion.
+- [x] Real-tablet migration: database 134 MB → under 1 MB, 205 shared PNG files.
+- [x] Real v3 archive import and cleanup verification.
 
 ### 1.0.0 — stable release
 

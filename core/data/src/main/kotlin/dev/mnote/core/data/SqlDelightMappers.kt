@@ -32,7 +32,7 @@ internal fun NotebookRow.toSummary(): NotebookSummary = NotebookSummary(
     updatedAt = Instant.ofEpochMilli(updatedAt)
 )
 
-internal fun PageRow.toDomain(items: List<PageItemRow>): Page {
+internal fun PageRow.toDomain(items: List<PageItemRow>, imageAssets: ImageAssetStore): Page {
     items.forEach { item ->
         check(
             item.kind == INK_ITEM_KIND ||
@@ -44,7 +44,7 @@ internal fun PageRow.toDomain(items: List<PageItemRow>): Page {
     val strokes = items.filter { it.kind == INK_ITEM_KIND }.map { it.toInkStroke() }
     val math = items.filter { it.kind == MATH_ITEM_KIND }.map { it.toMathBlock() }
     val shapes = items.filter { it.kind == GEOMETRY_ITEM_KIND }.map { it.toGeometryShape() }
-    val images = items.filter { it.kind == IMAGE_ITEM_KIND }.map { it.toImageBlock() }
+    val images = items.filter { it.kind == IMAGE_ITEM_KIND }.map { it.toImageBlock(imageAssets) }
     return Page(
         id = PageId(id),
         notebookId = NotebookId(notebookId),
@@ -101,8 +101,10 @@ internal fun PageItemRow.toGeometryShape(): GeometryShape {
     )
 }
 
-internal fun PageItemRow.toImageBlock(): ImageBlock {
-    val decoded = ImagePayloadCodec.decode(payload).image
+internal fun PageItemRow.toImageBlock(imageAssets: ImageAssetStore): ImageBlock {
+    val decoded = ImagePayloadCodec.decode(payload)
+    val png = decoded.png ?: decoded.asset?.let(imageAssets::read)
+        ?: error("Image asset ${decoded.asset} is missing")
     return ImageBlock(
         id = ItemId(id),
         z = z.toInt(),
@@ -110,7 +112,7 @@ internal fun PageItemRow.toImageBlock(): ImageBlock {
         y = decoded.y,
         width = decoded.width,
         height = decoded.height,
-        png = decoded.png,
+        png = png,
         createdAt = Instant.ofEpochMilli(createdAt)
     )
 }

@@ -59,6 +59,11 @@ kind, no asset-to-page link, and no migration history yet.
   rendered, inserted, and released before the next page is rendered; page
   bitmaps are recycled after PNG compression. The whole import remains one
   database transaction.
+- Database images are content-addressed: the PNG lives at
+  `files/images/assets/<prefix>/<sha256>.png`, the `asset` table indexes it, and
+  the image page-item payload stores only placement plus the hash. Identical
+  images share one file. Legacy inline payloads are migrated on library load;
+  deleting pages or notebooks removes unreferenced asset rows/files.
 
 ### PNG export
 
@@ -67,11 +72,11 @@ kind, no asset-to-page link, and no migration history yet.
 
 ## Consequences
 
-- Image blocks still live inline in the `pageItem` table as CBOR PNG payloads.
-  This avoids a schema migration and keeps backups self-contained, at the cost
-  of larger databases. Archive export/import now streams page-by-page, but a
-  single image-heavy page is still materialised in memory. The existing `asset`
-  table is reserved for a future content-addressed store.
+- Image bytes no longer live in `pageItem`; payloads reference content-addressed
+  files. The database fell from about 134 MB to under 1 MB on the real tablet,
+  with about 71 MB of shared PNG files. Archive export/import still streams
+  page-by-page, and one image-heavy page is materialised in memory while it is
+  rendered or imported.
 - Imported PDFs are not searchable or vector-scalable beyond their rendered
   resolution. A future vector import path would need a PDF parser and a new
   page-item kind rather than silently changing image semantics.
@@ -85,8 +90,9 @@ kind, no asset-to-page link, and no migration history yet.
 
 - **Copy the SQLite file** — fast, but couples backups to schema versions and
   cannot be inspected or migrated safely.
-- **Store images in the app's asset directory** — better for large PDFs, but
-  needs schema changes, orphan cleanup, and asset handling in backups. Deferred
-  because inline images are sufficient for the current 100-page cap.
+- **Store images in the app's asset directory** — originally deferred because
+  it needs orphan cleanup and backup handling. Adopted later with a SHA-256
+  asset table, a migration from inline payloads, and orphan cleanup; `.mnote`
+  backups still embed the bytes and remain self-contained.
 - **PDF.js in a WebView for import** — would add a browser dependency and still
   require rasterising or building a vector scene; not worth it for v1.

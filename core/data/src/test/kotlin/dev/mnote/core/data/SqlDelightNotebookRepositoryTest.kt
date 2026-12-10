@@ -687,6 +687,119 @@ class SqlDelightNotebookRepositoryTest {
     }
 
     @Test
+    fun `maintaining assets migrates legacy inline images`() = runTest {
+        inMemoryDatabase().use { testDb ->
+            val assets = InMemoryImageAssetStore()
+            val repository = repository(
+                database = testDb.database,
+                ids = SequenceIdGenerator("notebook-1", "page-1"),
+                imageAssets = assets
+            )
+            val created = repository.createNotebook(
+                "Legacy image",
+                PageSpec.A4_PORTRAIT,
+                PageTemplate.BLANK
+            )
+            val png = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47)
+            val inline = ImageBlock(
+                id = dev.mnote.core.model.ItemId("legacy-image"),
+                z = 0,
+                x = 1f,
+                y = 2f,
+                width = 30f,
+                height = 40f,
+                png = png,
+                createdAt = clock.instant()
+            )
+            testDb.database.mnoteQueries.insertPageItem(
+                inline.id.value,
+                created.firstPage.id.value,
+                0L,
+                IMAGE_ITEM_KIND,
+                ImagePayloadCodec.encode(inline),
+                null,
+                null,
+                null,
+                null,
+                inline.createdAt.toEpochMilli()
+            )
+
+            repository.maintainImageAssets()
+
+            assertEquals(1, assets.size)
+            val page = requireNotNull(repository.getPage(created.firstPage.id))
+            assertContentEquals(png, page.images.single().png)
+            val stored = testDb.database.mnoteQueries
+                .selectPageItemsByKind(IMAGE_ITEM_KIND)
+                .executeAsOne()
+            assertNotNull(ImagePayloadCodec.decode(stored.payload).asset)
+        }
+    }
+
+    @Test
+    fun `duplicate images share an asset and deletion removes it`() = runTest {
+        inMemoryDatabase().use { testDb ->
+            val assets = InMemoryImageAssetStore()
+            val repository = repository(
+                database = testDb.database,
+                ids = SequenceIdGenerator("notebook-1", "page-1", "image-1", "image-2"),
+                imageAssets = assets
+            )
+            val png = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47)
+            val notebook = Notebook(
+                id = NotebookId("source-notebook"),
+                title = "Images",
+                pageSpec = PageSpec.A4_PORTRAIT,
+                defaultTemplate = PageTemplate.BLANK,
+                createdAt = clock.instant(),
+                updatedAt = clock.instant()
+            )
+            val page = Page(
+                id = PageId("source-page"),
+                notebookId = notebook.id,
+                position = 0,
+                spec = PageSpec.A4_PORTRAIT,
+                background = PageTemplate.BLANK,
+                notes = "",
+                inkStrokes = emptyList(),
+                images = listOf(
+                    ImageBlock(
+                        id = dev.mnote.core.model.ItemId("source-image-1"),
+                        z = 0,
+                        x = 0f,
+                        y = 0f,
+                        width = 100f,
+                        height = 100f,
+                        png = png,
+                        createdAt = clock.instant()
+                    ),
+                    ImageBlock(
+                        id = dev.mnote.core.model.ItemId("source-image-2"),
+                        z = 1,
+                        x = 100f,
+                        y = 0f,
+                        width = 100f,
+                        height = 100f,
+                        png = png,
+                        createdAt = clock.instant()
+                    )
+                )
+            )
+
+            val imported = repository.importNotebook(NotebookArchive(notebook, listOf(page)))
+
+            assertEquals(1, assets.size)
+            assertEquals(2, requireNotNull(repository.getPage(imported.firstPage.id)).images.size)
+            repository.deleteNotebook(imported.notebook.id)
+            assertEquals(0, assets.size)
+            assertEquals(
+                0,
+                testDb.database.mnoteQueries.selectAllAssets().executeAsList().size
+            )
+        }
+    }
+
+    @Test
     fun `streaming import loads pages lazily inside one transaction`() = runTest {
         inMemoryDatabase().use { testDb ->
             val repository = repository(
@@ -989,11 +1102,15 @@ class SqlDelightNotebookRepositoryTest {
         }
     }
 
-    private fun repository(database: MnoteDatabase, ids: IdGenerator): NotebookRepository =
-        SqlDelightNotebookRepository(
-            database = database,
-            idGenerator = ids,
-            clock = clock,
-            dispatcher = Dispatchers.Unconfined
-        )
+    private fun repository(
+        database: MnoteDatabase,
+        ids: IdGenerator,
+        imageAssets: ImageAssetStore = InMemoryImageAssetStore()
+    ): NotebookRepository = SqlDelightNotebookRepository(
+        database = database,
+        idGenerator = ids,
+        clock = clock,
+        dispatcher = Dispatchers.Unconfined,
+        imageAssets = imageAssets
+    )
 }

@@ -12,6 +12,7 @@ import dev.mnote.core.model.InkStroke
 import dev.mnote.core.model.ItemId
 import dev.mnote.core.model.MathBlock
 import dev.mnote.core.model.NewGeometryShape
+import dev.mnote.core.model.NewImageBlock
 import dev.mnote.core.model.NewInkStroke
 import dev.mnote.core.model.NewMathBlock
 import dev.mnote.core.model.Notebook
@@ -38,7 +39,8 @@ class SqlDelightNotebookRepository(
     private val database: MnoteDatabase,
     private val idGenerator: IdGenerator,
     private val clock: Clock,
-    private val dispatcher: CoroutineDispatcher = Dispatchers.IO
+    private val dispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val imageAssets: ImageAssetStore = InMemoryImageAssetStore()
 ) : NotebookRepository {
     private val queries
         get() = database.mnoteQueries
@@ -243,6 +245,7 @@ class SqlDelightNotebookRepository(
                 queries.touchNotebook(now, page.notebookId)
             }
         }
+        cleanupOrphanAssets()
     }
 
     override suspend fun movePage(pageId: PageId, newPosition: Int) {
@@ -747,12 +750,22 @@ class SqlDelightNotebookRepository(
 
     private fun importImages(pageId: PageId, sourcePage: Page): List<ImageBlock> = sourcePage.images.map { image ->
         val imported = image.copy(id = ItemId(idGenerator.newId()))
+        val asset = storeImage(image.png, imported.createdAt.toEpochMilli())
         queries.insertPageItem(
             imported.id.value,
             pageId.value,
             imported.z.toLong(),
             IMAGE_ITEM_KIND,
-            ImagePayloadCodec.encode(imported),
+            ImagePayloadCodec.encode(
+                NewImageBlock(
+                    x = imported.x,
+                    y = imported.y,
+                    width = imported.width,
+                    height = imported.height,
+                    png = image.png
+                ),
+                asset
+            ),
             imported.x.toDouble(),
             imported.y.toDouble(),
             (imported.x + imported.width).toDouble(),
@@ -826,6 +839,57 @@ class SqlDelightNotebookRepository(
         write {
             queries.deleteNotebook(id.value)
         }
+        cleanupOrphanAssets()
+    }
+
+    override suspend fun maintainImageAssets() {
+        write {
+            queries.selectPageItemsByKind(IMAGE_ITEM_KIND).executeAsList().forEach { item ->
+                val decoded = ImagePayloadCodec.decode(item.payload)
+                val png = decoded.png ?: return@forEach
+                val asset = storeImage(png, item.createdAt)
+                queries.updatePageItemPayload(
+                    ImagePayloadCodec.encode(decoded.toNewImageBlock(), asset),
+                    item.pageId,
+                    item.id
+                )
+            }
+        }
+        cleanupOrphanAssets()
+    }
+
+    private fun storeImage(png: ByteArray, createdAt: Long): String {
+        val hash = sha256(png)
+        imageAssets.write(hash, png)
+        queries.insertAsset(
+            hash,
+            hash,
+            "image/png",
+            png.size.toLong(),
+            imageAssets.relativePath(hash),
+            createdAt
+        )
+        return hash
+    }
+
+    private suspend fun cleanupOrphanAssets() = write {
+        val referenced = queries.selectPageItemsByKind(IMAGE_ITEM_KIND)
+            .executeAsList()
+            .mapNotNull { ImagePayloadCodec.decode(it.payload).asset }
+            .toSet()
+        val known = queries.selectAllAssets().executeAsList()
+        known.filter { it.sha256 !in referenced }.forEach { asset ->
+            imageAssets.delete(asset.sha256)
+            queries.deleteAsset(asset.sha256)
+        }
+        known.map { it.sha256 }
+            .filter { it in referenced }
+            .toSet()
+            .let { retained ->
+                imageAssets.list()
+                    .filterNot { it in retained }
+                    .forEach(imageAssets::delete)
+            }
     }
 
     private suspend fun <T> write(block: () -> T): T = writeMutex.withLock {
@@ -834,5 +898,5 @@ class SqlDelightNotebookRepository(
         }
     }
 
-    private fun PageRow.toDomain(): Page = toDomain(queries.selectPageItems(id).executeAsList())
+    private fun PageRow.toDomain(): Page = toDomain(queries.selectPageItems(id).executeAsList(), imageAssets)
 }

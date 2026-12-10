@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-12-10
+
+### Changed
+
+- PNG images are now stored once on disk under
+  `files/images/assets/<prefix>/<sha256>.png` and referenced by hash from image
+  page-item payloads. Duplicate images share one file.
+- Existing inline images migrate automatically when the library loads. Deleted
+  pages and notebooks remove unreferenced asset rows and files.
+- On the real tablet this reduced the database from 134 MB to under 1 MB while
+  keeping about 71 MB of shared PNG files; archive export/import still embeds
+  image bytes and remains self-contained.
+
 ### Added
 
 - Checked-in golden page images for A4, 16:10, and 16:9.

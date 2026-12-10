@@ -122,3 +122,17 @@ updatePageItem:
 UPDATE pageItem
 SET payload = ?, minX = ?, minY = ?, maxX = ?, maxY = ?
 WHERE pageId = ? AND id = ?;
+
+insertAsset:
+INSERT OR IGNORE INTO asset(
+    id, sha256, mime, byteSize, relativePath, createdAt
+) VALUES (?, ?, ?, ?, ?, ?);
+
+selectAllAssets:
+SELECT * FROM asset;
+
+deleteAsset:
+DELETE FROM asset WHERE sha256 = ?;
+
+selectPageItemsByKind:
+SELECT * FROM pageItem WHERE kind = ?;

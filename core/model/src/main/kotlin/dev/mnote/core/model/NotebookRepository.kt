@@ -77,5 +77,11 @@ interface NotebookRepository {
 
     suspend fun updatePageNotes(pageId: PageId, notes: String)
 
+    /**
+     * Migrates legacy inline image payloads to content-addressed assets and
+     * removes unreferenced asset rows/files. Idempotent.
+     */
+    suspend fun maintainImageAssets() = Unit
+
     suspend fun deleteNotebook(id: NotebookId)
 }

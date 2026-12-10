@@ -16,10 +16,12 @@ import dev.mnote.app.recognition.Pix2TextMathRecognitionService
 import dev.mnote.app.settings.DataStoreSettingsRepository
 import dev.mnote.app.settings.SettingsRepository
 import dev.mnote.app.settings.settingsDataStore
+import dev.mnote.core.data.FileImageAssetStore
 import dev.mnote.core.data.SqlDelightNotebookRepository
 import dev.mnote.core.data.db.MnoteDatabase
 import dev.mnote.core.model.NotebookRepository
 import dev.mnote.core.model.UuidIdGenerator
+import java.io.File
 import java.time.Clock
 
 class AppContainer(context: Context) {
@@ -41,7 +43,10 @@ class AppContainer(context: Context) {
     val notebookRepository: NotebookRepository = SqlDelightNotebookRepository(
         database = database,
         idGenerator = UuidIdGenerator(),
-        clock = Clock.systemUTC()
+        clock = Clock.systemUTC(),
+        imageAssets = FileImageAssetStore(
+            File(context.applicationContext.filesDir, "images")
+        )
     )
 
     val settingsRepository: SettingsRepository = DataStoreSettingsRepository(

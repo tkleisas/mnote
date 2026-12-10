@@ -58,6 +58,9 @@ class LibraryViewModel(
 
     fun load() {
         viewModelScope.launch {
+            runCatching { repository.maintainImageAssets() }
+        }
+        viewModelScope.launch {
             _state.update { it.copy(isLoading = true, error = null) }
             runCatching { repository.listNotebooks() }
                 .onSuccess { notebooks ->

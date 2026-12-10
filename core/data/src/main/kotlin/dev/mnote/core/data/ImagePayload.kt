@@ -10,6 +10,9 @@ import kotlinx.serialization.encodeToByteArray
 
 internal const val IMAGE_ITEM_KIND = "image"
 
+private const val INLINE_VERSION = 1
+private const val ASSET_VERSION = 2
+
 @Serializable
 private data class ImagePayload(
     val version: Int,
@@ -17,54 +20,73 @@ private data class ImagePayload(
     val y: Float,
     val width: Float,
     val height: Float,
-    val png: ByteArray
+    val png: ByteArray? = null,
+    val asset: String? = null
 )
 
-internal data class DecodedImage(val image: NewImageBlock)
+internal data class DecodedImage(
+    val x: Float,
+    val y: Float,
+    val width: Float,
+    val height: Float,
+    val png: ByteArray?,
+    val asset: String?
+) {
+    fun toNewImageBlock(): NewImageBlock = NewImageBlock(
+        x = x,
+        y = y,
+        width = width,
+        height = height,
+        png = requireNotNull(png) { "Inline image payload has no PNG bytes" }
+    )
+}
 
 @OptIn(ExperimentalSerializationApi::class)
 internal object ImagePayloadCodec {
-    private const val CURRENT_VERSION = 1
     private val cbor = Cbor {
         ignoreUnknownKeys = true
         encodeDefaults = true
     }
 
-    fun encode(image: NewImageBlock): ByteArray = cbor.encodeToByteArray(
+    fun encode(image: NewImageBlock, asset: String? = null): ByteArray = cbor.encodeToByteArray(
         ImagePayload(
-            version = CURRENT_VERSION,
+            version = if (asset == null) INLINE_VERSION else ASSET_VERSION,
             x = image.x,
             y = image.y,
             width = image.width,
             height = image.height,
-            png = image.png
+            png = if (asset == null) image.png else null,
+            asset = asset
         )
     )
 
-    fun encode(image: ImageBlock): ByteArray = cbor.encodeToByteArray(
+    fun encode(image: ImageBlock, asset: String? = null): ByteArray = cbor.encodeToByteArray(
         ImagePayload(
-            version = CURRENT_VERSION,
+            version = if (asset == null) INLINE_VERSION else ASSET_VERSION,
             x = image.x,
             y = image.y,
             width = image.width,
             height = image.height,
-            png = image.png
+            png = if (asset == null) image.png else null,
+            asset = asset
         )
     )
 
     fun decode(payload: ByteArray): DecodedImage {
         val decoded = cbor.decodeFromByteArray<ImagePayload>(payload)
-        require(decoded.version == CURRENT_VERSION) {
+        require(decoded.version == INLINE_VERSION || decoded.version == ASSET_VERSION) {
             "Unsupported image payload version ${decoded.version}"
         }
+        require(decoded.png != null || decoded.asset != null) {
+            "Image payload has neither inline bytes nor an asset"
+        }
         return DecodedImage(
-            image = NewImageBlock(
-                x = decoded.x,
-                y = decoded.y,
-                width = decoded.width,
-                height = decoded.height,
-                png = decoded.png
-            )
+            x = decoded.x,
+            y = decoded.y,
+            width = decoded.width,
+            height = decoded.height,
+            png = decoded.png,
+            asset = decoded.asset
         )
     }
 }
