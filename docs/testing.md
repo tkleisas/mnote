@@ -81,7 +81,8 @@ Compose tests cover critical flows only:
 Cache/painter parity tests render pages with ink, math, shapes, images, and
 mixed z-order. A PDF-raster test renders an exported page back to a bitmap and
 compares it with the shared painter using a mean-channel tolerance. Checked-in
-golden images for A4, 16:10, and 16:9 remain follow-up work.
+golden images cover A4, 16:10, and 16:9 pages with ink, math, geometry, Greek
+text, and an image.
 
 ### Server and viewer
 

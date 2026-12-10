@@ -349,7 +349,7 @@ the shared painter.
 - [x] PDF export loads pages one at a time.
 - [x] PDF-raster parity test with mixed content.
 - [x] Geometry drag-preview z-order test.
-- [ ] Checked-in golden images for A4, 16:10, and 16:9.
+- [x] Checked-in golden images for A4, 16:10, and 16:9.
 
 ### 1.0.0 — stable release
 

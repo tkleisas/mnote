@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- Checked-in golden page images for A4, 16:10, and 16:9.
+
 ## [0.13.2] - 2026-12-10
 
 ### Changed
