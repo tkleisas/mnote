@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-10
+
+### Changed
+
+- The interactive editor now draws persisted page content through the same
+  global z-interleaved renderer as PDF/presentation. The page-content cache
+  includes images, ink, geometry, and math; geometry/math layers are interaction
+  overlays, and drag previews float above until committed.
+- `PageContentCache` replaces the ink-only dry-ink cache and rebuilds on
+  non-ink content changes. Lasso dragging switches to a live z-interleaved draw
+  so selected strokes can be offset.
+
+### Notes
+
+- Drag previews are intentionally above the cached page while moving; they
+  return to the stored z-order on commit.
+
 ## [0.11.2] - 2026-12-10
 
 ### Fixed

@@ -285,6 +285,16 @@ repository transaction. Rendering follows the stored global z-order.
 - [ ] Stream archive import/export and move images to content-addressed assets.
 - [ ] Split the remaining large editor/geometry/repository files further.
 
+### 0.12.0 — interactive z-order
+
+Completed. The live editor uses the shared global z-interleaved renderer through
+a page-content cache; geometry and math are interaction overlays.
+
+- [x] Cache images, ink, geometry, and math in one z-sorted page bitmap.
+- [x] Exclude dragged geometry/math from the cache and float the preview above.
+- [x] Force a live z-interleaved draw during lasso dragging.
+- [x] Keep wet ink above committed content.
+
 ### 1.0.0 — stable release
 
 Field testing, migration checks, documentation, licence/notices, release signing,
