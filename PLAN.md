@@ -284,7 +284,6 @@ repository transaction. Rendering follows the stored global z-order.
 - [x] Boundary tests for archive expansion, PDF budgets, and atomic rollback.
 - [x] Stream archive import/export with deduplicated binary PNG assets
   (format v2, version 1 still readable).
-- [ ] Move database images to content-addressed assets with orphan cleanup.
 - [x] Split the large geometry, editor-screen, and repository files by responsibility.
 
 ### 0.12.0 — interactive z-order
@@ -320,6 +319,21 @@ Completed. Settings shows the optional model state and can delete it.
 - [x] Installed/missing status from the recognition service.
 - [x] Confirmed delete that closes ONNX sessions and removes model files.
 - [x] Downloads remain on demand through the math editor.
+
+### 0.13.0 — page-streamed archives and lasso feedback
+
+Completed. Archive v3 and PDF import stream page-by-page; lasso selection is
+visible and pending-save ink stays on screen.
+
+- [x] Per-page `.mnote` v3 entries with binary assets.
+- [x] Repository streaming import inside one transaction.
+- [x] PDF import renders and inserts one page at a time.
+- [x] Pending-save strokes drawn during lasso live rendering.
+- [x] Selection halo, tinted bounds, and handles for lasso-selected strokes.
+- [x] Cache/painter parity tests for mixed z-order, zoom, erase, and undo.
+- [x] Preview APK artifact verification in CI and the release procedure.
+- [ ] Move database images to content-addressed assets with orphan cleanup.
+- [ ] Add checked-in golden images and PDF-raster comparisons.
 
 ### 1.0.0 — stable release
 

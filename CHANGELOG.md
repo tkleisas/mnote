@@ -7,6 +7,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-10
+
+### Changed
+
+- `.mnote` format version 3 writes one page entry at a time and imports pages
+  through one repository transaction, so export/import peak memory is bounded
+  by the largest page instead of the whole notebook. Versions 1 and 2 remain
+  readable.
+- PDF import renders, inserts, and releases one page at a time inside the same
+  transaction instead of retaining every rendered page.
+- Strokes awaiting a repository save stay visible while a lasso drag switches
+  the editor to live rendering.
+
+### Added
+
+- Lasso-selected strokes now get a translucent accent halo, a tinted bounds
+  fill, dashed outline, and corner handles.
+- Cache/painter parity tests cover mixed image/ink/geometry/math z-order, zoom
+  changes, erase, and undo.
+- A preview-APK verification script checks the release variant, ARM-only ABIs,
+  signing certificate, absent model weights/tooling, and size in CI.
+
+### Fixed
+
+- Preview releases now publish `app-release.apk` built with preview signing
+  instead of the larger debug APK.
+
 ## [0.12.2] - 2026-12-10
 
 ### Added
