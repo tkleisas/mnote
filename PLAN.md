@@ -409,8 +409,10 @@ One selection and manipulation model for ink groups, math, geometry, and images.
 
 ### 0.18.0 — math kernel boundary
 
-See [ADR 0018](docs/adr/0018-math-kernel-boundary.md).
+See [ADR 0018](docs/adr/0018-math-kernel-boundary.md) and
+[open-source kernel candidates](docs/math-kernels.md).
 
+- [ ] Evaluate Symja, Giac, and Qalculate with the shared corpus before choosing.
 - [ ] `MathKernel` contract, capabilities, request IDs, timeout/cancel.
 - [ ] Local mock adapter and shared background job coordinator.
 - [ ] Expression/AST round-trip layer; explicit unsupported-syntax errors.

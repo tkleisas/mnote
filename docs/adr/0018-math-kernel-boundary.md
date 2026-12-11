@@ -95,6 +95,12 @@ automatically. The app remains usable offline with the kernel disabled.
 - A remote kernel introduces security, privacy, latency, and availability
   concerns that must be visible in settings and error states.
 
+## Candidate research
+
+See [open-source math kernel candidates](../math-kernels.md) for the current
+shortlist and evaluation plan. Symja is the first on-device spike; Giac is the
+high-power fallback; Qalculate is a possible numeric/units companion.
+
 ## Open questions
 
 - Which expression representation should be canonical for the kernel boundary:
