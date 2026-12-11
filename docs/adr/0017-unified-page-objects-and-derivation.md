@@ -40,7 +40,9 @@ share the same visibility and z-order rules.
 
 One selection model owns a set of object IDs. A shared interaction layer
 provides move, resize, rotate, duplicate, delete, lock, visibility, opacity, and
-z-order for every kind. Capabilities decide which handles and context actions a
+z-order for every kind. The canonical transform is translation, rotation around
+the object center, then local scaling; renderers, hit-testing, export, and
+source-ink transforms must use the same order. Capabilities decide which handles and context actions a
 selection exposes.
 
 Ink remains stroke-based in storage. A lasso selection is a temporary object
