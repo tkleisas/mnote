@@ -480,8 +480,7 @@ class EditorViewModel(
         }
     }
 
-    @Suppress("ReturnCount")
-    @Suppress("LongMethod")
+    @Suppress("LongMethod", "ReturnCount")
     fun approveFormulaGhost() {
         val page = _state.value.page ?: return
         val ghost = _state.value.formulaAssist.ghost ?: return
