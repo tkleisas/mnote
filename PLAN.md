@@ -495,10 +495,17 @@ In progress. See [ADR 0018](docs/adr/0018-math-kernel-boundary.md),
 
 ### 0.20.0 — plotting and graphs
 
-- [ ] Plot object with source expression, viewport, axes, and series.
-- [ ] Vector rendering for screen, PDF, and presentation.
+Plots are first-class page objects for 2D and 3D, not flattened images. See
+[plot objects](docs/plot-objects.md).
+
+- [ ] `PlotBlock` with source expression, 2D curves or 3D surfaces, viewport,
+  axes, and camera.
+- [ ] Shared page transform, selection, group, z-order, duplicate/delete, undo.
+- [ ] Per-series and plot-level color/style editing with undo.
+- [ ] 3D camera orbit/zoom/reset separate from page transform.
+- [ ] Vector rendering for screen, PDF, and presentation; software 3D projection.
 - [ ] Derived plot updates and stale-result rules.
-- [ ] Performance and accessibility coverage for dense plots.
+- [ ] Sampling/triangle budgets, caching, and accessibility coverage.
 
 ### Cross-cutting roadmap
 

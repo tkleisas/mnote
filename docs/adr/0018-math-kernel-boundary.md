@@ -62,8 +62,10 @@ ADR 0017:
 
 - simplified/expanded/factored forms become derived math blocks
 - solutions become result blocks or grouped result sets
-- plots become a new `PlotBlock` object rendered as vector series with cached
-  raster/PDF output
+- plots become first-class `PlotBlock` objects for 2D and 3D, rendered from
+  sampled curve/surface data with per-series style and a separate 3D camera;
+  they participate in selection, grouping, color/style editing, undo, and
+  vector PDF/presentation output. See [plot objects](../plot-objects.md).
 - editing the source expression marks dependent results stale and offers
   recompute; it does not silently delete them
 

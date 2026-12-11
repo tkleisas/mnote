@@ -27,7 +27,8 @@ class SymjaMathKernel(private val dispatcher: CoroutineDispatcher = Dispatchers.
 
     private val evaluator = ExprEvaluator()
     private val capabilities = KernelCapabilities(
-        operations = KernelOperation.entries.toSet(),
+        operations = KernelOperation.entries.toSet() -
+            setOf(KernelOperation.PLOT_2D, KernelOperation.PLOT_3D),
         supportsSteps = false,
         supportsPlots = false,
         maxInputChars = MAX_INPUT_CHARS
@@ -35,13 +36,20 @@ class SymjaMathKernel(private val dispatcher: CoroutineDispatcher = Dispatchers.
 
     override suspend fun capabilities(): KernelCapabilities = capabilities
 
-    @Suppress("CyclomaticComplexMethod", "TooGenericExceptionCaught")
+    @Suppress("CyclomaticComplexMethod", "LongMethod", "TooGenericExceptionCaught")
     override suspend fun execute(request: KernelRequest): KernelResult = withContext(dispatcher) {
         if (request.latex.length > MAX_INPUT_CHARS) {
             return@withContext failure(
                 request.id,
                 KernelErrorKind.INVALID_INPUT,
                 "Expression exceeds the kernel input limit"
+            )
+        }
+        if (!capabilities.supports(request.operation)) {
+            return@withContext failure(
+                request.id,
+                KernelErrorKind.UNSUPPORTED,
+                "Symja adapter does not expose ${request.operation} yet"
             )
         }
         try {
@@ -55,12 +63,25 @@ class SymjaMathKernel(private val dispatcher: CoroutineDispatcher = Dispatchers.
                 )
             val command = when (request.operation) {
                 KernelOperation.SIMPLIFY -> "Simplify($expression)"
+
                 KernelOperation.EXPAND -> "Expand($expression)"
+
                 KernelOperation.FACTOR -> "Factor($expression)"
+
                 KernelOperation.SOLVE -> "Solve($expression, ${request.variable})"
+
                 KernelOperation.DIFFERENTIATE -> "D($expression, ${request.variable})"
+
                 KernelOperation.INTEGRATE -> "Integrate($expression, ${request.variable})"
+
                 KernelOperation.EVALUATE -> "N($expression)"
+
+                KernelOperation.PLOT_2D,
+                KernelOperation.PLOT_3D -> return@withContext failure(
+                    request.id,
+                    KernelErrorKind.UNSUPPORTED,
+                    "Plot extraction is not implemented in the Symja adapter"
+                )
             }
             val result = evaluator.eval(command)
             if (result.toString().contains("Null")) {

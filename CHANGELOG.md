@@ -14,6 +14,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   and a deterministic mock adapter.
 - Evaluation-only Symja module covering LaTeX input, symbolic operations,
   LaTeX output, and invalid-input handling. It is not an app dependency yet.
+- Kernel plot data for 2D curves and sampled 3D surfaces; plots are designed as
+  first-class page objects with color/style selection, grouping, and vector
+  export rather than flattened images.
 
 ## [0.17.0-beta1] - 2026-12-11
 

@@ -49,7 +49,9 @@ Observed risks:
   `Null` placeholders and must expand this validation with a labelled corpus.
 - Result quality and LaTeX round-trip need broader coverage before choosing
   Symja over Giac.
-- Steps and vector plotting are not exposed by this adapter yet.
+- Steps and vector plotting are not exposed by this adapter yet. Symja has
+  `Plot`/`Plot3D` builtins, but the adapter must extract sampled data for our
+  own 2D/3D `PlotBlock` renderer rather than relying on its Java2D output.
 
 ## Next evaluation steps
 
