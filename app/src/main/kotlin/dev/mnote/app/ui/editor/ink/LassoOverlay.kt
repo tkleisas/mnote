@@ -1,4 +1,4 @@
-@file:Suppress("LongMethod", "LongParameterList")
+@file:Suppress("CyclomaticComplexMethod", "LongMethod", "LongParameterList", "MagicNumber")
 
 package dev.mnote.app.ui.editor.ink
 
@@ -32,8 +32,10 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -41,10 +43,15 @@ import androidx.ink.strokes.Stroke as InkStroke
 import dev.mnote.app.R
 import dev.mnote.core.model.MathBlock
 import dev.mnote.core.model.Point
+import kotlin.math.atan2
+import kotlin.math.hypot
 
 private const val MIN_LASSO_POINTS = 3
 private const val DASH_ON = 12f
 private const val DASH_OFF = 8f
+private const val ROTATION_HANDLE_MARGIN_DP = 28f
+private const val ROTATION_HANDLE_RADIUS_DP = 8f
+private const val ROTATION_HANDLE_HIT_RADIUS_DP = 22f
 
 @Suppress("LongMethod")
 @Composable
@@ -59,6 +66,13 @@ internal fun LassoOverlay(
 ) {
     var lassoPath by remember { mutableStateOf<List<Offset>>(emptyList()) }
     val accent = MaterialTheme.colorScheme.primary
+    val density = LocalDensity.current
+    val rotationMarginPage = with(density) {
+        ROTATION_HANDLE_MARGIN_DP.dp.toPx() / pageScale
+    }
+    val rotationHitRadiusPage = with(density) {
+        ROTATION_HANDLE_HIT_RADIUS_DP.dp.toPx() / pageScale
+    }
 
     Box(modifier = modifier.fillMaxSize()) {
         Canvas(
@@ -70,6 +84,8 @@ internal fun LassoOverlay(
                     selectableCount = selectableCount,
                     mathBlocks = mathBlocks,
                     selection = state.selection,
+                    rotationMarginPage = rotationMarginPage,
+                    rotationHitRadiusPage = rotationHitRadiusPage,
                     actions = actions,
                     onPath = { lassoPath = it }
                 )
@@ -82,7 +98,8 @@ internal fun LassoOverlay(
                 selectedStrokes = state.selection
                     ?.indices
                     ?.mapNotNull { strokes.getOrNull(it) }
-                    .orEmpty()
+                    .orEmpty(),
+                rotationDegrees = state.rotationDegrees
             )
         }
 
@@ -140,6 +157,8 @@ private fun Modifier.lassoGestures(
     selectableCount: Int,
     mathBlocks: List<MathBlock>,
     selection: LassoSelection?,
+    rotationMarginPage: Float,
+    rotationHitRadiusPage: Float,
     actions: LassoActions,
     onPath: (List<Offset>) -> Unit
 ): Modifier = pointerInput(pageScale, selection, selectableCount, mathBlocks) {
@@ -150,6 +169,34 @@ private fun Modifier.lassoGestures(
             x = down.position.x / pageScale,
             y = down.position.y / pageScale
         )
+        if (active != null && active.mathIds.isEmpty() && active.indices.isNotEmpty()) {
+            val center = Point(active.bounds.centerX, active.bounds.centerY)
+            val handle = rotationHandlePoint(active.bounds, rotationMarginPage)
+            if (distance(downPage, handle) <= rotationHitRadiusPage) {
+                var previousAngle = angleDegrees(center, downPage)
+                var rotation = 0f
+                drag(down.id) { change ->
+                    val point = Point(
+                        x = change.position.x / pageScale,
+                        y = change.position.y / pageScale
+                    )
+                    val angle = angleDegrees(center, point)
+                    rotation = normalizeDegrees(
+                        rotation + shortestAngleDegrees(angle - previousAngle)
+                    )
+                    previousAngle = angle
+                    actions.onRotationChange(rotation)
+                    change.consume()
+                }
+                if (rotation != 0f) {
+                    actions.onRotate(active.indices, rotation)
+                } else {
+                    actions.onRotationChange(0f)
+                }
+                down.consume()
+                return@awaitEachGesture
+            }
+        }
         if (active != null && active.bounds.contains(downPage)) {
             var offset = Offset.Zero
             drag(down.id) { change ->
@@ -233,7 +280,8 @@ private fun DrawScope.drawLassoInteraction(
     lassoPath: List<Offset>,
     state: LassoState,
     pageScale: Float,
-    selectedStrokes: List<InkStroke>
+    selectedStrokes: List<InkStroke>,
+    rotationDegrees: Float
 ) {
     if (lassoPath.size > 1) {
         val path = Path().apply {
@@ -250,7 +298,8 @@ private fun DrawScope.drawLassoInteraction(
             selection = active,
             dragOffset = state.dragOffset,
             pageScale = pageScale,
-            selectedStrokes = selectedStrokes
+            selectedStrokes = selectedStrokes,
+            rotationDegrees = rotationDegrees
         )
     }
 }
@@ -260,7 +309,8 @@ private fun DrawScope.drawSelection(
     selection: LassoSelection,
     dragOffset: Offset,
     pageScale: Float,
-    selectedStrokes: List<InkStroke>
+    selectedStrokes: List<InkStroke>,
+    rotationDegrees: Float
 ) {
     val offsetX = dragOffset.x * pageScale
     val offsetY = dragOffset.y * pageScale
@@ -268,26 +318,35 @@ private fun DrawScope.drawSelection(
     val top = selection.bounds.top * pageScale + offsetY
     val width = (selection.bounds.right - selection.bounds.left) * pageScale
     val height = (selection.bounds.bottom - selection.bounds.top) * pageScale
-    drawRect(
-        color = accent.copy(alpha = 0.06f),
-        topLeft = Offset(left, top),
-        size = Size(width, height)
+    val center = Offset(
+        x = selection.bounds.centerX * pageScale + offsetX,
+        y = selection.bounds.centerY * pageScale + offsetY
     )
-    selectedStrokes.forEach { stroke ->
-        drawSelectedStroke(stroke, accent, offsetX, offsetY, pageScale)
-    }
-    drawRect(
-        color = accent,
-        topLeft = Offset(left, top),
-        size = Size(width, height),
-        style = Stroke(
-            width = 2.dp.toPx(),
-            pathEffect = PathEffect.dashPathEffect(
-                floatArrayOf(DASH_ON, DASH_OFF)
+    rotate(rotationDegrees, center) {
+        drawRect(
+            color = accent.copy(alpha = 0.06f),
+            topLeft = Offset(left, top),
+            size = Size(width, height)
+        )
+        selectedStrokes.forEach { stroke ->
+            drawSelectedStroke(stroke, accent, offsetX, offsetY, pageScale)
+        }
+        drawRect(
+            color = accent,
+            topLeft = Offset(left, top),
+            size = Size(width, height),
+            style = Stroke(
+                width = 2.dp.toPx(),
+                pathEffect = PathEffect.dashPathEffect(
+                    floatArrayOf(DASH_ON, DASH_OFF)
+                )
             )
         )
-    )
-    drawSelectionHandles(accent, left, top, width, height)
+        drawSelectionHandles(accent, left, top, width, height)
+        if (selection.mathIds.isEmpty() && selection.indices.isNotEmpty()) {
+            drawRotationHandle(accent, left, top, width)
+        }
+    }
 }
 
 private fun DrawScope.drawSelectedStroke(
@@ -316,6 +375,36 @@ private fun DrawScope.drawSelectedStroke(
     )
 }
 
+private fun DrawScope.drawRotationHandle(accent: Color, left: Float, top: Float, width: Float) {
+    val lineWidth = 2.dp.toPx()
+    val topCenter = Offset(left + width / 2f, top)
+    val center = Offset(topCenter.x, top - ROTATION_HANDLE_MARGIN_DP.dp.toPx())
+    drawLine(
+        color = accent,
+        start = topCenter,
+        end = center,
+        strokeWidth = lineWidth
+    )
+    val radius = ROTATION_HANDLE_RADIUS_DP.dp.toPx()
+    drawCircle(color = Color.White, radius = radius, center = center)
+    drawCircle(
+        color = accent,
+        radius = radius,
+        center = center,
+        style = Stroke(width = lineWidth)
+    )
+    val arcRadius = radius * 0.55f
+    drawArc(
+        color = accent,
+        startAngle = 40f,
+        sweepAngle = 270f,
+        useCenter = false,
+        topLeft = Offset(center.x - arcRadius, center.y - arcRadius),
+        size = Size(arcRadius * 2f, arcRadius * 2f),
+        style = Stroke(width = lineWidth)
+    )
+}
+
 private fun DrawScope.drawSelectionHandles(accent: Color, left: Float, top: Float, width: Float, height: Float) {
     val handleRadius = 5.dp.toPx()
     listOf(
@@ -332,4 +421,26 @@ private fun DrawScope.drawSelectionHandles(accent: Color, left: Float, top: Floa
             style = Stroke(width = 2.dp.toPx())
         )
     }
+}
+
+private fun rotationHandlePoint(bounds: PageBounds, margin: Float): Point =
+    Point(x = bounds.centerX, y = bounds.top - margin)
+
+private fun distance(first: Point, second: Point): Float = hypot(first.x - second.x, first.y - second.y)
+
+private fun angleDegrees(center: Point, point: Point): Float = Math.toDegrees(
+    atan2(point.y - center.y, point.x - center.x).toDouble()
+).toFloat()
+
+private fun normalizeDegrees(degrees: Float): Float {
+    var value = degrees % 360f
+    if (value < 0f) value += 360f
+    return value
+}
+
+private fun shortestAngleDegrees(degrees: Float): Float {
+    var value = degrees % 360f
+    if (value > 180f) value -= 360f
+    if (value < -180f) value += 360f
+    return value
 }

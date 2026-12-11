@@ -25,6 +25,7 @@ import dev.mnote.core.model.PageSpec
 import dev.mnote.core.model.PageTemplate
 import java.io.ByteArrayOutputStream
 import java.time.Instant
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Rule
 import org.junit.Test
@@ -96,6 +97,73 @@ class PageContentCanvasTest {
                 "The selected persisted stroke should follow the lasso offset",
                 Color.White.toArgb(),
                 bitmap.getPixel(100, 60)
+            )
+        } finally {
+            bitmap.recycle()
+        }
+    }
+
+    @Test
+    fun lassoRotationKeepsSelectedStrokePreviewAligned() {
+        val now = Instant.EPOCH
+        val persisted = inkStroke("persisted", y = 20f, now)
+        val page = Page(
+            id = PageId("page"),
+            notebookId = NotebookId("notebook"),
+            position = 0,
+            spec = PageSpec(200f, 200f),
+            background = PageTemplate.BLANK,
+            notes = "",
+            inkStrokes = listOf(persisted)
+        )
+        val persistedStroke = requireNotNull(persisted.toInkStroke())
+        val lasso = LassoState(
+            selection = LassoSelection(
+                indices = setOf(0),
+                bounds = PageBounds(0f, 0f, 200f, 100f)
+            ),
+            rotationDegrees = 90f
+        )
+
+        composeTestRule.setContent {
+            Box(
+                modifier = Modifier
+                    .size(200.dp)
+                    .testTag("page-content")
+            ) {
+                PageContentCanvas(
+                    page = page,
+                    pageScale = 1f,
+                    strokes = listOf(persistedStroke),
+                    decodedStrokes = mapOf(persisted.id to persistedStroke),
+                    indexById = mapOf(persisted.id to 0),
+                    persistedDecodedCount = 1,
+                    contentSignature = 0,
+                    showMeasurements = false,
+                    excludedShapeIds = emptySet(),
+                    excludedMathIds = emptySet(),
+                    lassoState = lasso,
+                    cache = PageContentCache(),
+                    cacheRevision = 0
+                )
+            }
+        }
+        composeTestRule.waitForIdle()
+
+        val bitmap = composeTestRule
+            .onNodeWithTag("page-content")
+            .captureToImage()
+            .asAndroidBitmap()
+        try {
+            assertNotEquals(
+                "The selected stroke should rotate around the lasso center",
+                Color.White.toArgb(),
+                bitmap.getPixel(130, 50)
+            )
+            assertEquals(
+                "The unrotated stroke should not remain at its original position",
+                Color.White.toArgb(),
+                bitmap.getPixel(100, 20)
             )
         } finally {
             bitmap.recycle()

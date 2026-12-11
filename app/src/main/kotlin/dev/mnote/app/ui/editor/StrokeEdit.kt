@@ -9,7 +9,7 @@ internal sealed interface StrokeEdit {
 
     data class Removed(override val strokes: List<InkStroke>) : StrokeEdit
 
-    data class Translated(val before: List<InkStroke>, val after: List<InkStroke>) : StrokeEdit {
+    data class Transformed(val before: List<InkStroke>, val after: List<InkStroke>) : StrokeEdit {
         override val strokes: List<InkStroke>
             get() = after
     }

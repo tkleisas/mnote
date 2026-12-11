@@ -755,14 +755,18 @@ class EditorViewModel(
         }
     }
 
-    fun moveStrokes(translatedInputs: Map<ItemId, ByteArray>) {
+    fun moveStrokes(translatedInputs: Map<ItemId, ByteArray>) = transformStrokes(translatedInputs)
+
+    fun rotateStrokes(rotatedInputs: Map<ItemId, ByteArray>) = transformStrokes(rotatedInputs)
+
+    private fun transformStrokes(transformedInputs: Map<ItemId, ByteArray>) {
         dismissFormulaGhost()
         val page = _state.value.page
-        if (page == null || translatedInputs.isEmpty()) return
-        val before = page.inkStrokes.filter { it.id in translatedInputs }
+        if (page == null || transformedInputs.isEmpty()) return
+        val before = page.inkStrokes.filter { it.id in transformedInputs }
         if (before.isEmpty()) return
         val after = before.map { stroke ->
-            stroke.copy(input = translatedInputs.getValue(stroke.id))
+            stroke.copy(input = transformedInputs.getValue(stroke.id))
         }
 
         viewModelScope.launch {
@@ -783,7 +787,7 @@ class EditorViewModel(
                     }
                     historyMutex.withLock {
                         if (_state.value.page?.id == page.id) {
-                            history.record(PageEdit.Ink(StrokeEdit.Translated(before, after)))
+                            history.record(PageEdit.Ink(StrokeEdit.Transformed(before, after)))
                             syncHistoryState()
                         }
                     }
@@ -791,7 +795,7 @@ class EditorViewModel(
                     presentation.notifyContentChanged()
                 }
                 .onFailure { error ->
-                    logger.error("Failed to move strokes", error)
+                    logger.error("Failed to transform strokes", error)
                     _state.update { it.copy(error = EditorError.HISTORY_FAILED) }
                 }
         }

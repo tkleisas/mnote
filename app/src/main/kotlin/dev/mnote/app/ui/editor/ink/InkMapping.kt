@@ -149,6 +149,13 @@ internal fun transformEncodedInput(
     output.toByteArray()
 }.getOrNull()
 
+internal fun Stroke.rotated(centerX: Float, centerY: Float, degrees: Float): Stroke? = runCatching {
+    val rotatedInput = rotateEncodedInput(encodedInput(), centerX, centerY, degrees)
+        ?: return null
+    val inputs = StrokeInputBatch.decode(ByteArrayInputStream(rotatedInput))
+    Stroke(brush = brush, inputs = inputs)
+}.getOrNull()
+
 internal fun Stroke.translated(dx: Float, dy: Float): Stroke? = runCatching {
     val movedInput = translateEncodedInput(encodedInput(), dx, dy) ?: return null
     val inputs = StrokeInputBatch.decode(ByteArrayInputStream(movedInput))

@@ -3,6 +3,9 @@ package dev.mnote.app.ui.editor.ink
 import dev.mnote.core.model.Point
 
 internal data class PageBounds(val left: Float, val top: Float, val right: Float, val bottom: Float) {
+    val centerX: Float get() = (left + right) / 2f
+    val centerY: Float get() = (top + bottom) / 2f
+
     fun contains(point: Point): Boolean = point.x in left..right && point.y in top..bottom
 
     fun union(other: PageBounds): PageBounds = PageBounds(

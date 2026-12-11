@@ -46,8 +46,12 @@ source-ink transforms must use the same order. Capabilities decide which handles
 selection exposes.
 
 Ink remains stroke-based in storage. A lasso selection is a temporary object
-group; group transforms are either baked into stroke coordinates on commit or
-stored as a group transform, but the choice must be explicit and undoable.
+group; group transforms are baked into stroke coordinates on commit. Persistent
+groups are membership records, not containers with child-relative geometry:
+members keep their own transforms and provenance, group transforms are baked
+into members and recorded as one composite edit, and ungrouping only removes the
+membership. Start with one-level groups and uniform group scaling; defer nested
+groups.
 
 ### 3. Derived objects and non-destructive conversion
 

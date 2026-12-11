@@ -421,19 +421,39 @@ Completed. Formula rotation now has a matching frame, live preview, and reset.
 - [x] Reset-rotation control.
 - [x] Local-frame hidden-ink scaling for resized rotated formulas.
 
+### 0.15.5 — selected ink manipulation
+
+Completed. Lasso selections rotate ink around the selection center.
+
+- [x] Rotation handle on the lasso frame with live preview.
+- [x] Commit on pointer release as an undoable stroke transform.
+- [x] Selected-stroke preview rotates with the frame above cached content.
+- [x] Generic stroke transform history shared by move and rotate.
+
 ### 0.16.0 — unified object manipulation
 
-One selection and manipulation model for ink groups, math, geometry, and images.
+One selection and manipulation model for ink, math, geometry, and images.
 
 - [ ] Shared selection model and context toolbar (delete, duplicate, lock, visibility).
 - [ ] Common move/resize/rotate handles and hit-testing.
+- [ ] Ephemeral multi-object move/rotate/resize for mixed selections.
 - [ ] Math and image resizing/rotation through the same overlay.
-- [ ] Consistent z-order and group actions.
+- [ ] Consistent z-order and transform behavior.
 - [ ] Accessibility and gesture-arbitration tests.
 
-### 0.17.0 — object envelope, groups, and archive v4
+### 0.17.0 — object envelope, persistent groups, and archive v4
+
+Grouping is a persistent selection relationship, not a container that owns child
+geometry. Members keep their own transforms and provenance; group transforms
+are baked into members on commit and recorded as one undoable edit. Start with
+one-level groups and uniform group scaling; defer nested groups.
 
 - [ ] Page-object envelope with common bounds, transform, visibility, lock, opacity, provenance.
+- [ ] Lightweight one-level group metadata (membership only, no container geometry).
+- [ ] Group/ungroup from a lasso selection; tap selects the group, second tap enters it.
+- [ ] Group move/rotate/uniform-resize delegates to each object's transform path,
+  including hidden formula source ink.
+- [ ] Group duplicate, delete, and z-order; archive import remaps group and member IDs.
 - [ ] Explicit groups/derivations and source revisions.
 - [ ] `.mnote` v4 carrying object metadata; v4 becomes the only required format.
 - [ ] Baseline-tablet migration and archive round-trip coverage.

@@ -183,7 +183,7 @@ internal class PageEditApplier(private val repository: NotebookRepository) {
                 repository.deleteInkStrokes(pageId, ids)
             }
 
-            is StrokeEdit.Translated -> repository.updateInkStrokes(
+            is StrokeEdit.Transformed -> repository.updateInkStrokes(
                 pageId,
                 if (undo) edit.before else edit.after
             )
@@ -239,7 +239,7 @@ internal class PageEditApplier(private val repository: NotebookRepository) {
                 strokes.filterNot { it.id in ids }
             }
 
-            is StrokeEdit.Translated -> {
+            is StrokeEdit.Transformed -> {
                 val target = (if (undo) edit.before else edit.after).associateBy { it.id }
                 strokes.map { target[it.id] ?: it }.sortedBy { it.z }
             }

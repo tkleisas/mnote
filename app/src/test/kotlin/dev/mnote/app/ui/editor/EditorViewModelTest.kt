@@ -319,6 +319,43 @@ class EditorViewModelTest {
     }
 
     @Test
+    fun `rotated strokes can be undone and redone`() = runTest {
+        val repository = FakeNotebookRepository()
+        val created = repository.createNotebook(
+            "Rotate undo",
+            PageSpec.A4_PORTRAIT,
+            PageTemplate.BLANK
+        )
+        val viewModel = EditorViewModel(created.notebook.id, repository)
+        val originalInput = byteArrayOf(1, 2, 3)
+        viewModel.saveStrokes(listOf(NewInkStroke(originalInput, BrushSpec())))
+        val saved = repository.getPage(created.firstPage.id)?.inkStrokes?.single()
+        assertNotNull(saved)
+
+        viewModel.rotateStrokes(mapOf(saved.id to byteArrayOf(4, 5, 6)))
+
+        assertEquals(
+            listOf<Byte>(4, 5, 6),
+            viewModel.state.value.page?.inkStrokes?.single()?.input?.toList()
+        )
+        assertTrue(viewModel.state.value.canUndo)
+
+        viewModel.undo()
+
+        assertEquals(
+            originalInput.toList(),
+            viewModel.state.value.page?.inkStrokes?.single()?.input?.toList()
+        )
+
+        viewModel.redo()
+
+        assertEquals(
+            listOf<Byte>(4, 5, 6),
+            repository.getPage(created.firstPage.id)?.inkStrokes?.single()?.input?.toList()
+        )
+    }
+
+    @Test
     fun `oversized math drafts are scaled down to fit the page`() = runTest {
         val repository = FakeNotebookRepository()
         val created = repository.createNotebook(

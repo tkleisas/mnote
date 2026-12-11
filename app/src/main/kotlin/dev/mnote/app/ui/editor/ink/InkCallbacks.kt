@@ -9,6 +9,7 @@ internal data class InkCallbacks(
     val onErase: (List<ByteArray>) -> Unit,
     val onEraseShapes: (Set<ItemId>) -> Unit,
     val onMoveStrokes: (Map<ItemId, ByteArray>) -> Unit,
+    val onRotateStrokes: (Map<ItemId, ByteArray>) -> Unit,
     val onDuplicateStrokes: (Set<Int>) -> Unit,
     val onRecognizeStroke: (Int) -> Unit,
     val onRecognizeFormula: (Set<Int>) -> Unit,

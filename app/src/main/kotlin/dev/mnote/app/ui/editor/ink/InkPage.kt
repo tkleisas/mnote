@@ -262,9 +262,23 @@ private fun LassoLayer(
         mathBlocks = page.mathBlocks,
         actions = LassoActions(
             onSelectionChange = {
-                onStateChange(state.copy(selection = it, dragOffset = Offset.Zero))
+                onStateChange(
+                    state.copy(
+                        selection = it,
+                        dragOffset = Offset.Zero,
+                        rotationDegrees = 0f
+                    )
+                )
             },
             onDragOffsetChange = { onStateChange(state.copy(dragOffset = it)) },
+            onRotationChange = { degrees ->
+                onStateChange(
+                    state.copy(
+                        dragOffset = Offset.Zero,
+                        rotationDegrees = degrees
+                    )
+                )
+            },
             onMove = { indices, offset ->
                 val updates = indices.mapNotNull { index ->
                     page.inkStrokes.getOrNull(index)?.let { stroke ->
@@ -303,6 +317,32 @@ private fun LassoLayer(
             onDeleteMath = { ids ->
                 callbacks.onDeleteMath(ids)
                 onStateChange(LassoState())
+            },
+            onRotate = { indices, degrees ->
+                val selection = state.selection
+                if (selection != null && degrees != 0f) {
+                    val centerX = selection.bounds.centerX
+                    val centerY = selection.bounds.centerY
+                    val updates = indices.mapNotNull { index ->
+                        page.inkStrokes.getOrNull(index)?.let { stroke ->
+                            rotateEncodedInput(
+                                stroke.input,
+                                centerX,
+                                centerY,
+                                degrees
+                            )?.let { stroke.id to it }
+                        }
+                    }.toMap()
+                    if (updates.isNotEmpty()) {
+                        callbacks.onRotateStrokes(updates)
+                    }
+                    indices.forEach { index ->
+                        strokes.getOrNull(index)
+                            ?.rotated(centerX, centerY, degrees)
+                            ?.let { strokes[index] = it }
+                    }
+                }
+                onStateChange(LassoState())
             }
         )
     )
@@ -333,7 +373,8 @@ internal fun PageContentCanvas(
     Canvas(modifier = Modifier.fillMaxSize()) {
         val nativeCanvas = drawContext.canvas.nativeCanvas
         val selected = lassoState.selection?.indices.orEmpty()
-        val forceLive = lassoState.dragOffset != Offset.Zero
+        val forceLive = lassoState.dragOffset != Offset.Zero ||
+            lassoState.rotationDegrees != 0f
 
         if (cache == null || forceLive) {
             PageContentRenderer.draw(
@@ -350,7 +391,10 @@ internal fun PageContentCanvas(
                         selected = selected,
                         coordinateMatrix = base,
                         pageScale = pageScale,
-                        dragOffset = lassoState.dragOffset
+                        dragOffset = lassoState.dragOffset,
+                        rotationDegrees = lassoState.rotationDegrees,
+                        rotationCenterX = lassoState.selection?.bounds?.centerX,
+                        rotationCenterY = lassoState.selection?.bounds?.centerY
                     )
                 }
             )
@@ -425,18 +469,31 @@ private fun Page.contentSignature(showMeasurements: Boolean, geometryPreviewId: 
     return result
 }
 
+@Suppress("ReturnCount")
 private fun matrixFor(
     index: Int,
     selected: Set<Int>,
     coordinateMatrix: android.graphics.Matrix,
     pageScale: Float,
-    dragOffset: Offset
-): android.graphics.Matrix = if (index in selected && dragOffset != Offset.Zero) {
-    android.graphics.Matrix(coordinateMatrix).apply {
-        postTranslate(dragOffset.x * pageScale, dragOffset.y * pageScale)
+    dragOffset: Offset,
+    rotationDegrees: Float,
+    rotationCenterX: Float?,
+    rotationCenterY: Float?
+): android.graphics.Matrix {
+    if (index !in selected) return coordinateMatrix
+    if (dragOffset == Offset.Zero && rotationDegrees == 0f) return coordinateMatrix
+    return android.graphics.Matrix(coordinateMatrix).apply {
+        if (rotationDegrees != 0f && rotationCenterX != null && rotationCenterY != null) {
+            postRotate(
+                rotationDegrees,
+                rotationCenterX * pageScale,
+                rotationCenterY * pageScale
+            )
+        }
+        if (dragOffset != Offset.Zero) {
+            postTranslate(dragOffset.x * pageScale, dragOffset.y * pageScale)
+        }
     }
-} else {
-    coordinateMatrix
 }
 
 @Composable

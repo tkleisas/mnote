@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.15.5] - 2026-12-11
+
+### Added
+
+- Lasso selections can be rotated with a handle on the selection frame; the
+  angle previews live and commits when the pointer is released.
+- Selected ink rotates above cached content during the preview, and the
+  rotated frame and handles follow the same angle.
+
+### Changed
+
+- Moving and rotating ink now share a generic stroke-transform history entry,
+  so both are undoable and redoable through the same path.
+
 ## [0.15.4] - 2026-12-11
 
 ### Added
