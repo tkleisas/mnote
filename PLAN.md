@@ -473,12 +473,16 @@ edit.
 
 ### 0.18.0 — math kernel boundary
 
-See [ADR 0018](docs/adr/0018-math-kernel-boundary.md) and
-[open-source kernel candidates](docs/math-kernels.md).
+In progress. See [ADR 0018](docs/adr/0018-math-kernel-boundary.md),
+[kernel candidates](docs/math-kernels.md), and the
+[Symja spike note](docs/math-kernel-spike.md).
 
-- [ ] Evaluate Symja, Giac, and Qalculate with the shared corpus before choosing.
-- [ ] `MathKernel` contract, capabilities, request IDs, timeout/cancel.
-- [ ] Local mock adapter and shared background job coordinator.
+- [x] `MathKernel` contract, capabilities, request IDs, errors, and result types.
+- [x] Serialized background job coordinator with timeout and cancellation.
+- [x] Local deterministic mock adapter.
+- [x] Symja evaluation module with LaTeX input/output and operation corpus.
+- [ ] Expand the shared evaluation corpus and measure APK size/startup on tablet.
+- [ ] Decide whether to ship Symja or fall back to Giac/Qalculate.
 - [ ] Expression/AST round-trip layer; explicit unsupported-syntax errors.
 - [ ] Kernel settings, consent, and diagnostics; app remains fully offline-capable.
 

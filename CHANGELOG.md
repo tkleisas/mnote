@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- Transport-independent math-kernel contract with capabilities, request/result
+  types, explicit error kinds, a serialized timeout/cancellation coordinator,
+  and a deterministic mock adapter.
+- Evaluation-only Symja module covering LaTeX input, symbolic operations,
+  LaTeX output, and invalid-input handling. It is not an app dependency yet.
+
 ## [0.17.0-beta1] - 2026-12-11
 
 ### Added

@@ -1,6 +1,8 @@
 # Open-source math kernel candidates
 
-Status: research note for ADR 0018. Nothing here is a dependency decision yet.
+Status: research note for ADR 0018. A Symja evaluation module exists in
+`core:kernel-symja`; it is not an app dependency yet. See
+[math-kernel-spike.md](math-kernel-spike.md).
 Every candidate must pass the licence and round-trip checks before adoption.
 
 The app is GPL-3.0-or-later, offline-first, and Android-only. A kernel should be

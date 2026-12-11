@@ -1,6 +1,6 @@
 # ADR 0018 — Math kernel boundary and derived results
 
-- Status: Proposed
+- Status: Proposed; contract implemented, runtime not selected
 - Date: 2026-12-11
 
 ## Context
