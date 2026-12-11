@@ -986,6 +986,7 @@ class EditorViewModel(
                                     it.id == block.id
                                 }
                             ),
+                            inkHistoryRevision = current.inkHistoryRevision + 1,
                             error = null
                         )
                     }

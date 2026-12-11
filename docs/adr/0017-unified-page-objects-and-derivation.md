@@ -1,6 +1,6 @@
 # ADR 0017 — Unified page objects, derivation, and non-destructive conversion
 
-- Status: Proposed
+- Status: Accepted; implementation in progress
 - Date: 2026-12-11
 
 ## Context
