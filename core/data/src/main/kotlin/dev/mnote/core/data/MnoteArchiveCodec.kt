@@ -498,7 +498,8 @@ object MnoteArchiveCodec {
         heightPt = spec.heightPt,
         background = background.name,
         notes = notes,
-        ink = inkStrokes.map { it.toDto() },
+        ink = inkStrokes.map { it.toDto(hidden = false) } +
+            hiddenInkStrokes.map { it.toDto(hidden = true) },
         math = mathBlocks.map { it.toDto() },
         shapes = shapes.map { it.toDto() },
         images = images.map { it.toDto(onAsset) }
@@ -511,13 +512,14 @@ object MnoteArchiveCodec {
         spec = PageSpec(widthPt, heightPt),
         background = PageTemplate.valueOf(background),
         notes = notes,
-        inkStrokes = ink.map { it.toDomain() },
+        inkStrokes = ink.filterNot { it.hidden }.map { it.toDomain() },
+        hiddenInkStrokes = ink.filter { it.hidden }.map { it.toDomain() },
         mathBlocks = math.map { it.toDomain() },
         shapes = shapes.map { it.toDomain() },
         images = images.map { it.toDomain(asset) }
     )
 
-    private fun InkStroke.toDto() = InkDto(
+    private fun InkStroke.toDto(hidden: Boolean) = InkDto(
         id = id.value,
         z = z,
         input = input,
@@ -525,7 +527,8 @@ object MnoteArchiveCodec {
         sizePt = brush.sizePt,
         epsilon = brush.epsilon,
         family = brush.family.name,
-        createdAt = createdAt.toString()
+        createdAt = createdAt.toString(),
+        hidden = hidden
     )
 
     private fun InkDto.toDomain() = InkStroke(
@@ -552,7 +555,8 @@ object MnoteArchiveCodec {
         svg = svg,
         svgWidth = svgWidth,
         svgHeight = svgHeight,
-        createdAt = createdAt.toString()
+        createdAt = createdAt.toString(),
+        sourceIds = sourceIds.map { it.value }
     )
 
     private fun MathDto.toDomain() = MathBlock(
@@ -566,7 +570,8 @@ object MnoteArchiveCodec {
         svg = svg,
         svgWidth = svgWidth,
         svgHeight = svgHeight,
-        createdAt = Instant.parse(createdAt)
+        createdAt = Instant.parse(createdAt),
+        sourceIds = sourceIds.map(::ItemId).toSet()
     )
 
     private fun GeometryShape.toDto() = ShapeDto(
@@ -691,7 +696,8 @@ object MnoteArchiveCodec {
         val sizePt: Float,
         val epsilon: Float,
         val family: String,
-        val createdAt: String
+        val createdAt: String,
+        val hidden: Boolean = false
     )
 
     @Serializable
@@ -706,7 +712,8 @@ object MnoteArchiveCodec {
         val svg: String,
         val svgWidth: Float,
         val svgHeight: Float,
-        val createdAt: String
+        val createdAt: String,
+        val sourceIds: List<String> = emptyList()
     )
 
     @Serializable

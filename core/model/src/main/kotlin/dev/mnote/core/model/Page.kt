@@ -10,7 +10,8 @@ data class Page(
     val inkStrokes: List<InkStroke>,
     val mathBlocks: List<MathBlock> = emptyList(),
     val shapes: List<GeometryShape> = emptyList(),
-    val images: List<ImageBlock> = emptyList()
+    val images: List<ImageBlock> = emptyList(),
+    val hiddenInkStrokes: List<InkStroke> = emptyList()
 )
 
 data class PageSummary(val id: PageId, val position: Int)

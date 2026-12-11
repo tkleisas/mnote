@@ -380,15 +380,17 @@ In progress. Opt-in Formula assist is available for device testing.
 
 ### 0.15.1 — non-destructive formula conversion
 
-Make conversion a derived-object operation instead of deleting ink. See
+Completed baseline. Conversion is a derived-object operation instead of
+deleting ink. See
 [ADR 0017](docs/adr/0017-unified-page-objects-and-derivation.md).
 
-- [ ] Persist source visibility/provenance metadata (minimal columns/payload fields).
-- [ ] Approving formula assist hides the source strokes instead of deleting them.
-- [ ] Reveal source, revert to ink, and re-recognize actions.
-- [ ] Delete derived math reveals source by default; explicit delete-with-source.
-- [ ] Undo/redo conversion as one atomic hide+add operation.
-- [ ] Baseline-tablet migration and archive round-trip tests.
+- [x] Persist source visibility/provenance metadata (visible/sourceIds columns).
+- [x] Approving formula assist hides the source strokes instead of deleting them.
+- [x] Delete derived math reveals source by default.
+- [x] Undo/redo conversion as one atomic hide+add operation.
+- [x] Baseline-tablet schema migration and archive round-trip tests.
+- [ ] Reveal-source and re-recognize context actions.
+- [ ] Explicit delete-with-source action.
 
 ### 0.16.0 — unified object manipulation
 

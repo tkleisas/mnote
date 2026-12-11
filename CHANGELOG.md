@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.15.1] - 2026-12-11
+
+### Changed
+
+- Formula approval no longer deletes source ink. The math block records its
+  source stroke IDs, source strokes stay persisted but hidden, and deleting the
+  derived math block reveals them again.
+- Page-item metadata now includes visibility and source IDs, with a schema
+  migration for the baseline tablet database.
+
+### Added
+
+- Archive export/import preserves hidden source ink and math provenance.
+
+## [0.15.0] - 2026-12-10
+
 ### Added
 
 - Experimental opt-in Formula assist: compact pen bursts are recognized after a

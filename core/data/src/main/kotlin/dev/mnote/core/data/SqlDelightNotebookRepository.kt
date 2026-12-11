@@ -398,8 +398,16 @@ class SqlDelightNotebookRepository(
         write {
             val page = queries.selectPageById(pageId.value).executeAsOneOrNull() ?: return@write
             val now = clock.instant().toEpochMilli()
+            val block = queries.selectPageItems(pageId.value).executeAsList()
+                .firstOrNull { it.id == blockId.value }
+            val sourceIds = block?.sourceIds.orEmpty()
+                .split(',')
+                .filter { it.isNotBlank() }
             database.transaction {
                 queries.deletePageItem(pageId.value, blockId.value)
+                sourceIds.forEach { sourceId ->
+                    queries.updatePageItemVisibility(1, pageId.value, sourceId)
+                }
                 queries.touchPage(now, pageId.value)
                 queries.touchNotebook(now, page.notebookId)
             }
@@ -415,14 +423,17 @@ class SqlDelightNotebookRepository(
         val nowMillis = now.toEpochMilli()
         val id = ItemId(idGenerator.newId())
         var z = 0
+        val sourceIdValues = strokeIds.map { it.value }.toSet()
         database.transaction {
             val page = queries.selectPageById(pageId.value).executeAsOneOrNull()
                 ?: error("Page ${pageId.value} does not exist")
             val items = queries.selectPageItems(pageId.value).executeAsList()
-                .filter { it.id in strokeIds.map(ItemId::value) && it.kind == INK_ITEM_KIND }
+                .filter { it.id in sourceIdValues && it.kind == INK_ITEM_KIND }
             require(items.isNotEmpty()) { "No ink strokes were found for this formula" }
             z = items.maxOf { it.z.toInt() }
-            items.forEach { queries.deletePageItem(pageId.value, it.id) }
+            items.forEach {
+                queries.updatePageItemVisibility(0, pageId.value, it.id)
+            }
             queries.insertPageItem(
                 id.value,
                 pageId.value,
@@ -435,6 +446,13 @@ class SqlDelightNotebookRepository(
                 (block.y + block.height).toDouble(),
                 nowMillis
             )
+            if (sourceIdValues.isNotEmpty()) {
+                queries.updatePageItemSourceIds(
+                    sourceIdValues.joinToString(","),
+                    pageId.value,
+                    id.value
+                )
+            }
             queries.touchPage(nowMillis, pageId.value)
             queries.touchNotebook(nowMillis, page.notebookId)
         }
@@ -449,7 +467,8 @@ class SqlDelightNotebookRepository(
             svg = block.svg,
             svgWidth = block.svgWidth,
             svgHeight = block.svgHeight,
-            createdAt = now
+            createdAt = now,
+            sourceIds = strokeIds
         )
     }
 
@@ -457,23 +476,30 @@ class SqlDelightNotebookRepository(
         write {
             val page = queries.selectPageById(pageId.value).executeAsOneOrNull() ?: return@write
             val now = clock.instant().toEpochMilli()
+            val existing = queries.selectPageItems(pageId.value).executeAsList()
+                .map { it.id }
+                .toSet()
             database.transaction {
                 queries.deletePageItem(pageId.value, blockId.value)
                 strokes.forEach { stroke ->
-                    queries.insertPageItem(
-                        stroke.id.value,
-                        pageId.value,
-                        stroke.z.toLong(),
-                        INK_ITEM_KIND,
-                        InkPayloadCodec.encode(
-                            NewInkStroke(input = stroke.input, brush = stroke.brush)
-                        ),
-                        null,
-                        null,
-                        null,
-                        null,
-                        stroke.createdAt.toEpochMilli()
-                    )
+                    if (stroke.id.value in existing) {
+                        queries.updatePageItemVisibility(1, pageId.value, stroke.id.value)
+                    } else {
+                        queries.insertPageItem(
+                            stroke.id.value,
+                            pageId.value,
+                            stroke.z.toLong(),
+                            INK_ITEM_KIND,
+                            InkPayloadCodec.encode(
+                                NewInkStroke(input = stroke.input, brush = stroke.brush)
+                            ),
+                            null,
+                            null,
+                            null,
+                            null,
+                            stroke.createdAt.toEpochMilli()
+                        )
+                    }
                 }
                 queries.touchPage(now, pageId.value)
                 queries.touchNotebook(now, page.notebookId)
@@ -765,7 +791,8 @@ class SqlDelightNotebookRepository(
             inkStrokes = importInk(pageId, sourcePage),
             mathBlocks = importMath(pageId, sourcePage),
             shapes = importShapes(pageId, sourcePage),
-            images = importImages(pageId, sourcePage)
+            images = importImages(pageId, sourcePage),
+            hiddenInkStrokes = importHiddenInk(pageId, sourcePage)
         )
     }
 
@@ -788,6 +815,27 @@ class SqlDelightNotebookRepository(
         imported
     }
 
+    private fun importHiddenInk(pageId: PageId, sourcePage: Page): List<InkStroke> =
+        sourcePage.hiddenInkStrokes.map { stroke ->
+            val imported = stroke.copy(id = ItemId(idGenerator.newId()))
+            queries.insertPageItem(
+                imported.id.value,
+                pageId.value,
+                imported.z.toLong(),
+                INK_ITEM_KIND,
+                InkPayloadCodec.encode(
+                    NewInkStroke(input = imported.input, brush = imported.brush)
+                ),
+                null,
+                null,
+                null,
+                null,
+                imported.createdAt.toEpochMilli()
+            )
+            queries.updatePageItemVisibility(0, pageId.value, imported.id.value)
+            imported
+        }
+
     private fun importMath(pageId: PageId, sourcePage: Page): List<MathBlock> = sourcePage.mathBlocks.map { block ->
         val imported = block.copy(id = ItemId(idGenerator.newId()))
         queries.insertPageItem(
@@ -802,6 +850,13 @@ class SqlDelightNotebookRepository(
             (imported.y + imported.height).toDouble(),
             imported.createdAt.toEpochMilli()
         )
+        if (imported.sourceIds.isNotEmpty()) {
+            queries.updatePageItemSourceIds(
+                imported.sourceIds.joinToString(",") { it.value },
+                pageId.value,
+                imported.id.value
+            )
+        }
         imported
     }
 

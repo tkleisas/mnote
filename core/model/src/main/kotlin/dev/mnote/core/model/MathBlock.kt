@@ -18,7 +18,8 @@ data class MathBlock(
     val svg: String,
     val svgWidth: Float,
     val svgHeight: Float,
-    val createdAt: Instant
+    val createdAt: Instant,
+    val sourceIds: Set<ItemId> = emptySet()
 ) {
     init {
         require(latex.isNotBlank()) { "Math LaTeX must not be blank" }
@@ -36,7 +37,8 @@ data class NewMathBlock(
     val latex: String,
     val svg: String,
     val svgWidth: Float,
-    val svgHeight: Float
+    val svgHeight: Float,
+    val sourceIds: Set<ItemId> = emptySet()
 ) {
     init {
         require(latex.isNotBlank()) { "Math LaTeX must not be blank" }

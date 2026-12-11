@@ -41,7 +41,9 @@ internal fun PageRow.toDomain(items: List<PageItemRow>, imageAssets: ImageAssetS
                 item.kind == IMAGE_ITEM_KIND
         ) { "Unsupported page item kind: ${item.kind}" }
     }
-    val strokes = items.filter { it.kind == INK_ITEM_KIND }.map { it.toInkStroke() }
+    val inkRows = items.filter { it.kind == INK_ITEM_KIND }
+    val strokes = inkRows.filter { it.visible != 0L }.map { it.toInkStroke() }
+    val hiddenStrokes = inkRows.filter { it.visible == 0L }.map { it.toInkStroke() }
     val math = items.filter { it.kind == MATH_ITEM_KIND }.map { it.toMathBlock() }
     val shapes = items.filter { it.kind == GEOMETRY_ITEM_KIND }.map { it.toGeometryShape() }
     val images = items.filter { it.kind == IMAGE_ITEM_KIND }.map { it.toImageBlock(imageAssets) }
@@ -55,7 +57,8 @@ internal fun PageRow.toDomain(items: List<PageItemRow>, imageAssets: ImageAssetS
         inkStrokes = strokes,
         mathBlocks = math,
         shapes = shapes,
-        images = images
+        images = images,
+        hiddenInkStrokes = hiddenStrokes
     )
 }
 
@@ -83,7 +86,12 @@ internal fun PageItemRow.toMathBlock(): MathBlock {
         svg = decoded.svg,
         svgWidth = decoded.svgWidth,
         svgHeight = decoded.svgHeight,
-        createdAt = Instant.ofEpochMilli(createdAt)
+        createdAt = Instant.ofEpochMilli(createdAt),
+        sourceIds = sourceIds.orEmpty()
+            .split(',')
+            .filter { it.isNotBlank() }
+            .map(::ItemId)
+            .toSet()
     )
 }
 

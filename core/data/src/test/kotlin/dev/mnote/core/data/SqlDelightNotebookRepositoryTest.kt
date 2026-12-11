@@ -365,14 +365,57 @@ class SqlDelightNotebookRepositoryTest {
 
             assertEquals("math-1", math.id.value)
             assertEquals(stroke.z, math.z)
+            assertEquals(setOf(stroke.id), math.sourceIds)
             var page = requireNotNull(repository.getPage(created.firstPage.id))
             assertEquals(emptyList(), page.inkStrokes)
-            assertEquals(1, page.mathBlocks.size)
+            assertEquals(1, page.hiddenInkStrokes.size)
+            assertEquals(setOf(stroke.id), page.mathBlocks.single().sourceIds)
 
             repository.replaceMathBlockWithInk(created.firstPage.id, math.id, listOf(stroke))
 
             page = requireNotNull(repository.getPage(created.firstPage.id))
             assertEquals(1, page.inkStrokes.size)
+            assertEquals(emptyList(), page.hiddenInkStrokes)
+            assertEquals(emptyList(), page.mathBlocks)
+        }
+    }
+
+    @Test
+    fun `deleting a derived math block reveals its source ink`() = runTest {
+        inMemoryDatabase().use { testDb ->
+            val repository = repository(
+                database = testDb.database,
+                ids = SequenceIdGenerator("notebook-1", "page-1", "stroke-1", "math-1")
+            )
+            val created = repository.createNotebook(
+                "Formula",
+                PageSpec.A4_PORTRAIT,
+                PageTemplate.BLANK
+            )
+            val stroke = repository.appendInkStrokes(
+                created.firstPage.id,
+                listOf(NewInkStroke(byteArrayOf(1, 2, 3), BrushSpec()))
+            ).single()
+            val math = repository.replaceInkStrokesWithMath(
+                created.firstPage.id,
+                setOf(stroke.id),
+                NewMathBlock(
+                    x = 10f,
+                    y = 20f,
+                    width = 100f,
+                    height = 30f,
+                    latex = "x^2",
+                    svg = "<svg width=\"100\" height=\"30\"></svg>",
+                    svgWidth = 100f,
+                    svgHeight = 30f
+                )
+            )
+
+            repository.deleteMathBlock(created.firstPage.id, math.id)
+
+            val page = requireNotNull(repository.getPage(created.firstPage.id))
+            assertEquals(1, page.inkStrokes.size)
+            assertEquals(emptyList(), page.hiddenInkStrokes)
             assertEquals(emptyList(), page.mathBlocks)
         }
     }

@@ -973,10 +973,11 @@ class EditorViewModel(
         viewModelScope.launch {
             runCatching { repository.deleteMathBlock(page.id, block.id) }
                 .onSuccess {
+                    val refreshed = repository.getPage(page.id)
                     _state.update { current ->
                         if (current.page?.id != page.id) return@update current
                         current.copy(
-                            page = current.page.copy(
+                            page = refreshed ?: current.page.copy(
                                 mathBlocks = current.page.mathBlocks.filterNot {
                                     it.id == block.id
                                 }

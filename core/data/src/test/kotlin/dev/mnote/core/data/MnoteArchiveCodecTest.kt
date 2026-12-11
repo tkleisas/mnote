@@ -349,6 +349,37 @@ class MnoteArchiveCodecTest {
     }
 
     @Test
+    fun `archive preserves hidden source ink and math provenance`() {
+        val source = archive()
+        val page = source.pages.single()
+        val hidden = page.inkStrokes.single().copy(id = ItemId("hidden-ink"))
+        val math = page.mathBlocks.single().copy(
+            id = ItemId("derived-math"),
+            sourceIds = setOf(hidden.id)
+        )
+        val withSource = source.copy(
+            pages = listOf(
+                page.copy(
+                    inkStrokes = emptyList(),
+                    hiddenInkStrokes = listOf(hidden),
+                    mathBlocks = listOf(math),
+                    shapes = emptyList(),
+                    images = emptyList()
+                )
+            )
+        )
+
+        val decoded = MnoteArchiveCodec.decode(
+            MnoteArchiveCodec.encode(withSource, exportedAt = now)
+        )
+
+        val importedPage = decoded.pages.single()
+        assertEquals(listOf(hidden.id), importedPage.hiddenInkStrokes.map { it.id })
+        assertEquals(emptyList(), importedPage.inkStrokes)
+        assertEquals(setOf(hidden.id), importedPage.mathBlocks.single().sourceIds)
+    }
+
+    @Test
     fun `missing referenced image asset is rejected`() {
         val encoded = MnoteArchiveCodec.encode(archive(), exportedAt = now)
         val entries = unzip(encoded)
