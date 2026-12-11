@@ -453,20 +453,23 @@ remaining object kinds still use their own overlays.
 
 ### 0.17.0 — object envelope, persistent groups, and archive v4
 
-Grouping is a persistent selection relationship, not a container that owns child
-geometry. Members keep their own transforms and provenance; group transforms
-are baked into members on commit and recorded as one undoable edit. Start with
-one-level groups and uniform group scaling; defer nested groups.
+In progress. Grouping is a persistent selection relationship, not a container
+that owns child geometry. Members keep their own transforms and provenance;
+group transforms are baked into members on commit and recorded as one undoable
+edit.
 
-- [ ] Page-object envelope with common bounds, transform, visibility, lock, opacity, provenance.
-- [ ] Lightweight one-level group metadata (membership only, no container geometry).
-- [ ] Group/ungroup from a lasso selection; tap selects the group, second tap enters it.
-- [ ] Group move/rotate/uniform-resize delegates to each object's transform path,
-  including hidden formula source ink.
-- [ ] Group duplicate, delete, and z-order; archive import remaps group and member IDs.
-- [ ] Explicit groups/derivations and source revisions.
-- [ ] `.mnote` v4 carrying object metadata; v4 becomes the only required format.
-- [ ] Baseline-tablet migration and archive round-trip coverage.
+- [x] Page item `groupId` metadata with schema v3 migration.
+- [x] Lasso **Group** / **Ungroup** actions; lassoing one member expands to the group.
+- [x] Group move/rotate through the shared mixed-selection transform path.
+- [x] Hidden formula source ink follows group transforms.
+- [x] Archive v4 group membership; import remaps group and member IDs.
+- [x] Group and ungroup undo/redo.
+- [ ] Tap a group with the select tool and drill into a member.
+- [ ] Group duplicate, delete, and z-order actions.
+- [ ] Uniform group resize.
+- [ ] Page-object envelope with common bounds, visibility, lock, opacity, provenance.
+- [ ] Baseline-tablet migration and archive round-trip coverage for groups.
+- [ ] Nested groups deferred.
 
 ### 0.18.0 — math kernel boundary
 

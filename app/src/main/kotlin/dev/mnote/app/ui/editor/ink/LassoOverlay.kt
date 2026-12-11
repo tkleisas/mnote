@@ -54,6 +54,7 @@ import dev.mnote.app.render.ImageBlockRenderer
 import dev.mnote.core.model.GeometryMath
 import dev.mnote.core.model.GeometryShape
 import dev.mnote.core.model.ImageBlock
+import dev.mnote.core.model.ItemId
 import dev.mnote.core.model.MathBlock
 import dev.mnote.core.model.Point
 import kotlin.math.atan2
@@ -77,6 +78,8 @@ internal fun LassoOverlay(
     mathBlocks: List<MathBlock> = emptyList(),
     images: List<ImageBlock> = emptyList(),
     shapes: List<GeometryShape> = emptyList(),
+    inkIds: List<ItemId> = emptyList(),
+    groupIds: Map<ItemId, String> = emptyMap(),
     showMeasurements: Boolean = true,
     modifier: Modifier = Modifier
 ) {
@@ -101,6 +104,8 @@ internal fun LassoOverlay(
                     mathBlocks = mathBlocks,
                     images = images,
                     shapes = shapes,
+                    inkIds = inkIds,
+                    groupIds = groupIds,
                     selection = state.selection,
                     rotationMarginPage = rotationMarginPage,
                     rotationHitRadiusPage = rotationHitRadiusPage,
@@ -165,6 +170,29 @@ internal fun LassoOverlay(
                             Text(stringResource(R.string.duplicate_selection))
                         }
                     }
+                    val selectedIds = selectionObjectIds(selection, inkIds)
+                    val selectedGroupIds = selectedIds
+                        .mapNotNull { groupIds[it] }
+                        .toSet()
+                    val canUngroup = selectedIds.isNotEmpty() &&
+                        selectedIds.all { groupIds[it] != null } &&
+                        selectedGroupIds.size == 1 &&
+                        groupIds.count { it.value in selectedGroupIds } == selectedIds.size
+                    if (canUngroup) {
+                        TextButton(
+                            onClick = { actions.onUngroup(selection) },
+                            modifier = Modifier.testTag("lasso-ungroup")
+                        ) {
+                            Text(stringResource(R.string.ungroup_selection))
+                        }
+                    } else if (selectedIds.size >= 2) {
+                        TextButton(
+                            onClick = { actions.onGroup(selection) },
+                            modifier = Modifier.testTag("lasso-group")
+                        ) {
+                            Text(stringResource(R.string.group_selection))
+                        }
+                    }
                     TextButton(
                         onClick = { actions.onDelete(selection) },
                         modifier = Modifier.testTag("lasso-delete-selection")
@@ -184,12 +212,23 @@ private fun Modifier.lassoGestures(
     mathBlocks: List<MathBlock>,
     images: List<ImageBlock>,
     shapes: List<GeometryShape>,
+    inkIds: List<ItemId>,
+    groupIds: Map<ItemId, String>,
     selection: LassoSelection?,
     rotationMarginPage: Float,
     rotationHitRadiusPage: Float,
     actions: LassoActions,
     onPath: (List<Offset>) -> Unit
-): Modifier = pointerInput(pageScale, selection, selectableCount, mathBlocks, images, shapes) {
+): Modifier = pointerInput(
+    pageScale,
+    selection,
+    selectableCount,
+    mathBlocks,
+    images,
+    shapes,
+    inkIds,
+    groupIds
+) {
     awaitEachGesture {
         val down = awaitFirstDown(requireUnconsumed = false)
         val active = selection
@@ -251,7 +290,7 @@ private fun Modifier.lassoGestures(
         val polygon = screenPoints.map { point ->
             Point(x = point.x / pageScale, y = point.y / pageScale)
         }
-        val selected = if (polygon.size >= MIN_LASSO_POINTS) {
+        val directInkIndices = if (polygon.size >= MIN_LASSO_POINTS) {
             (0 until minOf(strokes.size, selectableCount))
                 .filter { index ->
                     LassoGeometry.polylineSelected(strokes[index].pagePoints(), polygon)
@@ -260,27 +299,51 @@ private fun Modifier.lassoGestures(
         } else {
             emptySet()
         }
-        val selectedMath = if (polygon.size >= MIN_LASSO_POINTS) {
+        val directMath = if (polygon.size >= MIN_LASSO_POINTS) {
             mathBlocks.filter { block ->
                 block.selectionPoints().any { LassoGeometry.contains(polygon, it) }
             }.map { it.id }.toSet()
         } else {
             emptySet()
         }
-        val selectedImages = if (polygon.size >= MIN_LASSO_POINTS) {
+        val directImages = if (polygon.size >= MIN_LASSO_POINTS) {
             images.filter { image ->
                 image.selectionPoints().any { LassoGeometry.contains(polygon, it) }
             }.map { it.id }.toSet()
         } else {
             emptySet()
         }
-        val selectedShapes = if (polygon.size >= MIN_LASSO_POINTS) {
+        val directShapes = if (polygon.size >= MIN_LASSO_POINTS) {
             shapes.filter { shape ->
                 shape.selectionPoints().any { LassoGeometry.contains(polygon, it) }
             }.map { it.id }.toSet()
         } else {
             emptySet()
         }
+        val directIds = buildSet {
+            directInkIndices.mapNotNullTo(this) { inkIds.getOrNull(it) }
+            addAll(directMath)
+            addAll(directImages)
+            addAll(directShapes)
+        }
+        val touchedGroups = directIds.mapNotNull { groupIds[it] }.toSet()
+        val expandedIds = if (touchedGroups.isEmpty()) {
+            directIds
+        } else {
+            directIds + groupIds.filterValues { it in touchedGroups }.keys
+        }
+        val selected = directInkIndices + inkIds.withIndex()
+            .filter { (_, id) -> id in expandedIds }
+            .map { it.index }
+        val selectedMath = directMath + mathBlocks.filter {
+            it.id in expandedIds
+        }.map { it.id }
+        val selectedImages = directImages + images.filter {
+            it.id in expandedIds
+        }.map { it.id }
+        val selectedShapes = directShapes + shapes.filter {
+            it.id in expandedIds
+        }.map { it.id }
         val selectedPoints = buildList {
             selected.forEach { addAll(strokes[it].pagePoints()) }
             selectedMath.forEach { id ->
@@ -529,6 +592,13 @@ private fun GeometryShape.selectionPoints(): List<Point> {
         bounds.bottom - bounds.top,
         rotationDegrees
     )
+}
+
+private fun selectionObjectIds(selection: LassoSelection, inkIds: List<ItemId>): Set<ItemId> = buildSet {
+    selection.indices.mapNotNullTo(this) { inkIds.getOrNull(it) }
+    addAll(selection.mathIds)
+    addAll(selection.imageIds)
+    addAll(selection.shapeIds)
 }
 
 private fun rotationHandlePoint(bounds: PageBounds, margin: Float): Point =

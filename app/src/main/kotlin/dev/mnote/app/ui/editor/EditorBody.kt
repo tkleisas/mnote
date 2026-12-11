@@ -104,6 +104,8 @@ internal fun EditorBody(
                     onRotateStrokes = viewModel::rotateStrokes,
                     onTransformSelection = viewModel::transformSelection,
                     onDeleteSelection = viewModel::deleteSelection,
+                    onGroupSelection = viewModel::groupSelection,
+                    onUngroupSelection = viewModel::ungroupSelection,
                     onDuplicateStrokes = viewModel::duplicateStrokes,
                     onRecognizeStroke = viewModel::recognizeStroke,
                     onRecognizeFormula = viewModel::recognizeFormulaSelection,

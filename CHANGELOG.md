@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.17.0-beta1] - 2026-12-11
+
+### Added
+
+- Persistent one-level groups. Grouping is stored as shared `groupId` metadata
+  on page items; members keep their own transforms and provenance.
+- Lasso selections expose **Group** and **Ungroup**, and lassoing one member
+  expands the selection to the whole group.
+- Grouped mixed selections move and rotate through the existing shared
+  transform path, including hidden formula source ink, and group changes are
+  undoable.
+- Page schema v3 adds `groupId` to page items, with a migration for the current
+  database.
+- Archive format v4 carries group membership. The reader still accepts v1-v3
+  archives without groups.
+
 ## [0.16.0-beta2] - 2026-12-11
 
 ### Added

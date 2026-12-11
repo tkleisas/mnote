@@ -37,7 +37,8 @@ CREATE TABLE pageItem (
     maxY REAL,
     createdAt INTEGER NOT NULL,
     visible INTEGER NOT NULL DEFAULT 1,
-    sourceIds TEXT
+    sourceIds TEXT,
+    groupId TEXT
 );
 
 CREATE INDEX pageItem_pageId_z ON pageItem(pageId, z);
@@ -130,6 +131,9 @@ UPDATE pageItem SET visible = ? WHERE pageId = ? AND id = ?;
 
 updatePageItemSourceIds:
 UPDATE pageItem SET sourceIds = ? WHERE pageId = ? AND id = ?;
+
+updatePageItemGroup:
+UPDATE pageItem SET groupId = ? WHERE pageId = ? AND id = ?;
 
 insertAsset:
 INSERT OR IGNORE INTO asset(

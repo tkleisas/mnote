@@ -308,6 +308,8 @@ private fun LassoLayer(
         mathBlocks = page.mathBlocks,
         images = page.images.filterNot { it.isPageBackground(page) },
         shapes = page.shapes,
+        inkIds = page.inkStrokes.map { it.id },
+        groupIds = page.groupIds,
         showMeasurements = showMeasurements,
         actions = LassoActions(
             onSelectionChange = {
@@ -354,6 +356,14 @@ private fun LassoLayer(
             onDelete = { selection ->
                 selection.indices.sortedDescending().forEach { strokes.removeAt(it) }
                 callbacks.onDeleteSelection(selection)
+                onStateChange(LassoState())
+            },
+            onGroup = { selection ->
+                callbacks.onGroupSelection(selection)
+                onStateChange(LassoState())
+            },
+            onUngroup = { selection ->
+                callbacks.onUngroupSelection(selection)
                 onStateChange(LassoState())
             }
         )

@@ -66,9 +66,10 @@ class MnoteArchiveReader internal constructor(
 
 object MnoteArchiveCodec {
     const val FORMAT: String = "mnote"
-    const val VERSION: Int = 3
+    const val VERSION: Int = 4
     private const val LEGACY_VERSION: Int = 1
     private const val V2_VERSION: Int = 2
+    private const val V3_VERSION: Int = 3
     private const val MANIFEST_ENTRY = "manifest.json"
     private const val NOTEBOOK_ENTRY = "notebook.json"
     private const val PAGES_DIR = "pages/"
@@ -204,6 +205,7 @@ object MnoteArchiveCodec {
                             }
                             require(
                                 parsed.version == VERSION ||
+                                    parsed.version == V3_VERSION ||
                                     parsed.version == V2_VERSION ||
                                     parsed.version == LEGACY_VERSION
                             ) {
@@ -220,7 +222,7 @@ object MnoteArchiveCodec {
                                 ?: error("Notebook archive is missing $MANIFEST_ENTRY")
                             val data = zip.readBounded(limits.maxMetadataEntryBytes)
                             account(data.size.toLong())
-                            if (currentManifest.version == VERSION) {
+                            if (currentManifest.version >= V3_VERSION) {
                                 val dto = json.decodeFromString<NotebookEntryDto>(
                                     data.toString(Charsets.UTF_8)
                                 )
@@ -266,7 +268,7 @@ object MnoteArchiveCodec {
 
             val currentManifest = manifest ?: error("Notebook archive is missing $MANIFEST_ENTRY")
             val sourceNotebook = notebookDto.toDomain()
-            if (currentManifest.version == VERSION) {
+            if (currentManifest.version >= V3_VERSION) {
                 var pageIndex = 0
                 return MnoteArchiveReader(
                     notebook = sourceNotebook,
@@ -502,7 +504,10 @@ object MnoteArchiveCodec {
             hiddenInkStrokes.map { it.toDto(hidden = true) },
         math = mathBlocks.map { it.toDto() },
         shapes = shapes.map { it.toDto() },
-        images = images.map { it.toDto(onAsset) }
+        images = images.map { it.toDto(onAsset) },
+        groups = groupIds.entries.groupBy({ it.value }, { it.key.value }).map { (groupId, members) ->
+            GroupDto(id = groupId, members = members)
+        }
     )
 
     private fun PageDto.toDomain(notebookId: String, asset: (String) -> ByteArray) = Page(
@@ -516,7 +521,10 @@ object MnoteArchiveCodec {
         hiddenInkStrokes = ink.filter { it.hidden }.map { it.toDomain() },
         mathBlocks = math.map { it.toDomain() },
         shapes = shapes.map { it.toDomain() },
-        images = images.map { it.toDomain(asset) }
+        images = images.map { it.toDomain(asset) },
+        groupIds = groups.flatMap { group ->
+            group.members.map { ItemId(it) to group.id }
+        }.toMap()
     )
 
     private fun InkStroke.toDto(hidden: Boolean) = InkDto(
@@ -688,8 +696,12 @@ object MnoteArchiveCodec {
         val ink: List<InkDto>,
         val math: List<MathDto>,
         val shapes: List<ShapeDto>,
-        val images: List<ImageDto> = emptyList()
+        val images: List<ImageDto> = emptyList(),
+        val groups: List<GroupDto> = emptyList()
     )
+
+    @Serializable
+    private data class GroupDto(val id: String, val members: List<String>)
 
     @Serializable
     private data class InkDto(

@@ -256,6 +256,8 @@
     <string name="geometry_label_delete">Delete label</string>
     <string name="duplicate_selection">Duplicate</string>
     <string name="recognize_selection">Recognize</string>
+    <string name="group_selection">Group selection</string>
+    <string name="ungroup_selection">Ungroup</string>
     <string name="delete_selection">Delete selection</string>
     <string name="error_recognition">No clear shape was recognized. Try a line, rectangle, or ellipse.</string>
     <string name="zoom_in">Zoom in</string>

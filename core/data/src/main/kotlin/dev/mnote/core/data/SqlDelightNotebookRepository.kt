@@ -652,6 +652,28 @@ class SqlDelightNotebookRepository(
         }
     }
 
+    override suspend fun groupPageItems(pageId: PageId, itemIds: Set<ItemId>): String {
+        if (itemIds.isEmpty()) error("Cannot create an empty group")
+        val groupId = idGenerator.newId()
+        updateItemGroups(pageId, itemIds.associateWith { groupId })
+        return groupId
+    }
+
+    override suspend fun updateItemGroups(pageId: PageId, groups: Map<ItemId, String?>) {
+        if (groups.isEmpty()) return
+        write {
+            val page = queries.selectPageById(pageId.value).executeAsOneOrNull() ?: return@write
+            val now = clock.instant().toEpochMilli()
+            database.transaction {
+                groups.forEach { (itemId, groupId) ->
+                    queries.updatePageItemGroup(groupId, pageId.value, itemId.value)
+                }
+                queries.touchPage(now, pageId.value)
+                queries.touchNotebook(now, page.notebookId)
+            }
+        }
+    }
+
     override suspend fun deleteGeometryShape(pageId: PageId, shapeId: ItemId) {
         write {
             val page = queries.selectPageById(pageId.value).executeAsOneOrNull() ?: return@write
@@ -870,6 +892,33 @@ class SqlDelightNotebookRepository(
         val visibleInk = importInk(pageId, sourcePage)
         val hiddenInk = importHiddenInk(pageId, sourcePage)
         val sourceMap = visibleInk + hiddenInk
+        val importedMath = importMath(pageId, sourcePage, sourceMap)
+        val importedShapes = importShapes(pageId, sourcePage)
+        val importedImages = importImages(pageId, sourcePage)
+        val groupMap = buildMap {
+            sourcePage.inkStrokes.forEach { source ->
+                visibleInk[source.id]?.let { put(source.id, it.id) }
+            }
+            sourcePage.mathBlocks.forEachIndexed { index, source ->
+                importedMath.getOrNull(index)?.let { put(source.id, it.id) }
+            }
+            sourcePage.shapes.forEachIndexed { index, source ->
+                importedShapes.getOrNull(index)?.let { put(source.id, it.id) }
+            }
+            sourcePage.images.forEachIndexed { index, source ->
+                importedImages.getOrNull(index)?.let { put(source.id, it.id) }
+            }
+        }
+        val importedGroupIds = sourcePage.groupIds.mapNotNull { (sourceId, groupId) ->
+            groupMap[sourceId]?.let { it to groupId }
+        }.toMap()
+        importedGroupIds.entries
+            .groupBy({ it.value }, { it.key })
+            .forEach { (groupId, members) ->
+                members.forEach { member ->
+                    queries.updatePageItemGroup(groupId, pageId.value, member.value)
+                }
+            }
         return Page(
             id = pageId,
             notebookId = notebookId,
@@ -878,10 +927,11 @@ class SqlDelightNotebookRepository(
             background = sourcePage.background,
             notes = sourcePage.notes,
             inkStrokes = visibleInk.values.toList(),
-            mathBlocks = importMath(pageId, sourcePage, sourceMap),
-            shapes = importShapes(pageId, sourcePage),
-            images = importImages(pageId, sourcePage),
-            hiddenInkStrokes = hiddenInk.values.toList()
+            mathBlocks = importedMath,
+            shapes = importedShapes,
+            images = importedImages,
+            hiddenInkStrokes = hiddenInk.values.toList(),
+            groupIds = importedGroupIds
         )
     }
 

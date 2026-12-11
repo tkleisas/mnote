@@ -47,6 +47,9 @@ internal fun PageRow.toDomain(items: List<PageItemRow>, imageAssets: ImageAssetS
     val math = items.filter { it.kind == MATH_ITEM_KIND }.map { it.toMathBlock() }
     val shapes = items.filter { it.kind == GEOMETRY_ITEM_KIND }.map { it.toGeometryShape() }
     val images = items.filter { it.kind == IMAGE_ITEM_KIND }.map { it.toImageBlock(imageAssets) }
+    val groupIds = items.mapNotNull { item ->
+        item.groupId?.let { ItemId(item.id) to it }
+    }.toMap()
     return Page(
         id = PageId(id),
         notebookId = NotebookId(notebookId),
@@ -58,7 +61,8 @@ internal fun PageRow.toDomain(items: List<PageItemRow>, imageAssets: ImageAssetS
         mathBlocks = math,
         shapes = shapes,
         images = images,
-        hiddenInkStrokes = hiddenStrokes
+        hiddenInkStrokes = hiddenStrokes,
+        groupIds = groupIds
     )
 }
 

@@ -28,6 +28,7 @@ class FakeNotebookRepository : NotebookRepository {
     private val mathBlocks = mutableMapOf<PageId, MutableList<MathBlock>>()
     private val shapes = mutableMapOf<PageId, MutableList<GeometryShape>>()
     private val images = mutableMapOf<PageId, MutableList<ImageBlock>>()
+    private val groupIds = mutableMapOf<PageId, MutableMap<ItemId, String>>()
     private var nextId = 0
 
     var failNextLoad = false
@@ -157,6 +158,7 @@ class FakeNotebookRepository : NotebookRepository {
         images[duplicate.id] = images[pageId].orEmpty().map { image ->
             image.copy(id = ItemId(id("image")))
         }.toMutableList()
+        groupIds[duplicate.id] = mutableMapOf()
         return duplicate
     }
 
@@ -170,6 +172,7 @@ class FakeNotebookRepository : NotebookRepository {
         mathBlocks.remove(pageId)
         shapes.remove(pageId)
         images.remove(pageId)
+        groupIds.remove(pageId)
         ordered.filterNot { it.id == pageId }.forEachIndexed { index, item ->
             pages[item.id] = item.copy(position = index)
         }
@@ -306,6 +309,19 @@ class FakeNotebookRepository : NotebookRepository {
         return saved
     }
 
+    override suspend fun groupPageItems(pageId: PageId, itemIds: Set<ItemId>): String {
+        val groupId = id("group")
+        updateItemGroups(pageId, itemIds.associateWith { groupId })
+        return groupId
+    }
+
+    override suspend fun updateItemGroups(pageId: PageId, groups: Map<ItemId, String?>) {
+        val pageGroups = groupIds.getOrPut(pageId) { mutableMapOf() }
+        groups.forEach { (itemId, groupId) ->
+            if (groupId == null) pageGroups.remove(itemId) else pageGroups[itemId] = groupId
+        }
+    }
+
     override suspend fun updateImageBlock(pageId: PageId, image: ImageBlock) {
         val list = images[pageId] ?: return
         val index = list.indexOfFirst { it.id == image.id }
@@ -373,6 +389,7 @@ class FakeNotebookRepository : NotebookRepository {
             images[page.id] = source.images.map { image ->
                 image.copy(id = ItemId(id("image")))
             }.toMutableList()
+            groupIds[page.id] = mutableMapOf()
             page
         }
         return NotebookWithFirstPage(notebook, importedPages.first())
@@ -397,6 +414,7 @@ class FakeNotebookRepository : NotebookRepository {
                 mathBlocks.remove(it.id)
                 shapes.remove(it.id)
                 images.remove(it.id)
+                groupIds.remove(it.id)
             }
     }
 
@@ -409,7 +427,8 @@ class FakeNotebookRepository : NotebookRepository {
         inkStrokes = strokes[id].orEmpty(),
         mathBlocks = this@FakeNotebookRepository.mathBlocks[id].orEmpty(),
         shapes = this@FakeNotebookRepository.shapes[id].orEmpty(),
-        images = this@FakeNotebookRepository.images[id].orEmpty()
+        images = this@FakeNotebookRepository.images[id].orEmpty(),
+        groupIds = this@FakeNotebookRepository.groupIds[id].orEmpty()
     )
 
     private fun id(prefix: String): String = "$prefix-${++nextId}"

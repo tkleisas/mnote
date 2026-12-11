@@ -99,7 +99,8 @@ class MnoteArchiveCodecTest {
             inkStrokes = listOf(ink),
             mathBlocks = listOf(math),
             shapes = listOf(shape),
-            images = listOf(image)
+            images = listOf(image),
+            groupIds = mapOf(ink.id to "group-1", image.id to "group-1")
         )
         return NotebookArchive(notebook, listOf(page))
     }
@@ -126,6 +127,8 @@ class MnoteArchiveCodecTest {
         assertEquals("image-1", page.images.single().id.value)
         assertEquals(120f, page.images.single().width)
         assertEquals(15f, page.images.single().rotationDegrees)
+        assertEquals("group-1", page.groupIds[ItemId("ink-1")])
+        assertEquals("group-1", page.groupIds[ItemId("image-1")])
     }
 
     @Test
@@ -144,7 +147,7 @@ class MnoteArchiveCodecTest {
         assertFalse(pageJson.contains("\"png\""))
         assertTrue(pageJson.contains("\"asset\""))
         assertTrue(
-            entries.getValue("manifest.json").toString(Charsets.UTF_8).contains("\"version\":3")
+            entries.getValue("manifest.json").toString(Charsets.UTF_8).contains("\"version\":4")
         )
 
         val decoded = MnoteArchiveCodec.decodeFrom(ByteArrayInputStream(encoded))

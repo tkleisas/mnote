@@ -53,6 +53,11 @@ internal class PageEditApplier(private val repository: NotebookRepository) {
                 if (undo) edit.before else edit.after
             )
 
+            is PageEdit.GroupsChanged -> repository.updateItemGroups(
+                pageId,
+                if (undo) edit.before else edit.after
+            )
+
             is PageEdit.FormulaTransformed -> repository.updateMathBlockWithSource(
                 pageId,
                 if (undo) edit.before else edit.after,
@@ -120,6 +125,15 @@ internal class PageEditApplier(private val repository: NotebookRepository) {
                 images = page.images.map { if (it.id == target.id) target else it }
                     .sortedBy { it.z }
             )
+        }
+
+        is PageEdit.GroupsChanged -> {
+            val groups = if (undo) edit.before else edit.after
+            val updated = page.groupIds.toMutableMap()
+            groups.forEach { (id, groupId) ->
+                if (groupId == null) updated.remove(id) else updated[id] = groupId
+            }
+            page.copy(groupIds = updated)
         }
 
         is PageEdit.FormulaTransformed -> {
@@ -221,7 +235,8 @@ internal class PageEditApplier(private val repository: NotebookRepository) {
             is PageEdit.FormulaTransformed,
             is PageEdit.ImageAdded,
             is PageEdit.ImageRemoved,
-            is PageEdit.ImageUpdated -> shapes
+            is PageEdit.ImageUpdated,
+            is PageEdit.GroupsChanged -> shapes
         }
 
     private fun applyEditToStrokes(strokes: List<InkStroke>, edit: StrokeEdit, undo: Boolean): List<InkStroke> {

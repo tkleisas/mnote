@@ -256,6 +256,8 @@
     <string name="geometry_label_delete">Διαγραφή ετικέτας</string>
     <string name="duplicate_selection">Διπλότυπο</string>
     <string name="recognize_selection">Αναγνώριση</string>
+    <string name="group_selection">Ομαδοποίηση επιλογής</string>
+    <string name="ungroup_selection">Αποομαδοποίηση</string>
     <string name="delete_selection">Διαγραφή επιλογής</string>
     <string name="error_recognition">Δεν αναγνωρίστηκε καθαρό σχήμα. Δοκιμάστε γραμμή, ορθογώνιο ή έλλειψη.</string>
     <string name="zoom_in">Μεγέθυνση</string>

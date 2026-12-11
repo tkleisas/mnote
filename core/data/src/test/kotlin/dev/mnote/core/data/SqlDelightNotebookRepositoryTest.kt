@@ -735,7 +735,7 @@ class SqlDelightNotebookRepositoryTest {
         inMemoryDatabase().use { testDb ->
             val repository = repository(
                 database = testDb.database,
-                ids = SequenceIdGenerator("notebook-1", "page-1", "image-1")
+                ids = SequenceIdGenerator("notebook-1", "page-1", "image-1", "group-1")
             )
             val png = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47)
             val notebook = Notebook(
@@ -765,6 +765,9 @@ class SqlDelightNotebookRepositoryTest {
                         png = png,
                         createdAt = clock.instant()
                     )
+                ),
+                groupIds = mapOf(
+                    dev.mnote.core.model.ItemId("source-image") to "archive-group"
                 )
             )
 
@@ -777,6 +780,10 @@ class SqlDelightNotebookRepositoryTest {
             assertEquals("image-1", image.id.value)
             assertEquals(595f, image.width)
             assertContentEquals(png, image.png)
+            assertEquals(
+                "archive-group",
+                requireNotNull(repository.getPage(imported.firstPage.id)).groupIds[image.id]
+            )
         }
     }
 
@@ -969,12 +976,13 @@ class SqlDelightNotebookRepositoryTest {
         }
     }
 
+    @Suppress("LongMethod")
     @Test
     fun `image transforms and deletion round trip`() = runTest {
         inMemoryDatabase().use { testDb ->
             val repository = repository(
                 database = testDb.database,
-                ids = SequenceIdGenerator("notebook-1", "page-1", "image-1")
+                ids = SequenceIdGenerator("notebook-1", "page-1", "image-1", "group-1")
             )
             val png = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47)
             val notebook = Notebook(
@@ -1030,6 +1038,19 @@ class SqlDelightNotebookRepositoryTest {
             repository.restoreImageBlock(imported.firstPage.id, updated)
             updated = requireNotNull(repository.getPage(imported.firstPage.id)).images.single()
             assertContentEquals(png, updated.png)
+
+            val groupId = repository.groupPageItems(
+                imported.firstPage.id,
+                setOf(updated.id)
+            )
+            assertEquals(
+                groupId,
+                requireNotNull(repository.getPage(imported.firstPage.id)).groupIds[updated.id]
+            )
+            repository.updateItemGroups(imported.firstPage.id, mapOf(updated.id to null))
+            assertNull(
+                requireNotNull(repository.getPage(imported.firstPage.id)).groupIds[updated.id]
+            )
         }
     }
 

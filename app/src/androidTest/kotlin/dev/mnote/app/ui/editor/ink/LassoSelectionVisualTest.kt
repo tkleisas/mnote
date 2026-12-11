@@ -331,6 +331,127 @@ class LassoSelectionVisualTest {
     }
 
     @Test
+    fun lassoSelectsAllMembersOfAGroup() {
+        var selected: LassoSelection? = null
+        val first = ImageBlock(
+            id = ItemId("grouped-image-1"),
+            z = 0,
+            x = 20f,
+            y = 20f,
+            width = 40f,
+            height = 40f,
+            png = solidPng(),
+            createdAt = Instant.EPOCH
+        )
+        val second = ImageBlock(
+            id = ItemId("grouped-image-2"),
+            z = 1,
+            x = 100f,
+            y = 20f,
+            width = 40f,
+            height = 40f,
+            png = solidPng(),
+            createdAt = Instant.EPOCH
+        )
+        composeTestRule.setContent {
+            Box(
+                modifier = Modifier
+                    .size(300.dp)
+                    .background(Color.White)
+                    .testTag("lasso")
+            ) {
+                LassoOverlay(
+                    pageScale = 1f,
+                    strokes = remember { mutableStateListOf() },
+                    selectableCount = 0,
+                    images = listOf(first, second),
+                    groupIds = mapOf(
+                        first.id to "group-1",
+                        second.id to "group-1"
+                    ),
+                    state = LassoState(),
+                    actions = LassoActions(
+                        onSelectionChange = { selected = it },
+                        onDragOffsetChange = {},
+                        onTransform = { _, _, _, _ -> },
+                        onDuplicate = {},
+                        onRecognize = {},
+                        onRecognizeFormula = {},
+                        onDelete = { _ -> }
+                    )
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithTag("lasso").performTouchInput {
+            down(Offset(10f, 10f))
+            moveTo(Offset(70f, 10f))
+            moveTo(Offset(70f, 70f))
+            moveTo(Offset(10f, 70f))
+            up()
+        }
+        composeTestRule.runOnIdle {
+            assertEquals(setOf(first.id, second.id), selected?.imageIds)
+        }
+    }
+
+    @Test
+    fun lassoGroupActionPassesTheSelection() {
+        var grouped: LassoSelection? = null
+        val first = ImageBlock(
+            id = ItemId("group-action-1"),
+            z = 0,
+            x = 20f,
+            y = 20f,
+            width = 40f,
+            height = 40f,
+            png = solidPng(),
+            createdAt = Instant.EPOCH
+        )
+        val second = ImageBlock(
+            id = ItemId("group-action-2"),
+            z = 1,
+            x = 100f,
+            y = 20f,
+            width = 40f,
+            height = 40f,
+            png = solidPng(),
+            createdAt = Instant.EPOCH
+        )
+        val selection = LassoSelection(
+            indices = emptySet(),
+            bounds = PageBounds(20f, 20f, 140f, 60f),
+            imageIds = setOf(first.id, second.id)
+        )
+        composeTestRule.setContent {
+            Box(modifier = Modifier.size(300.dp)) {
+                LassoOverlay(
+                    pageScale = 1f,
+                    strokes = remember { mutableStateListOf() },
+                    selectableCount = 0,
+                    images = listOf(first, second),
+                    state = LassoState(selection = selection),
+                    actions = LassoActions(
+                        onSelectionChange = {},
+                        onDragOffsetChange = {},
+                        onTransform = { _, _, _, _ -> },
+                        onDuplicate = {},
+                        onRecognize = {},
+                        onRecognizeFormula = {},
+                        onDelete = { _ -> },
+                        onGroup = { grouped = it }
+                    )
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithTag("lasso-group").performClick()
+        composeTestRule.runOnIdle {
+            assertEquals(setOf(first.id, second.id), grouped?.imageIds)
+        }
+    }
+
+    @Test
     fun lassoMathSelectionOffersDelete() {
         var deleted: LassoSelection? = null
         val math = dev.mnote.core.model.MathBlock(

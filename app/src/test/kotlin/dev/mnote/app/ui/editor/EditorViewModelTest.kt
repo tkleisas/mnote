@@ -519,6 +519,82 @@ class EditorViewModelTest {
         assertTrue(viewModel.state.value.page?.images.isNullOrEmpty())
     }
 
+    @Suppress("LongMethod")
+    @Test
+    fun `grouping and ungrouping a mixed selection is undoable`() = runTest {
+        val repository = FakeNotebookRepository()
+        val now = Instant.EPOCH
+        val notebook = Notebook(
+            id = NotebookId("group-notebook"),
+            title = "Groups",
+            pageSpec = PageSpec.A4_PORTRAIT,
+            defaultTemplate = PageTemplate.BLANK,
+            createdAt = now,
+            updatedAt = now
+        )
+        val math = dev.mnote.core.model.MathBlock(
+            id = ItemId("math-group"),
+            z = 0,
+            x = 20f,
+            y = 20f,
+            width = 40f,
+            height = 20f,
+            latex = "x",
+            svg = "<svg width=\"40\" height=\"20\"></svg>",
+            svgWidth = 40f,
+            svgHeight = 20f,
+            createdAt = now
+        )
+        val image = ImageBlock(
+            id = ItemId("image-group"),
+            z = 1,
+            x = 80f,
+            y = 20f,
+            width = 40f,
+            height = 40f,
+            png = byteArrayOf(1, 2, 3),
+            createdAt = now
+        )
+        val page = Page(
+            id = PageId("group-page"),
+            notebookId = notebook.id,
+            position = 0,
+            spec = PageSpec.A4_PORTRAIT,
+            background = PageTemplate.BLANK,
+            notes = "",
+            inkStrokes = emptyList(),
+            mathBlocks = listOf(math),
+            images = listOf(image)
+        )
+        val imported = repository.importNotebook(NotebookArchive(notebook, listOf(page)))
+        val viewModel = EditorViewModel(imported.notebook.id, repository)
+        val loaded = requireNotNull(viewModel.state.value.page)
+        val selection = LassoSelection(
+            indices = emptySet(),
+            bounds = PageBounds(0f, 0f, 200f, 200f),
+            mathIds = setOf(loaded.mathBlocks.single().id),
+            imageIds = setOf(loaded.images.single().id)
+        )
+
+        val mathId = loaded.mathBlocks.single().id
+        val imageId = loaded.images.single().id
+        viewModel.groupSelection(selection)
+        val groupId = viewModel.state.value.page?.groupIds?.get(mathId)
+        assertNotNull(groupId)
+        assertEquals(groupId, viewModel.state.value.page?.groupIds?.get(imageId))
+
+        viewModel.undo()
+        assertNull(viewModel.state.value.page?.groupIds?.get(mathId))
+        assertNull(viewModel.state.value.page?.groupIds?.get(imageId))
+
+        viewModel.redo()
+        assertEquals(groupId, viewModel.state.value.page?.groupIds?.get(mathId))
+
+        viewModel.ungroupSelection(selection)
+        assertNull(viewModel.state.value.page?.groupIds?.get(mathId))
+        assertNull(viewModel.state.value.page?.groupIds?.get(imageId))
+    }
+
     @Test
     fun `oversized math drafts are scaled down to fit the page`() = runTest {
         val repository = FakeNotebookRepository()

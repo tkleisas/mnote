@@ -1,0 +1,1 @@
+ALTER TABLE pageItem ADD COLUMN groupId TEXT;

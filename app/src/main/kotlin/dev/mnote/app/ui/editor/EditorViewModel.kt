@@ -1480,6 +1480,76 @@ class EditorViewModel(
         }
     }
 
+    internal fun groupSelection(selection: LassoSelection) {
+        val page = _state.value.page ?: return
+        val ids = selectionObjectIds(page, selection)
+        if (ids.size < 2) return
+        val before = ids.associateWith { page.groupIds[it] }
+        viewModelScope.launch {
+            runCatching { repository.groupPageItems(page.id, ids) }
+                .onSuccess { groupId ->
+                    val after = ids.associateWith { groupId }
+                    applyGroups(page, after)
+                    historyMutex.withLock {
+                        if (_state.value.page?.id == page.id) {
+                            history.record(PageEdit.GroupsChanged(before, after))
+                            syncHistoryState()
+                        }
+                    }
+                    invalidateThumbnail(page.id)
+                    presentation.notifyContentChanged()
+                }
+                .onFailure { error ->
+                    logger.error("Failed to group selection", error)
+                    _state.update { it.copy(error = EditorError.SAVE_FAILED) }
+                }
+        }
+    }
+
+    internal fun ungroupSelection(selection: LassoSelection) {
+        val page = _state.value.page ?: return
+        val ids = selectionObjectIds(page, selection)
+        if (ids.isEmpty()) return
+        val before = ids.associateWith { page.groupIds[it] }
+        val after = ids.associateWith { null }
+        viewModelScope.launch {
+            runCatching { repository.updateItemGroups(page.id, after) }
+                .onSuccess {
+                    applyGroups(page, after)
+                    historyMutex.withLock {
+                        if (_state.value.page?.id == page.id) {
+                            history.record(PageEdit.GroupsChanged(before, after))
+                            syncHistoryState()
+                        }
+                    }
+                    invalidateThumbnail(page.id)
+                    presentation.notifyContentChanged()
+                }
+                .onFailure { error ->
+                    logger.error("Failed to ungroup selection", error)
+                    _state.update { it.copy(error = EditorError.SAVE_FAILED) }
+                }
+        }
+    }
+
+    private fun applyGroups(page: Page, after: Map<ItemId, String?>) {
+        _state.update { current ->
+            if (current.page?.id != page.id) return@update current
+            val updated = current.page.groupIds.toMutableMap()
+            after.forEach { (id, groupId) ->
+                if (groupId == null) updated.remove(id) else updated[id] = groupId
+            }
+            current.copy(page = current.page.copy(groupIds = updated), error = null)
+        }
+    }
+
+    private fun selectionObjectIds(page: Page, selection: LassoSelection): Set<ItemId> = buildSet {
+        selection.indices.mapNotNullTo(this) { page.inkStrokes.getOrNull(it)?.id }
+        addAll(selection.mathIds)
+        addAll(selection.imageIds)
+        addAll(selection.shapeIds)
+    }
+
     private data class MathTransform(
         val before: MathBlock,
         val after: MathBlock,
