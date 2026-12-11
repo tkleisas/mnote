@@ -41,6 +41,7 @@ import dev.mnote.app.ui.editor.formula.FormulaGhostOverlay
 import dev.mnote.app.ui.editor.geometry.GeometryLayer
 import dev.mnote.app.ui.editor.geometry.GeometryLayerOptions
 import dev.mnote.app.ui.editor.isGeometryTool
+import dev.mnote.app.ui.editor.math.MathBlockInteraction
 import dev.mnote.app.ui.editor.math.MathBlockLayer
 import dev.mnote.core.model.ItemId
 import dev.mnote.core.model.NewInkStroke
@@ -200,6 +201,11 @@ internal fun InkPage(
             pageScale = pageScale,
             actions = options.mathActions,
             interactive = !options.laserActive,
+            interaction = if (toolConfig.tool == DrawingTool.PAN) {
+                MathBlockInteraction.MOVE
+            } else {
+                MathBlockInteraction.EDIT
+            },
             drawContent = false,
             showDelete = options.formulaAssistEnabled,
             onPreviewIdChanged = { mathPreviewId = it }

@@ -22,6 +22,8 @@ import dev.mnote.app.ui.editor.formula.FormulaGhost
 import dev.mnote.app.ui.editor.formula.fitGhost
 import dev.mnote.app.ui.editor.ink.pagePoints
 import dev.mnote.app.ui.editor.ink.toInkStroke
+import dev.mnote.app.ui.editor.ink.transformEncodedInput
+import dev.mnote.app.ui.editor.ink.translateEncodedInput
 import dev.mnote.app.ui.editor.math.MathBlockDraft
 import dev.mnote.core.model.BrushFamilyId
 import dev.mnote.core.model.GeometryShape
@@ -950,25 +952,118 @@ class EditorViewModel(
             x = x.coerceIn(0f, (page.spec.widthPt - block.width).coerceAtLeast(0f)),
             y = y.coerceIn(0f, (page.spec.heightPt - block.height).coerceAtLeast(0f))
         )
+        val sources = formulaSources(page, block)
+        val transformed = sources.map { stroke ->
+            stroke.copy(
+                input = translateEncodedInput(
+                    stroke.input,
+                    moved.x - block.x,
+                    moved.y - block.y
+                ) ?: stroke.input
+            )
+        }
+        applyFormulaTransform(page, block, moved, sources, transformed)
+        viewModelScope.launch {
+            runCatching {
+                repository.updateMathBlockWithSource(page.id, moved, transformed)
+            }.onSuccess {
+                historyMutex.withLock {
+                    if (_state.value.page?.id == page.id) {
+                        history.record(
+                            PageEdit.FormulaTransformed(block, moved, sources, transformed)
+                        )
+                        syncHistoryState()
+                    }
+                }
+                invalidateThumbnail(page.id)
+                presentation.notifyContentChanged()
+            }.onFailure { error ->
+                logger.error("Failed to move formula", error)
+                applyFormulaTransform(page, moved, block, transformed, sources)
+                _state.update { it.copy(error = EditorError.SAVE_FAILED) }
+            }
+        }
+    }
+
+    fun resizeMathBlock(blockId: ItemId, x: Float, y: Float, width: Float, height: Float) {
+        val page = _state.value.page ?: return
+        val block = page.mathBlocks.firstOrNull { it.id == blockId } ?: return
+        val newWidth = width.coerceIn(MATH_MIN_BLOCK_WIDTH_PT, page.spec.widthPt)
+        val newHeight = height.coerceIn(MATH_MIN_BLOCK_HEIGHT_PT, page.spec.heightPt)
+        val resized = block.copy(
+            x = x.coerceIn(0f, (page.spec.widthPt - newWidth).coerceAtLeast(0f)),
+            y = y.coerceIn(0f, (page.spec.heightPt - newHeight).coerceAtLeast(0f)),
+            width = newWidth,
+            height = newHeight
+        )
+        val scaleX = resized.width / block.width
+        val scaleY = resized.height / block.height
+        val sources = formulaSources(page, block)
+        val transformed = sources.map { stroke ->
+            stroke.copy(
+                input = transformEncodedInput(
+                    input = stroke.input,
+                    originX = block.x,
+                    originY = block.y,
+                    scaleX = scaleX,
+                    scaleY = scaleY,
+                    dx = resized.x - block.x,
+                    dy = resized.y - block.y
+                ) ?: stroke.input
+            )
+        }
+        applyFormulaTransform(page, block, resized, sources, transformed)
+        viewModelScope.launch {
+            runCatching {
+                repository.updateMathBlockWithSource(page.id, resized, transformed)
+            }.onSuccess {
+                historyMutex.withLock {
+                    if (_state.value.page?.id == page.id) {
+                        history.record(
+                            PageEdit.FormulaTransformed(block, resized, sources, transformed)
+                        )
+                        syncHistoryState()
+                    }
+                }
+                invalidateThumbnail(page.id)
+                presentation.notifyContentChanged()
+            }.onFailure { error ->
+                logger.error("Failed to resize formula", error)
+                applyFormulaTransform(page, resized, block, transformed, sources)
+                _state.update { it.copy(error = EditorError.SAVE_FAILED) }
+            }
+        }
+    }
+
+    private fun formulaSources(page: Page, block: MathBlock): List<InkStroke> =
+        page.hiddenInkStrokes.filter { it.id in block.sourceIds } +
+            page.inkStrokes.filter { it.id in block.sourceIds }
+
+    private fun applyFormulaTransform(
+        page: Page,
+        from: MathBlock,
+        to: MathBlock,
+        fromStrokes: List<InkStroke>,
+        toStrokes: List<InkStroke>
+    ) {
+        val fromIds = fromStrokes.map { it.id }.toSet()
+        val replacement = toStrokes.associateBy { it.id }
         _state.update { current ->
             if (current.page?.id != page.id) return@update current
             current.copy(
                 page = current.page.copy(
                     mathBlocks = current.page.mathBlocks.map {
-                        if (it.id == blockId) moved else it
+                        if (it.id == from.id) to else it
+                    },
+                    hiddenInkStrokes = current.page.hiddenInkStrokes.map {
+                        if (it.id in fromIds) replacement[it.id] ?: it else it
+                    },
+                    inkStrokes = current.page.inkStrokes.map {
+                        if (it.id in fromIds) replacement[it.id] ?: it else it
                     }
-                )
+                ),
+                inkHistoryRevision = current.inkHistoryRevision + 1
             )
-        }
-        viewModelScope.launch {
-            runCatching { repository.updateMathBlock(page.id, moved) }
-                .onSuccess {
-                    invalidateThumbnail(page.id)
-                    presentation.notifyContentChanged()
-                }
-                .onFailure {
-                    _state.update { it.copy(error = EditorError.SAVE_FAILED) }
-                }
         }
     }
 
@@ -977,6 +1072,7 @@ class EditorViewModel(
         page.mathBlocks.filter { it.id in ids }.forEach(::deleteMathBlock)
     }
 
+    @Suppress("LongMethod")
     fun deleteMathBlock(block: MathBlock) {
         val page = _state.value.page ?: return
         viewModelScope.launch {
@@ -1248,6 +1344,8 @@ class EditorViewModel(
         private const val PREVIEW_SCALE = 0.5f
         private const val THUMBNAIL_SCALE = 0.35f
         private const val MATH_MAX_PAGE_FRACTION = 0.8f
+        private const val MATH_MIN_BLOCK_WIDTH_PT = 24f
+        private const val MATH_MIN_BLOCK_HEIGHT_PT = 16f
         private const val FORMULA_IDLE_MS = 900L
         private const val FORMULA_MERGE_MARGIN_PT = 16f
         private const val FORMULA_MIN_GHOST_WIDTH_PT = 32f

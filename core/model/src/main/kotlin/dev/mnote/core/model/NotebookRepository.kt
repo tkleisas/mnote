@@ -38,6 +38,11 @@ interface NotebookRepository {
 
     suspend fun updateMathBlock(pageId: PageId, block: MathBlock)
 
+    suspend fun updateMathBlockWithSource(pageId: PageId, block: MathBlock, sourceStrokes: List<InkStroke>) {
+        updateMathBlock(pageId, block)
+        updateInkStrokes(pageId, sourceStrokes)
+    }
+
     suspend fun deleteMathBlock(pageId: PageId, blockId: ItemId)
 
     suspend fun replaceInkStrokesWithMath(pageId: PageId, strokeIds: Set<ItemId>, block: NewMathBlock): MathBlock =

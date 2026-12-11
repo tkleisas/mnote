@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- Math blocks can be selected with the pointer tool and resized with a handle;
+  a second tap opens the LaTeX editor. The move/pan tool now only moves math
+  blocks instead of opening the editor.
+- Moving or resizing a derived formula transforms its hidden source ink in the
+  same transaction, keeping future editing and re-recognition aligned.
+- Lasso selections can include math blocks and delete them directly.
+
 ## [0.15.1] - 2026-12-11
 
 ### Changed

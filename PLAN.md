@@ -392,6 +392,17 @@ deleting ink. See
 - [ ] Reveal-source and re-recognize context actions.
 - [ ] Explicit delete-with-source action.
 
+### 0.15.2 — formula object manipulation
+
+Completed. Math blocks have pointer selection, resize, move-only mode, and
+source-aligned transforms.
+
+- [x] First tap selects a math block; second tap opens the LaTeX editor.
+- [x] Pointer tool exposes move and resize; move/pan tool only moves.
+- [x] Moving/resizing a derived formula transforms its hidden source ink.
+- [x] Lasso can select and delete math blocks.
+- [ ] Unified handles for images and geometry through the same selection model.
+
 ### 0.16.0 — unified object manipulation
 
 One selection and manipulation model for ink groups, math, geometry, and images.

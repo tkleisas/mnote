@@ -14,6 +14,7 @@ import dev.mnote.core.model.PageId
  * cannot leave a half-applied page.
  */
 internal class PageEditApplier(private val repository: NotebookRepository) {
+    @Suppress("CyclomaticComplexMethod")
     suspend fun apply(pageId: PageId, edit: PageEdit, undo: Boolean, currentPage: Page?) {
         when (edit) {
             is PageEdit.Ink -> applyStrokeEdit(pageId, edit.edit, undo)
@@ -33,6 +34,12 @@ internal class PageEditApplier(private val repository: NotebookRepository) {
             is PageEdit.ShapeUpdated -> repository.updateGeometryShape(
                 pageId,
                 if (undo) edit.before else edit.after
+            )
+
+            is PageEdit.FormulaTransformed -> repository.updateMathBlockWithSource(
+                pageId,
+                if (undo) edit.before else edit.after,
+                if (undo) edit.strokesBefore else edit.strokesAfter
             )
 
             is PageEdit.FormulaApproval -> if (undo) {
@@ -72,6 +79,22 @@ internal class PageEditApplier(private val repository: NotebookRepository) {
         is PageEdit.ShapeUpdated -> page.copy(
             shapes = applyEditToShapes(page.shapes, edit, undo)
         )
+
+        is PageEdit.FormulaTransformed -> {
+            val targetBlock = if (undo) edit.before else edit.after
+            val targetStrokes = if (undo) edit.strokesBefore else edit.strokesAfter
+            page.copy(
+                mathBlocks = page.mathBlocks.map {
+                    if (it.id == targetBlock.id) targetBlock else it
+                }.sortedBy { it.z },
+                hiddenInkStrokes = page.hiddenInkStrokes.map {
+                    targetStrokes.firstOrNull { stroke -> stroke.id == it.id } ?: it
+                },
+                inkStrokes = page.inkStrokes.map {
+                    targetStrokes.firstOrNull { stroke -> stroke.id == it.id } ?: it
+                }
+            )
+        }
 
         is PageEdit.FormulaApproval -> if (undo) {
             val sourceIds = edit.removedStrokes.map { it.id }.toSet()
@@ -152,7 +175,8 @@ internal class PageEditApplier(private val repository: NotebookRepository) {
             }
 
             is PageEdit.Ink,
-            is PageEdit.FormulaApproval -> shapes
+            is PageEdit.FormulaApproval,
+            is PageEdit.FormulaTransformed -> shapes
         }
 
     private fun applyEditToStrokes(strokes: List<InkStroke>, edit: StrokeEdit, undo: Boolean): List<InkStroke> {

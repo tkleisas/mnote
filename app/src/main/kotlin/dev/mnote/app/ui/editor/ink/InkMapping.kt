@@ -49,15 +49,27 @@ internal fun Stroke.encodedInput(): ByteArray {
     return output.toByteArray()
 }
 
-internal fun translateEncodedInput(input: ByteArray, dx: Float, dy: Float): ByteArray? = runCatching {
+internal fun translateEncodedInput(input: ByteArray, dx: Float, dy: Float): ByteArray? =
+    transformEncodedInput(input, 0f, 0f, 1f, 1f, dx, dy)
+
+@Suppress("LongParameterList")
+internal fun transformEncodedInput(
+    input: ByteArray,
+    originX: Float,
+    originY: Float,
+    scaleX: Float,
+    scaleY: Float,
+    dx: Float = 0f,
+    dy: Float = 0f
+): ByteArray? = runCatching {
     val batch = StrokeInputBatch.decode(ByteArrayInputStream(input))
-    val translated = MutableStrokeInputBatch()
+    val transformed = MutableStrokeInputBatch()
     for (index in 0 until batch.size) {
         val point = batch[index]
-        translated.add(
+        transformed.add(
             point.toolType,
-            point.x + dx,
-            point.y + dy,
+            originX + (point.x - originX) * scaleX + dx,
+            originY + (point.y - originY) * scaleY + dy,
             point.elapsedTimeMillis,
             point.strokeUnitLengthCm,
             point.pressure,
@@ -66,7 +78,7 @@ internal fun translateEncodedInput(input: ByteArray, dx: Float, dy: Float): Byte
         )
     }
     val output = ByteArrayOutputStream()
-    translated.encode(output)
+    transformed.encode(output)
     output.toByteArray()
 }.getOrNull()
 

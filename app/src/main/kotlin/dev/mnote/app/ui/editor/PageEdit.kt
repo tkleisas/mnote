@@ -15,6 +15,13 @@ internal sealed interface PageEdit {
 
     data class FormulaApproval(val removedStrokes: List<InkStroke>, val mathBlock: MathBlock) : PageEdit
 
+    data class FormulaTransformed(
+        val before: MathBlock,
+        val after: MathBlock,
+        val strokesBefore: List<InkStroke>,
+        val strokesAfter: List<InkStroke>
+    ) : PageEdit
+
     data class Composite(val edits: List<PageEdit>) : PageEdit {
         init {
             require(edits.isNotEmpty()) { "A composite edit needs at least one child" }

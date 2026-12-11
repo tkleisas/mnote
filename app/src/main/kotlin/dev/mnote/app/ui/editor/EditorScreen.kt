@@ -180,6 +180,7 @@ private fun EditorScreenContent(
                 showMath = true
             },
             onMove = viewModel::moveMathBlock,
+            onResize = viewModel::resizeMathBlock,
             onDelete = viewModel::deleteMathBlock
         ),
         geometryActions = GeometryActions(

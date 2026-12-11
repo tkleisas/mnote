@@ -15,6 +15,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -65,6 +66,8 @@ class MathBlockLayerTest {
             }
         }
 
+        composeTestRule.onNodeWithContentDescription("x^2").performClick()
+        composeTestRule.waitForIdle()
         composeTestRule.onNodeWithContentDescription("x^2").performClick()
 
         composeTestRule.runOnIdle {
@@ -163,6 +166,61 @@ class MathBlockLayerTest {
 
         composeTestRule.runOnIdle {
             assertEquals(block.id, deleted?.id)
+        }
+    }
+
+    @Test
+    fun moveModeDoesNotOpenTheEditor() {
+        var edits = 0
+        composeTestRule.setContent {
+            Box(modifier = Modifier.size(300.dp)) {
+                MathBlockLayer(
+                    blocks = listOf(block),
+                    pageScale = 1f,
+                    actions = MathBlockActions(onEdit = { edits++ }),
+                    interactive = true,
+                    interaction = MathBlockInteraction.MOVE
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithContentDescription("x^2").performClick()
+
+        composeTestRule.runOnIdle {
+            assertEquals(0, edits)
+        }
+    }
+
+    @Test
+    fun resizeHandleRequestsANewSize() {
+        var resizedWidth = -1f
+        var resizedHeight = -1f
+        composeTestRule.setContent {
+            Box(modifier = Modifier.size(300.dp)) {
+                MathBlockLayer(
+                    blocks = listOf(block),
+                    pageScale = 1f,
+                    actions = MathBlockActions(
+                        onResize = { _, _, _, width, height ->
+                            resizedWidth = width
+                            resizedHeight = height
+                        }
+                    ),
+                    interactive = true,
+                    interaction = MathBlockInteraction.EDIT
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithContentDescription("x^2").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("math-resize-math-1").performTouchInput {
+            swipe(center, center + Offset(40f, 0f))
+        }
+
+        composeTestRule.runOnIdle {
+            assertTrue(resizedWidth > block.width)
+            assertTrue(resizedHeight > block.height)
         }
     }
 

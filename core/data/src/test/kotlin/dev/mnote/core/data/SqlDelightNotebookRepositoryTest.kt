@@ -893,6 +893,7 @@ class SqlDelightNotebookRepositoryTest {
         }
     }
 
+    @Suppress("LongMethod")
     @Test
     fun `importing derived math remaps source ink ids`() = runTest {
         inMemoryDatabase().use { testDb ->
@@ -952,6 +953,19 @@ class SqlDelightNotebookRepositoryTest {
             val importedSource = importedPage.hiddenInkStrokes.single()
             assertEquals("ink-1", importedSource.id.value)
             assertEquals(setOf(importedSource.id), importedPage.mathBlocks.single().sourceIds)
+
+            val movedBlock = importedPage.mathBlocks.single().copy(x = 50f, y = 60f)
+            val movedSource = importedSource.copy(input = byteArrayOf(9, 9))
+            repository.updateMathBlockWithSource(
+                imported.firstPage.id,
+                movedBlock,
+                listOf(movedSource)
+            )
+
+            val movedPage = requireNotNull(repository.getPage(imported.firstPage.id))
+            assertEquals(50f, movedPage.mathBlocks.single().x)
+            assertContentEquals(byteArrayOf(9, 9), movedPage.hiddenInkStrokes.single().input)
+            assertEquals(emptyList(), movedPage.inkStrokes)
         }
     }
 

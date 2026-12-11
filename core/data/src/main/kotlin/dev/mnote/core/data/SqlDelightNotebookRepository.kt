@@ -374,6 +374,35 @@ class SqlDelightNotebookRepository(
         )
     }
 
+    override suspend fun updateMathBlockWithSource(pageId: PageId, block: MathBlock, sourceStrokes: List<InkStroke>) {
+        write {
+            val page = queries.selectPageById(pageId.value).executeAsOneOrNull() ?: return@write
+            val now = clock.instant().toEpochMilli()
+            database.transaction {
+                queries.updatePageItem(
+                    MathPayloadCodec.encode(block),
+                    block.x.toDouble(),
+                    block.y.toDouble(),
+                    (block.x + block.width).toDouble(),
+                    (block.y + block.height).toDouble(),
+                    pageId.value,
+                    block.id.value
+                )
+                sourceStrokes.forEach { stroke ->
+                    queries.updatePageItemPayload(
+                        InkPayloadCodec.encode(
+                            NewInkStroke(input = stroke.input, brush = stroke.brush)
+                        ),
+                        pageId.value,
+                        stroke.id.value
+                    )
+                }
+                queries.touchPage(now, pageId.value)
+                queries.touchNotebook(now, page.notebookId)
+            }
+        }
+    }
+
     override suspend fun updateMathBlock(pageId: PageId, block: MathBlock) {
         write {
             val page = queries.selectPageById(pageId.value).executeAsOneOrNull() ?: return@write
