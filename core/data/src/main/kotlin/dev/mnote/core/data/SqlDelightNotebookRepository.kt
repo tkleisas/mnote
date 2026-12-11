@@ -661,6 +661,21 @@ class SqlDelightNotebookRepository(
         return groupId
     }
 
+    override suspend fun updatePageItemZ(pageId: PageId, zByItem: Map<ItemId, Int>) {
+        if (zByItem.isEmpty()) return
+        write {
+            val page = queries.selectPageById(pageId.value).executeAsOneOrNull() ?: return@write
+            val now = clock.instant().toEpochMilli()
+            database.transaction {
+                zByItem.forEach { (itemId, z) ->
+                    queries.updatePageItemZ(z.toLong(), pageId.value, itemId.value)
+                }
+                queries.touchPage(now, pageId.value)
+                queries.touchNotebook(now, page.notebookId)
+            }
+        }
+    }
+
     override suspend fun updateItemGroups(pageId: PageId, groups: Map<ItemId, String?>) {
         if (groups.isEmpty()) return
         write {

@@ -45,6 +45,28 @@ class PlotStyleDialogTest {
     )
 
     @Test
+    fun zOrderButtonsInvokeCallbacks() {
+        var front = 0
+        var back = 0
+        composeTestRule.setContent {
+            PlotStyleDialog(
+                plot = plot,
+                onConfirm = {},
+                onDismiss = {},
+                onBringToFront = { front++ },
+                onSendToBack = { back++ }
+            )
+        }
+
+        composeTestRule.onNodeWithTag("plot-bring-front").performClick()
+        composeTestRule.onNodeWithTag("plot-send-back").performClick()
+        composeTestRule.runOnIdle {
+            assertEquals(1, front)
+            assertEquals(1, back)
+        }
+    }
+
+    @Test
     fun editsTitleAndSeriesColor() {
         var updated: PlotBlock? = null
         composeTestRule.setContent {

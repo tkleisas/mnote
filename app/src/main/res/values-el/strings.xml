@@ -289,6 +289,8 @@
     <string name="plot_camera_zoom">Ζουμ κάμερας</string>
     <string name="plot_apply_style">Εφαρμογή</string>
     <string name="plot_camera_reset">Επαναφορά κάμερας</string>
+    <string name="plot_bring_front">Μεταφορά μπροστά</string>
+    <string name="plot_send_back">Μεταφορά πίσω</string>
     <string name="delete_selection">Διαγραφή επιλογής</string>
     <string name="error_recognition">Δεν αναγνωρίστηκε καθαρό σχήμα. Δοκιμάστε γραμμή, ορθογώνιο ή έλλειψη.</string>
     <string name="zoom_in">Μεγέθυνση</string>

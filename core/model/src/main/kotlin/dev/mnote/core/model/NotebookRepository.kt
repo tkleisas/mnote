@@ -67,6 +67,9 @@ interface NotebookRepository {
     suspend fun updateItemGroups(pageId: PageId, groups: Map<ItemId, String?>): Unit =
         throw UnsupportedOperationException("This repository does not support groups")
 
+    suspend fun updatePageItemZ(pageId: PageId, zByItem: Map<ItemId, Int>): Unit =
+        throw UnsupportedOperationException("This repository does not support reordering")
+
     suspend fun updateImageBlock(pageId: PageId, image: ImageBlock): Unit =
         throw UnsupportedOperationException("This repository does not support image edits")
 

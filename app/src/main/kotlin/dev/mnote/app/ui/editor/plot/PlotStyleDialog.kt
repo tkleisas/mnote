@@ -55,7 +55,13 @@ private val PRESET_COLORS = listOf(
 )
 
 @Composable
-internal fun PlotStyleDialog(plot: PlotBlock, onConfirm: (PlotBlock) -> Unit, onDismiss: () -> Unit) {
+internal fun PlotStyleDialog(
+    plot: PlotBlock,
+    onConfirm: (PlotBlock) -> Unit,
+    onDismiss: () -> Unit,
+    onBringToFront: () -> Unit = {},
+    onSendToBack: () -> Unit = {}
+) {
     var draft by remember(plot.id) { mutableStateOf(plot) }
     val spec = draft.spec
     AlertDialog(
@@ -86,6 +92,20 @@ internal fun PlotStyleDialog(plot: PlotBlock, onConfirm: (PlotBlock) -> Unit, on
                         draft = draft.copy(style = draft.style.copy(showAxes = checked))
                     }
                 )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TextButton(
+                        onClick = onBringToFront,
+                        modifier = Modifier.testTag("plot-bring-front")
+                    ) {
+                        Text(stringResource(R.string.plot_bring_front))
+                    }
+                    TextButton(
+                        onClick = onSendToBack,
+                        modifier = Modifier.testTag("plot-send-back")
+                    ) {
+                        Text(stringResource(R.string.plot_send_back))
+                    }
+                }
                 ToggleRow(
                     label = stringResource(R.string.plot_show_grid),
                     checked = draft.style.showGrid,

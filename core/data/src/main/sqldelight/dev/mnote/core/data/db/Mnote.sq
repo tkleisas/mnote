@@ -135,6 +135,9 @@ UPDATE pageItem SET sourceIds = ? WHERE pageId = ? AND id = ?;
 updatePageItemGroup:
 UPDATE pageItem SET groupId = ? WHERE pageId = ? AND id = ?;
 
+updatePageItemZ:
+UPDATE pageItem SET z = ? WHERE pageId = ? AND id = ?;
+
 insertAsset:
 INSERT OR IGNORE INTO asset(
     id, sha256, mime, byteSize, relativePath, createdAt

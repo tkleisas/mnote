@@ -70,6 +70,11 @@ internal class PageEditApplier(private val repository: NotebookRepository) {
                 if (undo) edit.before else edit.after
             )
 
+            is PageEdit.ZOrderChanged -> repository.updatePageItemZ(
+                pageId,
+                if (undo) edit.before else edit.after
+            )
+
             is PageEdit.GroupsChanged -> repository.updateItemGroups(
                 pageId,
                 if (undo) edit.before else edit.after
@@ -161,6 +166,27 @@ internal class PageEditApplier(private val repository: NotebookRepository) {
             page.copy(
                 plots = page.plots.map { if (it.id == target.id) target else it }
                     .sortedBy { it.z }
+            )
+        }
+
+        is PageEdit.ZOrderChanged -> {
+            val zByItem = if (undo) edit.before else edit.after
+            page.copy(
+                inkStrokes = page.inkStrokes.map { stroke ->
+                    stroke.copy(z = zByItem[stroke.id] ?: stroke.z)
+                },
+                mathBlocks = page.mathBlocks.map { block ->
+                    block.copy(z = zByItem[block.id] ?: block.z)
+                },
+                shapes = page.shapes.map { shape ->
+                    shape.copy(z = zByItem[shape.id] ?: shape.z)
+                },
+                images = page.images.map { image ->
+                    image.copy(z = zByItem[image.id] ?: image.z)
+                },
+                plots = page.plots.map { plot ->
+                    plot.copy(z = zByItem[plot.id] ?: plot.z)
+                }
             )
         }
 
@@ -276,6 +302,7 @@ internal class PageEditApplier(private val repository: NotebookRepository) {
             is PageEdit.PlotAdded,
             is PageEdit.PlotRemoved,
             is PageEdit.PlotUpdated,
+            is PageEdit.ZOrderChanged,
             is PageEdit.GroupsChanged -> shapes
         }
 

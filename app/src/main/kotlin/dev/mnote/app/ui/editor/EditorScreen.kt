@@ -261,7 +261,9 @@ private fun EditorScreenContent(
                 viewModel.updatePlot(it)
                 editingPlotId = null
             },
-            onDismiss = { editingPlotId = null }
+            onDismiss = { editingPlotId = null },
+            onBringToFront = { viewModel.reorderPlot(editingPlot.id, toFront = true) },
+            onSendToBack = { viewModel.reorderPlot(editingPlot.id, toFront = false) }
         )
     }
 

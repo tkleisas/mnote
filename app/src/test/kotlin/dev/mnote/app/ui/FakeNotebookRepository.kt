@@ -358,6 +358,27 @@ class FakeNotebookRepository : NotebookRepository {
         return groupId
     }
 
+    override suspend fun updatePageItemZ(pageId: PageId, zByItem: Map<ItemId, Int>) {
+        val page = pages[pageId] ?: return
+        fun update(stroke: InkStroke) = stroke.copy(z = zByItem[stroke.id] ?: stroke.z)
+        fun updateMath(block: MathBlock) = block.copy(z = zByItem[block.id] ?: block.z)
+        fun updateShape(shape: GeometryShape) = shape.copy(z = zByItem[shape.id] ?: shape.z)
+        fun updateImage(image: ImageBlock) = image.copy(z = zByItem[image.id] ?: image.z)
+        fun updatePlot(plot: PlotBlock) = plot.copy(z = zByItem[plot.id] ?: plot.z)
+        pages[pageId] = page.copy(
+            inkStrokes = page.inkStrokes.map(::update),
+            mathBlocks = page.mathBlocks.map(::updateMath),
+            shapes = page.shapes.map(::updateShape),
+            images = page.images.map(::updateImage),
+            plots = page.plots.map(::updatePlot)
+        )
+        strokes[pageId] = strokes[pageId].orEmpty().map(::update).toMutableList()
+        mathBlocks[pageId] = mathBlocks[pageId].orEmpty().map(::updateMath).toMutableList()
+        shapes[pageId] = shapes[pageId].orEmpty().map(::updateShape).toMutableList()
+        images[pageId] = images[pageId].orEmpty().map(::updateImage).toMutableList()
+        plots[pageId] = plots[pageId].orEmpty().map(::updatePlot).toMutableList()
+    }
+
     override suspend fun updateItemGroups(pageId: PageId, groups: Map<ItemId, String?>) {
         val pageGroups = groupIds.getOrPut(pageId) { mutableMapOf() }
         groups.forEach { (itemId, groupId) ->

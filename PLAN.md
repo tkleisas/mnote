@@ -509,7 +509,7 @@ Plots are first-class page objects for 2D and 3D, not flattened images. See
 - [x] Sampling guards for empty/undefined ranges.
 - [ ] Plot creation flow from kernel results.
 - [x] Duplicate plots with undo.
-- [ ] Z-order actions for plots.
+- [x] Bring-to-front/send-to-back z-order actions for plots.
 - [ ] Derived plot updates and stale-result rules.
 - [ ] Sampling/triangle budgets, caching, and accessibility coverage.
 

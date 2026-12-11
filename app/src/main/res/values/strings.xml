@@ -289,6 +289,8 @@
     <string name="plot_camera_zoom">Camera zoom</string>
     <string name="plot_apply_style">Apply</string>
     <string name="plot_camera_reset">Reset camera</string>
+    <string name="plot_bring_front">Bring to front</string>
+    <string name="plot_send_back">Send to back</string>
     <string name="delete_selection">Delete selection</string>
     <string name="error_recognition">No clear shape was recognized. Try a line, rectangle, or ellipse.</string>
     <string name="zoom_in">Zoom in</string>

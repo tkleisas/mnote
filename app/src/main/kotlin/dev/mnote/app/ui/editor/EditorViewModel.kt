@@ -1634,6 +1634,65 @@ class EditorViewModel(
         }
     }
 
+    @Suppress("ReturnCount")
+    fun reorderPlot(plotId: ItemId, toFront: Boolean) {
+        val page = _state.value.page ?: return
+        val ordered = existingZOrder(page)
+        val target = ordered.firstOrNull { it.first == plotId } ?: return
+        val reordered = ordered.filterNot { it.first == plotId }.toMutableList()
+        if (toFront) reordered += target else reordered.add(0, target)
+        val before = ordered.associate { it.first to it.second }
+        val after = reordered.withIndex().associate { (index, item) -> item.first to index }
+        val changedBefore = after.filter { (id, z) -> before[id] != z }
+            .mapValues { (id, _) -> before.getValue(id) }
+        val changedAfter = after.filter { (id, z) -> before[id] != z }
+        if (changedAfter.isEmpty()) return
+
+        _state.update { current ->
+            if (current.page?.id != page.id) return@update current
+            current.copy(
+                page = current.page.withZOrder(after),
+                inkHistoryRevision = current.inkHistoryRevision + 1
+            )
+        }
+        viewModelScope.launch {
+            runCatching { repository.updatePageItemZ(page.id, changedAfter) }
+                .onSuccess {
+                    historyMutex.withLock {
+                        if (_state.value.page?.id == page.id) {
+                            history.record(PageEdit.ZOrderChanged(changedBefore, changedAfter))
+                            syncHistoryState()
+                        }
+                    }
+                    invalidateThumbnail(page.id)
+                    presentation.notifyContentChanged()
+                }
+                .onFailure { error ->
+                    logger.error("Failed to reorder plot", error)
+                    _state.update { current ->
+                        if (current.page?.id != page.id) return@update current
+                        current.copy(page = page, error = EditorError.SAVE_FAILED)
+                    }
+                }
+        }
+    }
+
+    private fun existingZOrder(page: Page): List<Pair<ItemId, Int>> = buildList {
+        page.inkStrokes.forEach { add(it.id to it.z) }
+        page.mathBlocks.forEach { add(it.id to it.z) }
+        page.shapes.forEach { add(it.id to it.z) }
+        page.images.forEach { add(it.id to it.z) }
+        page.plots.forEach { add(it.id to it.z) }
+    }.sortedBy { it.second }
+
+    private fun Page.withZOrder(zByItem: Map<ItemId, Int>): Page = copy(
+        inkStrokes = inkStrokes.map { it.copy(z = zByItem[it.id] ?: it.z) },
+        mathBlocks = mathBlocks.map { it.copy(z = zByItem[it.id] ?: it.z) },
+        shapes = shapes.map { it.copy(z = zByItem[it.id] ?: it.z) },
+        images = images.map { it.copy(z = zByItem[it.id] ?: it.z) },
+        plots = plots.map { it.copy(z = zByItem[it.id] ?: it.z) }
+    )
+
     fun duplicatePlotBlock(plot: PlotBlock) {
         val page = _state.value.page ?: return
         val offset = PLOT_DUPLICATE_OFFSET_PT

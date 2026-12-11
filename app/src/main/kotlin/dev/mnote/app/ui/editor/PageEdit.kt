@@ -28,6 +28,8 @@ internal sealed interface PageEdit {
 
     data class PlotUpdated(val before: PlotBlock, val after: PlotBlock) : PageEdit
 
+    data class ZOrderChanged(val before: Map<ItemId, Int>, val after: Map<ItemId, Int>) : PageEdit
+
     data class GroupsChanged(val before: Map<ItemId, String?>, val after: Map<ItemId, String?>) : PageEdit
 
     data class FormulaApproval(val removedStrokes: List<InkStroke>, val mathBlock: MathBlock) : PageEdit

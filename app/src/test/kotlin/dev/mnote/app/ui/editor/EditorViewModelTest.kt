@@ -467,6 +467,66 @@ class EditorViewModelTest {
         assertEquals(1, viewModel.state.value.page?.plots?.size)
     }
 
+    @Test
+    fun `plot z-order actions are undoable`() = runTest {
+        val repository = FakeNotebookRepository()
+        val now = Instant.EPOCH
+        val notebook = Notebook(
+            id = NotebookId("z-notebook"),
+            title = "Z",
+            pageSpec = PageSpec.A4_PORTRAIT,
+            defaultTemplate = PageTemplate.BLANK,
+            createdAt = now,
+            updatedAt = now
+        )
+        val spec = dev.mnote.core.model.PlotSpec.Curve2D(
+            expressionLatex = "x",
+            xMin = 0.0,
+            xMax = 1.0,
+            series = listOf(
+                dev.mnote.core.model.PlotCurve2D(
+                    label = "x",
+                    points = listOf(
+                        dev.mnote.core.model.PlotPoint2D(0.0, 0.0),
+                        dev.mnote.core.model.PlotPoint2D(1.0, 1.0)
+                    )
+                )
+            )
+        )
+        val first = dev.mnote.core.model.PlotBlock(
+            id = ItemId("plot-z-1"),
+            z = 0,
+            x = 0f,
+            y = 0f,
+            width = 100f,
+            height = 80f,
+            spec = spec,
+            style = dev.mnote.core.model.PlotStyle(),
+            createdAt = now
+        )
+        val second = first.copy(id = ItemId("plot-z-2"), z = 1, x = 110f)
+        val page = Page(
+            id = PageId("z-page"),
+            notebookId = notebook.id,
+            position = 0,
+            spec = PageSpec.A4_PORTRAIT,
+            background = PageTemplate.BLANK,
+            notes = "",
+            inkStrokes = emptyList(),
+            plots = listOf(first, second)
+        )
+        val imported = repository.importNotebook(NotebookArchive(notebook, listOf(page)))
+        val viewModel = EditorViewModel(imported.notebook.id, repository)
+        val plotId = requireNotNull(viewModel.state.value.page?.plots?.first()).id
+
+        viewModel.reorderPlot(plotId, toFront = true)
+        assertEquals(1, viewModel.state.value.page?.plots?.first { it.id == plotId }?.z)
+        viewModel.undo()
+        assertEquals(0, viewModel.state.value.page?.plots?.first { it.id == plotId }?.z)
+        viewModel.reorderPlot(plotId, toFront = false)
+        assertEquals(0, viewModel.state.value.page?.plots?.first { it.id == plotId }?.z)
+    }
+
     @Suppress("LongMethod")
     @Test
     fun `mixed lasso transforms are applied and undone as one edit`() = runTest {
