@@ -260,6 +260,7 @@
     <string name="ungroup_selection">Αποομαδοποίηση</string>
     <string name="plot_content_description">Γράφημα</string>
     <string name="plot_style">Στυλ γραφήματος</string>
+    <string name="plot_duplicate">Διπλότυπο γραφήματος</string>
     <string name="plot_delete">Διαγραφή γραφήματος</string>
     <string name="plot_resize">Αλλαγή μεγέθους γραφήματος</string>
     <string name="plot_rotate">Περιστροφή γραφήματος</string>

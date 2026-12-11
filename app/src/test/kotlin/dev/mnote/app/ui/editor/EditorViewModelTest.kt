@@ -459,6 +459,12 @@ class EditorViewModelTest {
         )
         assertEquals(1, viewModel.state.value.page?.plots?.size)
         assertTrue(viewModel.state.value.canUndo)
+
+        val inserted = requireNotNull(viewModel.state.value.page?.plots?.single())
+        viewModel.duplicatePlotBlock(inserted)
+        assertEquals(2, viewModel.state.value.page?.plots?.size)
+        viewModel.undo()
+        assertEquals(1, viewModel.state.value.page?.plots?.size)
     }
 
     @Suppress("LongMethod")

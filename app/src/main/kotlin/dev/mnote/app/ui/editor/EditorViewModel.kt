@@ -1634,6 +1634,28 @@ class EditorViewModel(
         }
     }
 
+    fun duplicatePlotBlock(plot: PlotBlock) {
+        val page = _state.value.page ?: return
+        val offset = PLOT_DUPLICATE_OFFSET_PT
+        val duplicate = NewPlotBlock(
+            x = (plot.x + offset).coerceIn(
+                0f,
+                (page.spec.widthPt - plot.width).coerceAtLeast(0f)
+            ),
+            y = (plot.y + offset).coerceIn(
+                0f,
+                (page.spec.heightPt - plot.height).coerceAtLeast(0f)
+            ),
+            width = plot.width,
+            height = plot.height,
+            spec = plot.spec,
+            style = plot.style,
+            sourceMathId = plot.sourceMathId,
+            sourceRevision = plot.sourceRevision
+        )
+        insertPlot(duplicate)
+    }
+
     @Suppress("ReturnCount")
     fun updatePlot(updated: PlotBlock) {
         val page = _state.value.page ?: return
@@ -1996,6 +2018,7 @@ class EditorViewModel(
         private const val IMAGE_MIN_HEIGHT_PT = 16f
         private const val PLOT_MIN_WIDTH_PT = 48f
         private const val PLOT_MIN_HEIGHT_PT = 32f
+        private const val PLOT_DUPLICATE_OFFSET_PT = 12f
         private const val FULL_ROTATION_DEGREES = 360f
         private const val FORMULA_IDLE_MS = 900L
         private const val FORMULA_MERGE_MARGIN_PT = 16f

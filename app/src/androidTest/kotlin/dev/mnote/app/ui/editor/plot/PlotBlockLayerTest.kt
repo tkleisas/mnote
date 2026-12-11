@@ -167,6 +167,26 @@ class PlotBlockLayerTest {
     }
 
     @Test
+    fun duplicateControlRequestsAPlotCopy() {
+        var duplicated: PlotBlock? = null
+        composeTestRule.setContent {
+            Box(modifier = Modifier.size(300.dp)) {
+                PlotBlockLayer(
+                    plots = listOf(plot),
+                    pageScale = 1f,
+                    actions = PlotBlockActions(onDuplicate = { duplicated = it }),
+                    interactive = true
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithTag("plot-content-plot-1").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("plot-duplicate-plot-1").performClick()
+        composeTestRule.runOnIdle { assertEquals(plot.id, duplicated?.id) }
+    }
+
+    @Test
     fun styleControlRequestsThePlotStyleEditor() {
         var styled: PlotBlock? = null
         composeTestRule.setContent {

@@ -146,6 +146,7 @@ private fun PlotBlockBox(
     val plotLabel = stringResource(R.string.plot_content_description)
     val deleteLabel = stringResource(R.string.plot_delete)
     val styleLabel = stringResource(R.string.plot_style)
+    val duplicateLabel = stringResource(R.string.plot_duplicate)
     val resizeLabel = stringResource(R.string.plot_resize)
     val rotateLabel = stringResource(R.string.plot_rotate)
     val resetRotationLabel = stringResource(R.string.plot_reset_rotation)
@@ -311,6 +312,32 @@ private fun PlotBlockBox(
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Text("🎨", color = MaterialTheme.colorScheme.onSecondaryContainer)
+                }
+            }
+            val duplicateHalf = with(density) { 14.dp.toPx() }
+            Surface(
+                modifier = Modifier
+                    .offset {
+                        IntOffset(
+                            x = (
+                                plot.x * pageScale +
+                                    dragOffset.x +
+                                    displayWidth * pageScale
+                                ).roundToInt() - (duplicateHalf * 4).roundToInt(),
+                            y = (plot.y * pageScale + dragOffset.y).roundToInt()
+                        )
+                    }
+                    .size(28.dp)
+                    .clip(CircleShape)
+                    .testTag("plot-duplicate-${plot.id.value}")
+                    .clickable { actions.onDuplicate(plot) }
+                    .semantics { contentDescription = duplicateLabel },
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.secondaryContainer,
+                tonalElevation = 2.dp
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Text("⧉", color = MaterialTheme.colorScheme.onSecondaryContainer)
                 }
             }
             val deleteHalf = with(density) { 12.dp.toPx() }

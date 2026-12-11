@@ -16,7 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   optional titles.
 - Plot style editor with per-series colors and line width, axes/grid toggles,
   surface color/opacity/wireframe, and 3D camera yaw/pitch/zoom with reset.
-- Plot insertion and style changes are undoable.
+- Plot insertion, duplication, and style changes are undoable.
 
 ## [0.20.0-beta1] - 2026-12-11
 

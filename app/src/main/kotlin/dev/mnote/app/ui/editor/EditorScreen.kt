@@ -192,7 +192,8 @@ private fun EditorScreenContent(
             onResize = viewModel::resizePlotBlock,
             onRotate = viewModel::rotatePlotBlock,
             onDelete = viewModel::deletePlotBlock,
-            onEditStyle = { editingPlotId = it.id.value }
+            onEditStyle = { editingPlotId = it.id.value },
+            onDuplicate = viewModel::duplicatePlotBlock
         ),
         mathActions = MathBlockActions(
             onEdit = {
