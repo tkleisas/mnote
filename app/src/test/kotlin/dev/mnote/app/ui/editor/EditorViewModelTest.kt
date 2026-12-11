@@ -371,6 +371,75 @@ class EditorViewModelTest {
 
     @Suppress("LongMethod")
     @Test
+    fun `plot objects can be transformed and deleted with undo`() = runTest {
+        val repository = FakeNotebookRepository()
+        val now = Instant.EPOCH
+        val notebook = Notebook(
+            id = NotebookId("plot-notebook"),
+            title = "Plots",
+            pageSpec = PageSpec.A4_PORTRAIT,
+            defaultTemplate = PageTemplate.BLANK,
+            createdAt = now,
+            updatedAt = now
+        )
+        val plot = dev.mnote.core.model.PlotBlock(
+            id = ItemId("plot-1"),
+            z = 0,
+            x = 10f,
+            y = 20f,
+            width = 180f,
+            height = 100f,
+            spec = dev.mnote.core.model.PlotSpec.Curve2D(
+                expressionLatex = "x^2",
+                xMin = 0.0,
+                xMax = 2.0,
+                series = listOf(
+                    dev.mnote.core.model.PlotCurve2D(
+                        label = "x^2",
+                        points = listOf(
+                            dev.mnote.core.model.PlotPoint2D(0.0, 0.0),
+                            dev.mnote.core.model.PlotPoint2D(1.0, 1.0),
+                            dev.mnote.core.model.PlotPoint2D(2.0, 4.0)
+                        )
+                    )
+                )
+            ),
+            style = dev.mnote.core.model.PlotStyle(title = "Parabola"),
+            createdAt = now
+        )
+        val page = Page(
+            id = PageId("plot-page"),
+            notebookId = notebook.id,
+            position = 0,
+            spec = PageSpec.A4_PORTRAIT,
+            background = PageTemplate.BLANK,
+            notes = "",
+            inkStrokes = emptyList(),
+            plots = listOf(plot)
+        )
+        val imported = repository.importNotebook(NotebookArchive(notebook, listOf(page)))
+        val viewModel = EditorViewModel(imported.notebook.id, repository)
+        val loaded = requireNotNull(viewModel.state.value.page?.plots?.single())
+
+        viewModel.movePlotBlock(loaded.id, 40f, 50f)
+        assertEquals(40f, viewModel.state.value.page?.plots?.single()?.x)
+        viewModel.resizePlotBlock(loaded.id, 40f, 50f, 120f, 80f)
+        assertEquals(120f, viewModel.state.value.page?.plots?.single()?.width)
+        viewModel.rotatePlotBlock(loaded.id, 45f)
+        assertEquals(45f, viewModel.state.value.page?.plots?.single()?.rotationDegrees)
+
+        viewModel.deletePlotBlock(requireNotNull(viewModel.state.value.page?.plots?.single()))
+        assertTrue(viewModel.state.value.page?.plots.isNullOrEmpty())
+        viewModel.undo()
+        val restored = requireNotNull(viewModel.state.value.page?.plots?.single())
+        assertEquals(45f, restored.rotationDegrees)
+        assertEquals(120f, restored.width)
+        viewModel.redo()
+        assertTrue(viewModel.state.value.page?.plots.isNullOrEmpty())
+    }
+
+    @Suppress("LongMethod")
+    @Test
     fun `mixed lasso transforms are applied and undone as one edit`() = runTest {
         val repository = FakeNotebookRepository()
         val now = Instant.EPOCH

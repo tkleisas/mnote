@@ -8,6 +8,7 @@ import dev.mnote.core.model.MathBlock
 import dev.mnote.core.model.NewGeometryShape
 import dev.mnote.core.model.NewInkStroke
 import dev.mnote.core.model.NewMathBlock
+import dev.mnote.core.model.NewPlotBlock
 import dev.mnote.core.model.Notebook
 import dev.mnote.core.model.NotebookArchive
 import dev.mnote.core.model.NotebookId
@@ -19,6 +20,7 @@ import dev.mnote.core.model.PageId
 import dev.mnote.core.model.PageSpec
 import dev.mnote.core.model.PageSummary
 import dev.mnote.core.model.PageTemplate
+import dev.mnote.core.model.PlotBlock
 import java.time.Instant
 
 class FakeNotebookRepository : NotebookRepository {
@@ -28,6 +30,7 @@ class FakeNotebookRepository : NotebookRepository {
     private val mathBlocks = mutableMapOf<PageId, MutableList<MathBlock>>()
     private val shapes = mutableMapOf<PageId, MutableList<GeometryShape>>()
     private val images = mutableMapOf<PageId, MutableList<ImageBlock>>()
+    private val plots = mutableMapOf<PageId, MutableList<PlotBlock>>()
     private val groupIds = mutableMapOf<PageId, MutableMap<ItemId, String>>()
     private var nextId = 0
 
@@ -158,6 +161,9 @@ class FakeNotebookRepository : NotebookRepository {
         images[duplicate.id] = images[pageId].orEmpty().map { image ->
             image.copy(id = ItemId(id("image")))
         }.toMutableList()
+        plots[duplicate.id] = plots[pageId].orEmpty().map { plot ->
+            plot.copy(id = ItemId(id("plot")))
+        }.toMutableList()
         groupIds[duplicate.id] = mutableMapOf()
         return duplicate
     }
@@ -172,6 +178,7 @@ class FakeNotebookRepository : NotebookRepository {
         mathBlocks.remove(pageId)
         shapes.remove(pageId)
         images.remove(pageId)
+        plots.remove(pageId)
         groupIds.remove(pageId)
         ordered.filterNot { it.id == pageId }.forEachIndexed { index, item ->
             pages[item.id] = item.copy(position = index)
@@ -309,6 +316,42 @@ class FakeNotebookRepository : NotebookRepository {
         return saved
     }
 
+    override suspend fun appendPlotBlock(pageId: PageId, plot: NewPlotBlock): PlotBlock {
+        val list = plots.getOrPut(pageId) { mutableListOf() }
+        val saved = PlotBlock(
+            id = ItemId(id("plot")),
+            z = list.size,
+            x = plot.x,
+            y = plot.y,
+            width = plot.width,
+            height = plot.height,
+            spec = plot.spec,
+            style = plot.style,
+            createdAt = Instant.parse("2026-12-08T10:04:00Z"),
+            sourceMathId = plot.sourceMathId,
+            sourceRevision = plot.sourceRevision
+        )
+        list += saved
+        return saved
+    }
+
+    override suspend fun updatePlotBlock(pageId: PageId, plot: PlotBlock) {
+        val list = plots[pageId] ?: return
+        val index = list.indexOfFirst { it.id == plot.id }
+        if (index >= 0) list[index] = plot
+    }
+
+    override suspend fun deletePlotBlock(pageId: PageId, plotId: ItemId) {
+        plots[pageId]?.removeAll { it.id == plotId }
+    }
+
+    override suspend fun restorePlotBlock(pageId: PageId, plot: PlotBlock) {
+        val list = plots.getOrPut(pageId) { mutableListOf() }
+        list.removeAll { it.id == plot.id }
+        list += plot
+        list.sortBy { it.z }
+    }
+
     override suspend fun groupPageItems(pageId: PageId, itemIds: Set<ItemId>): String {
         val groupId = id("group")
         updateItemGroups(pageId, itemIds.associateWith { groupId })
@@ -389,6 +432,9 @@ class FakeNotebookRepository : NotebookRepository {
             images[page.id] = source.images.map { image ->
                 image.copy(id = ItemId(id("image")))
             }.toMutableList()
+            plots[page.id] = source.plots.map { plot ->
+                plot.copy(id = ItemId(id("plot")))
+            }.toMutableList()
             groupIds[page.id] = mutableMapOf()
             page
         }
@@ -414,6 +460,7 @@ class FakeNotebookRepository : NotebookRepository {
                 mathBlocks.remove(it.id)
                 shapes.remove(it.id)
                 images.remove(it.id)
+                plots.remove(it.id)
                 groupIds.remove(it.id)
             }
     }
@@ -428,6 +475,7 @@ class FakeNotebookRepository : NotebookRepository {
         mathBlocks = this@FakeNotebookRepository.mathBlocks[id].orEmpty(),
         shapes = this@FakeNotebookRepository.shapes[id].orEmpty(),
         images = this@FakeNotebookRepository.images[id].orEmpty(),
+        plots = this@FakeNotebookRepository.plots[id].orEmpty(),
         groupIds = this@FakeNotebookRepository.groupIds[id].orEmpty()
     )
 

@@ -15,6 +15,15 @@ import dev.mnote.core.model.Page
 import dev.mnote.core.model.PageId
 import dev.mnote.core.model.PageSpec
 import dev.mnote.core.model.PageTemplate
+import dev.mnote.core.model.PlotBlock
+import dev.mnote.core.model.PlotCamera3D
+import dev.mnote.core.model.PlotCurve2D
+import dev.mnote.core.model.PlotDash
+import dev.mnote.core.model.PlotPoint2D
+import dev.mnote.core.model.PlotSeriesStyle
+import dev.mnote.core.model.PlotSpec
+import dev.mnote.core.model.PlotStyle
+import dev.mnote.core.model.PlotSurfaceStyle
 import java.time.Instant
 
 internal fun NotebookRow.toDomain(): Notebook = Notebook(
@@ -38,7 +47,8 @@ internal fun PageRow.toDomain(items: List<PageItemRow>, imageAssets: ImageAssetS
             item.kind == INK_ITEM_KIND ||
                 item.kind == MATH_ITEM_KIND ||
                 item.kind == GEOMETRY_ITEM_KIND ||
-                item.kind == IMAGE_ITEM_KIND
+                item.kind == IMAGE_ITEM_KIND ||
+                item.kind == PLOT_ITEM_KIND
         ) { "Unsupported page item kind: ${item.kind}" }
     }
     val inkRows = items.filter { it.kind == INK_ITEM_KIND }
@@ -47,6 +57,7 @@ internal fun PageRow.toDomain(items: List<PageItemRow>, imageAssets: ImageAssetS
     val math = items.filter { it.kind == MATH_ITEM_KIND }.map { it.toMathBlock() }
     val shapes = items.filter { it.kind == GEOMETRY_ITEM_KIND }.map { it.toGeometryShape() }
     val images = items.filter { it.kind == IMAGE_ITEM_KIND }.map { it.toImageBlock(imageAssets) }
+    val plots = items.filter { it.kind == PLOT_ITEM_KIND }.map { it.toPlotBlock() }
     val groupIds = items.mapNotNull { item ->
         item.groupId?.let { ItemId(item.id) to it }
     }.toMap()
@@ -61,6 +72,7 @@ internal fun PageRow.toDomain(items: List<PageItemRow>, imageAssets: ImageAssetS
         mathBlocks = math,
         shapes = shapes,
         images = images,
+        plots = plots,
         hiddenInkStrokes = hiddenStrokes,
         groupIds = groupIds
     )
@@ -110,6 +122,24 @@ internal fun PageItemRow.toGeometryShape(): GeometryShape {
         text = decoded.text,
         createdAt = Instant.ofEpochMilli(createdAt),
         rotationDegrees = decoded.rotationDegrees
+    )
+}
+
+internal fun PageItemRow.toPlotBlock(): PlotBlock {
+    val decoded = PlotPayloadCodec.decode(payload)
+    return PlotBlock(
+        id = ItemId(id),
+        z = z.toInt(),
+        x = decoded.x,
+        y = decoded.y,
+        width = decoded.width,
+        height = decoded.height,
+        spec = decoded.spec,
+        style = decoded.style,
+        createdAt = Instant.ofEpochMilli(createdAt),
+        rotationDegrees = decoded.rotationDegrees,
+        sourceMathId = decoded.sourceMathId,
+        sourceRevision = decoded.sourceRevision
     )
 }
 

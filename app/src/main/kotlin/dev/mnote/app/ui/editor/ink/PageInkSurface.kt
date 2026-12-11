@@ -98,6 +98,7 @@ internal fun PageInkSurface(
                     mathActions = options.mathActions,
                     geometryActions = options.geometryActions,
                     imageActions = options.imageActions,
+                    plotActions = options.plotActions,
                     snapEnabled = options.snapEnabled,
                     fillShapes = options.fillShapes,
                     showMeasurements = options.showMeasurements,

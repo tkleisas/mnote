@@ -258,6 +258,11 @@
     <string name="recognize_selection">Recognize</string>
     <string name="group_selection">Group selection</string>
     <string name="ungroup_selection">Ungroup</string>
+    <string name="plot_content_description">Plot</string>
+    <string name="plot_delete">Delete plot</string>
+    <string name="plot_resize">Resize plot</string>
+    <string name="plot_rotate">Rotate plot</string>
+    <string name="plot_reset_rotation">Reset plot rotation</string>
     <string name="delete_selection">Delete selection</string>
     <string name="error_recognition">No clear shape was recognized. Try a line, rectangle, or ellipse.</string>
     <string name="zoom_in">Zoom in</string>

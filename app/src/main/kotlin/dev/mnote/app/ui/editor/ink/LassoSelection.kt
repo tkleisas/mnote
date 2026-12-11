@@ -8,10 +8,12 @@ internal data class LassoSelection(
     val bounds: PageBounds,
     val mathIds: Set<ItemId> = emptySet(),
     val imageIds: Set<ItemId> = emptySet(),
-    val shapeIds: Set<ItemId> = emptySet()
+    val shapeIds: Set<ItemId> = emptySet(),
+    val plotIds: Set<ItemId> = emptySet()
 ) {
     val hasNonInkObjects: Boolean
-        get() = mathIds.isNotEmpty() || imageIds.isNotEmpty() || shapeIds.isNotEmpty()
+        get() = mathIds.isNotEmpty() || imageIds.isNotEmpty() ||
+            shapeIds.isNotEmpty() || plotIds.isNotEmpty()
 
     val isEmpty: Boolean
         get() = indices.isEmpty() && !hasNonInkObjects

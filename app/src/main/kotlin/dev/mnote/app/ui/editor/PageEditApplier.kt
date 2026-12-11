@@ -53,6 +53,23 @@ internal class PageEditApplier(private val repository: NotebookRepository) {
                 if (undo) edit.before else edit.after
             )
 
+            is PageEdit.PlotAdded -> if (undo) {
+                repository.deletePlotBlock(pageId, edit.plot.id)
+            } else {
+                repository.restorePlotBlock(pageId, edit.plot)
+            }
+
+            is PageEdit.PlotRemoved -> if (undo) {
+                repository.restorePlotBlock(pageId, edit.plot)
+            } else {
+                repository.deletePlotBlock(pageId, edit.plot.id)
+            }
+
+            is PageEdit.PlotUpdated -> repository.updatePlotBlock(
+                pageId,
+                if (undo) edit.before else edit.after
+            )
+
             is PageEdit.GroupsChanged -> repository.updateItemGroups(
                 pageId,
                 if (undo) edit.before else edit.after
@@ -123,6 +140,26 @@ internal class PageEditApplier(private val repository: NotebookRepository) {
             val target = if (undo) edit.before else edit.after
             page.copy(
                 images = page.images.map { if (it.id == target.id) target else it }
+                    .sortedBy { it.z }
+            )
+        }
+
+        is PageEdit.PlotAdded -> if (undo) {
+            page.copy(plots = page.plots.filterNot { it.id == edit.plot.id })
+        } else {
+            page.copy(plots = (page.plots + edit.plot).distinctBy { it.id }.sortedBy { it.z })
+        }
+
+        is PageEdit.PlotRemoved -> if (undo) {
+            page.copy(plots = (page.plots + edit.plot).distinctBy { it.id }.sortedBy { it.z })
+        } else {
+            page.copy(plots = page.plots.filterNot { it.id == edit.plot.id })
+        }
+
+        is PageEdit.PlotUpdated -> {
+            val target = if (undo) edit.before else edit.after
+            page.copy(
+                plots = page.plots.map { if (it.id == target.id) target else it }
                     .sortedBy { it.z }
             )
         }
@@ -236,6 +273,9 @@ internal class PageEditApplier(private val repository: NotebookRepository) {
             is PageEdit.ImageAdded,
             is PageEdit.ImageRemoved,
             is PageEdit.ImageUpdated,
+            is PageEdit.PlotAdded,
+            is PageEdit.PlotRemoved,
+            is PageEdit.PlotUpdated,
             is PageEdit.GroupsChanged -> shapes
         }
 

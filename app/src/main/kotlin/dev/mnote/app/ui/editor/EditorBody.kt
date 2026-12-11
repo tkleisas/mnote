@@ -123,6 +123,7 @@ internal fun EditorBody(
                     mathActions = pageActions.math,
                     geometryActions = pageActions.geometry,
                     imageActions = pageActions.image,
+                    plotActions = pageActions.plot,
                     snapEnabled = state.snapEnabled,
                     fillShapes = state.fillShapes,
                     showMeasurements = state.showMeasurements,

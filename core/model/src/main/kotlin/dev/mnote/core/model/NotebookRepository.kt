@@ -76,6 +76,18 @@ interface NotebookRepository {
     suspend fun restoreImageBlock(pageId: PageId, image: ImageBlock): Unit =
         throw UnsupportedOperationException("This repository does not support image edits")
 
+    suspend fun appendPlotBlock(pageId: PageId, plot: NewPlotBlock): PlotBlock =
+        throw UnsupportedOperationException("This repository does not support plots")
+
+    suspend fun updatePlotBlock(pageId: PageId, plot: PlotBlock): Unit =
+        throw UnsupportedOperationException("This repository does not support plots")
+
+    suspend fun deletePlotBlock(pageId: PageId, plotId: ItemId): Unit =
+        throw UnsupportedOperationException("This repository does not support plots")
+
+    suspend fun restorePlotBlock(pageId: PageId, plot: PlotBlock): Unit =
+        throw UnsupportedOperationException("This repository does not support plots")
+
     suspend fun deleteGeometryShapes(pageId: PageId, shapeIds: Set<ItemId>)
 
     suspend fun restoreGeometryShapes(pageId: PageId, shapes: List<GeometryShape>)

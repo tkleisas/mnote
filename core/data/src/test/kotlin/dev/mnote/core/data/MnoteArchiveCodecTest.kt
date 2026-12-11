@@ -89,6 +89,30 @@ class MnoteArchiveCodecTest {
             createdAt = now,
             rotationDegrees = 15f
         )
+        val plot = dev.mnote.core.model.PlotBlock(
+            id = ItemId("plot-1"),
+            z = 4,
+            x = 10f,
+            y = 20f,
+            width = 180f,
+            height = 100f,
+            spec = dev.mnote.core.model.PlotSpec.Curve2D(
+                expressionLatex = "x^2",
+                xMin = 0.0,
+                xMax = 2.0,
+                series = listOf(
+                    dev.mnote.core.model.PlotCurve2D(
+                        label = "x^2",
+                        points = listOf(
+                            dev.mnote.core.model.PlotPoint2D(0.0, 0.0),
+                            dev.mnote.core.model.PlotPoint2D(2.0, 4.0)
+                        )
+                    )
+                )
+            ),
+            style = dev.mnote.core.model.PlotStyle(title = "Parabola"),
+            createdAt = now
+        )
         val page = Page(
             id = PageId("page-1"),
             notebookId = notebook.id,
@@ -100,6 +124,7 @@ class MnoteArchiveCodecTest {
             mathBlocks = listOf(math),
             shapes = listOf(shape),
             images = listOf(image),
+            plots = listOf(plot),
             groupIds = mapOf(ink.id to "group-1", image.id to "group-1")
         )
         return NotebookArchive(notebook, listOf(page))
@@ -129,6 +154,8 @@ class MnoteArchiveCodecTest {
         assertEquals(15f, page.images.single().rotationDegrees)
         assertEquals("group-1", page.groupIds[ItemId("ink-1")])
         assertEquals("group-1", page.groupIds[ItemId("image-1")])
+        assertEquals("x^2", page.plots.single().spec.expressionLatex)
+        assertEquals("Parabola", page.plots.single().style.title)
     }
 
     @Test
@@ -147,7 +174,7 @@ class MnoteArchiveCodecTest {
         assertFalse(pageJson.contains("\"png\""))
         assertTrue(pageJson.contains("\"asset\""))
         assertTrue(
-            entries.getValue("manifest.json").toString(Charsets.UTF_8).contains("\"version\":4")
+            entries.getValue("manifest.json").toString(Charsets.UTF_8).contains("\"version\":5")
         )
 
         val decoded = MnoteArchiveCodec.decodeFrom(ByteArrayInputStream(encoded))

@@ -1,7 +1,9 @@
 # Plot objects: 2D and 3D
 
-Status: design note. The kernel can already carry sampled 2D/3D plot data; the
-page object and renderer are not implemented yet.
+Status: first implementation slice. `PlotBlock`, persistence, archive v5,
+2D vector rendering, projected 3D surface rendering, pointer manipulation, and
+lasso/group transforms are implemented. Style editing and 3D camera controls
+are next.
 
 ## Decision
 

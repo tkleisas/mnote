@@ -41,6 +41,7 @@ import dev.mnote.core.model.NotebookRepository
 import dev.mnote.core.model.Page
 import dev.mnote.core.model.PageId
 import dev.mnote.core.model.PageSummary
+import dev.mnote.core.model.PlotBlock
 import dev.mnote.present.server.PresentationPageState
 import dev.mnote.present.server.PresentationScreenMode
 import dev.mnote.present.server.PresentationSnapshot
@@ -1341,6 +1342,18 @@ class EditorViewModel(
                 rotationDegrees = normalizeDegrees(image.rotationDegrees + degrees)
             )
         }
+        val plotsBefore = page.plots.filter { it.id in selection.plotIds }
+        val plotsAfter = plotsBefore.map { plot ->
+            val plotCenterX = plot.x + plot.width / 2f
+            val plotCenterY = plot.y + plot.height / 2f
+            val newCenterX = rotateX(plotCenterX, plotCenterY, centerX, centerY, degrees) + clampedDx
+            val newCenterY = rotateY(plotCenterX, plotCenterY, centerX, centerY, degrees) + clampedDy
+            plot.copy(
+                x = newCenterX - plot.width / 2f,
+                y = newCenterY - plot.height / 2f,
+                rotationDegrees = normalizeDegrees(plot.rotationDegrees + degrees)
+            )
+        }
         val shapesBefore = page.shapes.filter { it.id in selection.shapeIds }
         val shapesAfter = shapesBefore.map { shape ->
             shape.copy(
@@ -1369,6 +1382,9 @@ class EditorViewModel(
                     shapes = current.page.shapes.map { shape ->
                         shapesAfter.firstOrNull { it.id == shape.id } ?: shape
                     },
+                    plots = current.page.plots.map { plot ->
+                        plotsAfter.firstOrNull { it.id == plot.id } ?: plot
+                    },
                     hiddenInkStrokes = current.page.hiddenInkStrokes.map { stroke ->
                         mathTransforms.flatMap { it.sourcesAfter }
                             .firstOrNull { it.id == stroke.id } ?: stroke
@@ -1389,6 +1405,9 @@ class EditorViewModel(
             shapesBefore.forEachIndexed { index, shape ->
                 add(PageEdit.ShapeUpdated(shape, shapesAfter[index]))
             }
+            plotsBefore.forEachIndexed { index, plot ->
+                add(PageEdit.PlotUpdated(plot, plotsAfter[index]))
+            }
         }
         val historyEdit = when {
             edits.isEmpty() -> return
@@ -1406,6 +1425,7 @@ class EditorViewModel(
                 }
                 imagesAfter.forEach { repository.updateImageBlock(page.id, it) }
                 shapesAfter.forEach { repository.updateGeometryShape(page.id, it) }
+                plotsAfter.forEach { repository.updatePlotBlock(page.id, it) }
             }.onSuccess {
                 historyMutex.withLock {
                     if (_state.value.page?.id == page.id) {
@@ -1433,6 +1453,7 @@ class EditorViewModel(
         val math = page.mathBlocks.filter { it.id in selection.mathIds }
         val images = page.images.filter { it.id in selection.imageIds }
         val shapes = page.shapes.filter { it.id in selection.shapeIds }
+        val plots = page.plots.filter { it.id in selection.plotIds }
         viewModelScope.launch {
             runCatching {
                 if (ink.isNotEmpty()) {
@@ -1441,6 +1462,7 @@ class EditorViewModel(
                 math.forEach { repository.deleteMathBlock(page.id, it.id) }
                 images.forEach { repository.deleteImageBlock(page.id, it.id) }
                 shapes.forEach { repository.deleteGeometryShape(page.id, it.id) }
+                plots.forEach { repository.deletePlotBlock(page.id, it.id) }
             }.onSuccess {
                 val refreshed = repository.getPage(page.id)
                 _state.update { current ->
@@ -1450,7 +1472,8 @@ class EditorViewModel(
                             inkStrokes = page.inkStrokes.filterNot { it.id in ink.map { s -> s.id } },
                             mathBlocks = page.mathBlocks.filterNot { it.id in selection.mathIds },
                             images = page.images.filterNot { it.id in selection.imageIds },
-                            shapes = page.shapes.filterNot { it.id in selection.shapeIds }
+                            shapes = page.shapes.filterNot { it.id in selection.shapeIds },
+                            plots = page.plots.filterNot { it.id in selection.plotIds }
                         ),
                         inkHistoryRevision = current.inkHistoryRevision + 1,
                         error = null
@@ -1460,6 +1483,7 @@ class EditorViewModel(
                     if (ink.isNotEmpty()) add(PageEdit.Ink(StrokeEdit.Removed(ink)))
                     images.forEach { add(PageEdit.ImageRemoved(it)) }
                     shapes.forEach { add(PageEdit.ShapeRemoved(it)) }
+                    plots.forEach { add(PageEdit.PlotRemoved(it)) }
                 }
                 if (edits.isNotEmpty()) {
                     historyMutex.withLock {
@@ -1548,6 +1572,7 @@ class EditorViewModel(
         addAll(selection.mathIds)
         addAll(selection.imageIds)
         addAll(selection.shapeIds)
+        addAll(selection.plotIds)
     }
 
     private data class MathTransform(
@@ -1575,6 +1600,110 @@ class EditorViewModel(
         var value = degrees % FULL_ROTATION_DEGREES
         if (value < 0f) value += FULL_ROTATION_DEGREES
         return value
+    }
+
+    fun movePlotBlock(plotId: ItemId, x: Float, y: Float) {
+        val page = _state.value.page ?: return
+        val plot = page.plots.firstOrNull { it.id == plotId } ?: return
+        val moved = plot.copy(
+            x = x.coerceIn(0f, (page.spec.widthPt - plot.width).coerceAtLeast(0f)),
+            y = y.coerceIn(0f, (page.spec.heightPt - plot.height).coerceAtLeast(0f))
+        )
+        transformPlotBlock(page, plot, moved)
+    }
+
+    fun resizePlotBlock(plotId: ItemId, x: Float, y: Float, width: Float, height: Float) {
+        val page = _state.value.page ?: return
+        val plot = page.plots.firstOrNull { it.id == plotId } ?: return
+        val newWidth = width.coerceIn(PLOT_MIN_WIDTH_PT, page.spec.widthPt)
+        val newHeight = height.coerceIn(PLOT_MIN_HEIGHT_PT, page.spec.heightPt)
+        val resized = plot.copy(
+            x = x.coerceIn(0f, (page.spec.widthPt - newWidth).coerceAtLeast(0f)),
+            y = y.coerceIn(0f, (page.spec.heightPt - newHeight).coerceAtLeast(0f)),
+            width = newWidth,
+            height = newHeight
+        )
+        transformPlotBlock(page, plot, resized)
+    }
+
+    @Suppress("ReturnCount")
+    fun rotatePlotBlock(plotId: ItemId, degrees: Float) {
+        val page = _state.value.page ?: return
+        val plot = page.plots.firstOrNull { it.id == plotId } ?: return
+        val normalized = ((degrees % FULL_ROTATION_DEGREES) + FULL_ROTATION_DEGREES) %
+            FULL_ROTATION_DEGREES
+        if (normalized == plot.rotationDegrees) return
+        transformPlotBlock(page, plot, plot.copy(rotationDegrees = normalized))
+    }
+
+    private fun transformPlotBlock(page: Page, before: PlotBlock, after: PlotBlock) {
+        _state.update { current ->
+            if (current.page?.id != page.id) return@update current
+            current.copy(
+                page = current.page.copy(
+                    plots = current.page.plots.map {
+                        if (it.id == before.id) after else it
+                    }
+                )
+            )
+        }
+        viewModelScope.launch {
+            runCatching { repository.updatePlotBlock(page.id, after) }
+                .onSuccess {
+                    historyMutex.withLock {
+                        if (_state.value.page?.id == page.id) {
+                            history.record(PageEdit.PlotUpdated(before, after))
+                            syncHistoryState()
+                        }
+                    }
+                    invalidateThumbnail(page.id)
+                    presentation.notifyContentChanged()
+                }
+                .onFailure { error ->
+                    logger.error("Failed to transform plot", error)
+                    _state.update { current ->
+                        if (current.page?.id != page.id) return@update current
+                        current.copy(
+                            page = current.page.copy(
+                                plots = current.page.plots.map {
+                                    if (it.id == before.id) before else it
+                                }
+                            ),
+                            error = EditorError.SAVE_FAILED
+                        )
+                    }
+                }
+        }
+    }
+
+    fun deletePlotBlock(plot: PlotBlock) {
+        val page = _state.value.page ?: return
+        viewModelScope.launch {
+            runCatching { repository.deletePlotBlock(page.id, plot.id) }
+                .onSuccess {
+                    _state.update { current ->
+                        if (current.page?.id != page.id) return@update current
+                        current.copy(
+                            page = current.page.copy(
+                                plots = current.page.plots.filterNot { it.id == plot.id }
+                            ),
+                            error = null
+                        )
+                    }
+                    historyMutex.withLock {
+                        if (_state.value.page?.id == page.id) {
+                            history.record(PageEdit.PlotRemoved(plot))
+                            syncHistoryState()
+                        }
+                    }
+                    invalidateThumbnail(page.id)
+                    presentation.notifyContentChanged()
+                }
+                .onFailure { error ->
+                    logger.error("Failed to delete plot", error)
+                    _state.update { it.copy(error = EditorError.SAVE_FAILED) }
+                }
+        }
     }
 
     private fun fittedMathSize(draft: MathBlockDraft, page: Page): Pair<Float, Float>? {
@@ -1825,6 +1954,8 @@ class EditorViewModel(
         private const val MATH_MIN_BLOCK_HEIGHT_PT = 16f
         private const val IMAGE_MIN_WIDTH_PT = 24f
         private const val IMAGE_MIN_HEIGHT_PT = 16f
+        private const val PLOT_MIN_WIDTH_PT = 48f
+        private const val PLOT_MIN_HEIGHT_PT = 32f
         private const val FULL_ROTATION_DEGREES = 360f
         private const val FORMULA_IDLE_MS = 900L
         private const val FORMULA_MERGE_MARGIN_PT = 16f

@@ -9,6 +9,7 @@ import androidx.ink.rendering.android.canvas.CanvasStrokeRenderer
 import androidx.ink.strokes.Stroke
 import dev.mnote.app.geometry.GeometryRenderer
 import dev.mnote.app.math.MathBlockRenderer
+import dev.mnote.app.plot.PlotRenderer
 import dev.mnote.app.ui.editor.ink.toInkStroke
 import dev.mnote.core.model.InkStroke
 import dev.mnote.core.model.ItemId
@@ -30,6 +31,7 @@ internal object PageContentRenderer {
         excludedShapeIds: Set<ItemId> = emptySet(),
         excludedMathIds: Set<ItemId> = emptySet(),
         excludedImageIds: Set<ItemId> = emptySet(),
+        excludedPlotIds: Set<ItemId> = emptySet(),
         strokeFor: (InkStroke) -> Stroke? = { it.toInkStroke() },
         matrixForStroke: (InkStroke, Matrix) -> Matrix = { _, base -> base }
     ) {
@@ -55,6 +57,10 @@ internal object PageContentRenderer {
 
                 is PageRenderItem.Math -> if (item.block.id !in excludedMathIds) {
                     MathBlockRenderer.draw(canvas, item.block, scale)
+                }
+
+                is PageRenderItem.Plot -> if (item.block.id !in excludedPlotIds) {
+                    PlotRenderer.draw(canvas, item.block, scale)
                 }
             }
         }

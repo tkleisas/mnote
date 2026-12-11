@@ -50,12 +50,14 @@ import androidx.ink.strokes.Stroke as InkStroke
 import dev.mnote.app.R
 import dev.mnote.app.geometry.GeometryRenderer
 import dev.mnote.app.math.MathBlockRenderer
+import dev.mnote.app.plot.PlotRenderer
 import dev.mnote.app.render.ImageBlockRenderer
 import dev.mnote.core.model.GeometryMath
 import dev.mnote.core.model.GeometryShape
 import dev.mnote.core.model.ImageBlock
 import dev.mnote.core.model.ItemId
 import dev.mnote.core.model.MathBlock
+import dev.mnote.core.model.PlotBlock
 import dev.mnote.core.model.Point
 import kotlin.math.atan2
 import kotlin.math.hypot
@@ -78,6 +80,7 @@ internal fun LassoOverlay(
     mathBlocks: List<MathBlock> = emptyList(),
     images: List<ImageBlock> = emptyList(),
     shapes: List<GeometryShape> = emptyList(),
+    plots: List<PlotBlock> = emptyList(),
     inkIds: List<ItemId> = emptyList(),
     groupIds: Map<ItemId, String> = emptyMap(),
     showMeasurements: Boolean = true,
@@ -104,6 +107,7 @@ internal fun LassoOverlay(
                     mathBlocks = mathBlocks,
                     images = images,
                     shapes = shapes,
+                    plots = plots,
                     inkIds = inkIds,
                     groupIds = groupIds,
                     selection = state.selection,
@@ -133,6 +137,10 @@ internal fun LassoOverlay(
                 selectedShapes = state.selection
                     ?.shapeIds
                     ?.mapNotNull { id -> shapes.firstOrNull { it.id == id } }
+                    .orEmpty(),
+                selectedPlots = state.selection
+                    ?.plotIds
+                    ?.mapNotNull { id -> plots.firstOrNull { it.id == id } }
                     .orEmpty(),
                 rotationDegrees = state.rotationDegrees,
                 showMeasurements = showMeasurements
@@ -212,6 +220,7 @@ private fun Modifier.lassoGestures(
     mathBlocks: List<MathBlock>,
     images: List<ImageBlock>,
     shapes: List<GeometryShape>,
+    plots: List<PlotBlock>,
     inkIds: List<ItemId>,
     groupIds: Map<ItemId, String>,
     selection: LassoSelection?,
@@ -226,6 +235,7 @@ private fun Modifier.lassoGestures(
     mathBlocks,
     images,
     shapes,
+    plots,
     inkIds,
     groupIds
 ) {
@@ -320,11 +330,19 @@ private fun Modifier.lassoGestures(
         } else {
             emptySet()
         }
+        val directPlots = if (polygon.size >= MIN_LASSO_POINTS) {
+            plots.filter { plot ->
+                plot.selectionPoints().any { LassoGeometry.contains(polygon, it) }
+            }.map { it.id }.toSet()
+        } else {
+            emptySet()
+        }
         val directIds = buildSet {
             directInkIndices.mapNotNullTo(this) { inkIds.getOrNull(it) }
             addAll(directMath)
             addAll(directImages)
             addAll(directShapes)
+            addAll(directPlots)
         }
         val touchedGroups = directIds.mapNotNull { groupIds[it] }.toSet()
         val expandedIds = if (touchedGroups.isEmpty()) {
@@ -344,6 +362,9 @@ private fun Modifier.lassoGestures(
         val selectedShapes = directShapes + shapes.filter {
             it.id in expandedIds
         }.map { it.id }
+        val selectedPlots = directPlots + plots.filter {
+            it.id in expandedIds
+        }.map { it.id }
         val selectedPoints = buildList {
             selected.forEach { addAll(strokes[it].pagePoints()) }
             selectedMath.forEach { id ->
@@ -355,12 +376,16 @@ private fun Modifier.lassoGestures(
             selectedShapes.forEach { id ->
                 shapes.firstOrNull { it.id == id }?.let { addAll(it.selectionPoints()) }
             }
+            selectedPlots.forEach { id ->
+                plots.firstOrNull { it.id == id }?.let { addAll(it.selectionPoints()) }
+            }
         }
         val bounds = LassoGeometry.bounds(selectedPoints)
         actions.onSelectionChange(
             if ((
                     selected.isEmpty() && selectedMath.isEmpty() &&
-                        selectedImages.isEmpty() && selectedShapes.isEmpty()
+                        selectedImages.isEmpty() && selectedShapes.isEmpty() &&
+                        selectedPlots.isEmpty()
                     ) ||
                 bounds == null
             ) {
@@ -371,7 +396,8 @@ private fun Modifier.lassoGestures(
                     bounds = bounds,
                     mathIds = selectedMath,
                     imageIds = selectedImages,
-                    shapeIds = selectedShapes
+                    shapeIds = selectedShapes,
+                    plotIds = selectedPlots
                 )
             }
         )
@@ -389,6 +415,7 @@ private fun DrawScope.drawLassoInteraction(
     selectedMath: List<MathBlock>,
     selectedImages: List<ImageBlock>,
     selectedShapes: List<GeometryShape>,
+    selectedPlots: List<PlotBlock>,
     rotationDegrees: Float,
     showMeasurements: Boolean
 ) {
@@ -411,6 +438,7 @@ private fun DrawScope.drawLassoInteraction(
             selectedMath = selectedMath,
             selectedImages = selectedImages,
             selectedShapes = selectedShapes,
+            selectedPlots = selectedPlots,
             rotationDegrees = rotationDegrees,
             showMeasurements = showMeasurements
         )
@@ -426,6 +454,7 @@ private fun DrawScope.drawSelection(
     selectedMath: List<MathBlock>,
     selectedImages: List<ImageBlock>,
     selectedShapes: List<GeometryShape>,
+    selectedPlots: List<PlotBlock>,
     rotationDegrees: Float,
     showMeasurements: Boolean
 ) {
@@ -448,6 +477,7 @@ private fun DrawScope.drawSelection(
             mathBlocks = selectedMath,
             images = selectedImages,
             shapes = selectedShapes,
+            plots = selectedPlots,
             showMeasurements = showMeasurements
         )
     }
@@ -560,9 +590,10 @@ private fun DrawScope.drawObjectPreview(
     mathBlocks: List<MathBlock>,
     images: List<ImageBlock>,
     shapes: List<GeometryShape>,
+    plots: List<PlotBlock>,
     showMeasurements: Boolean
 ) {
-    if (mathBlocks.isEmpty() && images.isEmpty() && shapes.isEmpty()) return
+    if (mathBlocks.isEmpty() && images.isEmpty() && shapes.isEmpty() && plots.isEmpty()) return
     val canvas = drawContext.canvas.nativeCanvas
     canvas.save()
     canvas.rotate(rotationDegrees, center.x, center.y)
@@ -576,12 +607,17 @@ private fun DrawScope.drawObjectPreview(
     shapes.forEach { shape ->
         GeometryRenderer.draw(canvas, shape, pageScale, showMeasurements)
     }
+    plots.forEach { plot ->
+        PlotRenderer.draw(canvas, plot, pageScale)
+    }
     canvas.restore()
 }
 
 private fun MathBlock.selectionPoints(): List<Point> = rotatedRectanglePoints(x, y, width, height, rotationDegrees)
 
 private fun ImageBlock.selectionPoints(): List<Point> = rotatedRectanglePoints(x, y, width, height, rotationDegrees)
+
+private fun PlotBlock.selectionPoints(): List<Point> = rotatedRectanglePoints(x, y, width, height, rotationDegrees)
 
 private fun GeometryShape.selectionPoints(): List<Point> {
     val bounds = GeometryMath.bounds(this)

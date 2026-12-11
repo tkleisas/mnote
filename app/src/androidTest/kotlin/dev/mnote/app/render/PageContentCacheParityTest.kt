@@ -21,6 +21,12 @@ import dev.mnote.core.model.Page
 import dev.mnote.core.model.PageId
 import dev.mnote.core.model.PageSpec
 import dev.mnote.core.model.PageTemplate
+import dev.mnote.core.model.PlotBlock
+import dev.mnote.core.model.PlotCurve2D
+import dev.mnote.core.model.PlotPoint2D
+import dev.mnote.core.model.PlotSeriesStyle
+import dev.mnote.core.model.PlotSpec
+import dev.mnote.core.model.PlotStyle
 import dev.mnote.core.model.ShapePoint
 import java.io.ByteArrayOutputStream
 import java.time.Instant
@@ -119,6 +125,7 @@ class PageContentCacheParityTest {
                 excludedShapeIds = emptySet(),
                 excludedMathIds = emptySet(),
                 excludedImageIds = emptySet(),
+                excludedPlotIds = emptySet(),
                 decodedStrokes = decoded,
                 strokes = decoded.values.toList(),
                 persistedCount = decoded.size
@@ -194,6 +201,36 @@ class PageContentCacheParityTest {
                     width = 80f,
                     height = 80f,
                     png = png,
+                    createdAt = now
+                )
+            ),
+            plots = listOf(
+                PlotBlock(
+                    id = ItemId("plot"),
+                    z = 4,
+                    x = 120f,
+                    y = 100f,
+                    width = 100f,
+                    height = 70f,
+                    spec = PlotSpec.Curve2D(
+                        expressionLatex = "x",
+                        xMin = 0.0,
+                        xMax = 1.0,
+                        series = listOf(
+                            PlotCurve2D(
+                                label = "x",
+                                points = listOf(
+                                    PlotPoint2D(0.0, 0.0),
+                                    PlotPoint2D(1.0, 1.0)
+                                ),
+                                style = PlotSeriesStyle(
+                                    colorArgb = Color.RED,
+                                    widthPt = 2f
+                                )
+                            )
+                        )
+                    ),
+                    style = PlotStyle(),
                     createdAt = now
                 )
             )

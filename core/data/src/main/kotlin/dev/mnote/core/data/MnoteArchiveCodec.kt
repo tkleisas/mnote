@@ -27,6 +27,15 @@ import dev.mnote.core.model.Page
 import dev.mnote.core.model.PageId
 import dev.mnote.core.model.PageSpec
 import dev.mnote.core.model.PageTemplate
+import dev.mnote.core.model.PlotBlock
+import dev.mnote.core.model.PlotCamera3D
+import dev.mnote.core.model.PlotCurve2D
+import dev.mnote.core.model.PlotDash
+import dev.mnote.core.model.PlotPoint2D
+import dev.mnote.core.model.PlotSeriesStyle
+import dev.mnote.core.model.PlotSpec
+import dev.mnote.core.model.PlotStyle
+import dev.mnote.core.model.PlotSurfaceStyle
 import dev.mnote.core.model.ShapePoint
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
@@ -66,10 +75,11 @@ class MnoteArchiveReader internal constructor(
 
 object MnoteArchiveCodec {
     const val FORMAT: String = "mnote"
-    const val VERSION: Int = 4
+    const val VERSION: Int = 5
     private const val LEGACY_VERSION: Int = 1
     private const val V2_VERSION: Int = 2
     private const val V3_VERSION: Int = 3
+    private const val V4_VERSION: Int = 4
     private const val MANIFEST_ENTRY = "manifest.json"
     private const val NOTEBOOK_ENTRY = "notebook.json"
     private const val PAGES_DIR = "pages/"
@@ -205,6 +215,7 @@ object MnoteArchiveCodec {
                             }
                             require(
                                 parsed.version == VERSION ||
+                                    parsed.version == V4_VERSION ||
                                     parsed.version == V3_VERSION ||
                                     parsed.version == V2_VERSION ||
                                     parsed.version == LEGACY_VERSION
@@ -505,6 +516,7 @@ object MnoteArchiveCodec {
         math = mathBlocks.map { it.toDto() },
         shapes = shapes.map { it.toDto() },
         images = images.map { it.toDto(onAsset) },
+        plots = plots.map { it.toDto() },
         groups = groupIds.entries.groupBy({ it.value }, { it.key.value }).map { (groupId, members) ->
             GroupDto(id = groupId, members = members)
         }
@@ -522,6 +534,7 @@ object MnoteArchiveCodec {
         mathBlocks = math.map { it.toDomain() },
         shapes = shapes.map { it.toDomain() },
         images = images.map { it.toDomain(asset) },
+        plots = plots.map { it.toDomain() },
         groupIds = groups.flatMap { group ->
             group.members.map { ItemId(it) to group.id }
         }.toMap()
@@ -596,6 +609,134 @@ object MnoteArchiveCodec {
         createdAt = createdAt.toString(),
         rotationDegrees = rotationDegrees
     )
+
+    private fun PlotBlock.toDto() = PlotDto(
+        id = id.value,
+        z = z,
+        x = x,
+        y = y,
+        width = width,
+        height = height,
+        rotationDegrees = rotationDegrees,
+        expressionLatex = spec.expressionLatex,
+        kind = when (spec) {
+            is PlotSpec.Curve2D -> "curve2d"
+            is PlotSpec.Surface3D -> "surface3d"
+        },
+        xMin = (spec as? PlotSpec.Curve2D)?.xMin ?: 0.0,
+        xMax = (spec as? PlotSpec.Curve2D)?.xMax ?: 1.0,
+        yMin = (spec as? PlotSpec.Curve2D)?.yMin,
+        yMax = (spec as? PlotSpec.Curve2D)?.yMax,
+        series = (spec as? PlotSpec.Curve2D)?.series.orEmpty().map { series ->
+            PlotSeriesDto(
+                label = series.label,
+                points = series.points.map { PlotPointDto(it.x, it.y) },
+                colorArgb = series.style.colorArgb,
+                widthPt = series.style.widthPt,
+                dash = series.style.dash.name,
+                opacity = series.style.opacity,
+                showMarkers = series.style.showMarkers
+            )
+        },
+        xValues = (spec as? PlotSpec.Surface3D)?.xValues.orEmpty(),
+        yValues = (spec as? PlotSpec.Surface3D)?.yValues.orEmpty(),
+        zValues = (spec as? PlotSpec.Surface3D)?.zValues.orEmpty(),
+        camera = PlotCameraDto(
+            yawDegrees = (spec as? PlotSpec.Surface3D)?.camera?.yawDegrees ?: 35f,
+            pitchDegrees = (spec as? PlotSpec.Surface3D)?.camera?.pitchDegrees ?: 25f,
+            zoom = (spec as? PlotSpec.Surface3D)?.camera?.zoom ?: 1f,
+            orthographic = (spec as? PlotSpec.Surface3D)?.camera?.orthographic ?: true
+        ),
+        surfaceColorArgb = (spec as? PlotSpec.Surface3D)?.surfaceStyle?.colorArgb
+            ?: 0xFF2E7D32.toInt(),
+        surfaceOpacity = (spec as? PlotSpec.Surface3D)?.surfaceStyle?.opacity ?: 0.85f,
+        wireframe = (spec as? PlotSpec.Surface3D)?.surfaceStyle?.wireframe ?: false,
+        surfaceAxes = (spec as? PlotSpec.Surface3D)?.surfaceStyle?.showAxes ?: true,
+        style = PlotStyleDto(
+            backgroundColorArgb = style.backgroundColorArgb,
+            axisColorArgb = style.axisColorArgb,
+            gridColorArgb = style.gridColorArgb,
+            showAxes = style.showAxes,
+            showGrid = style.showGrid,
+            title = style.title,
+            xLabel = style.xLabel,
+            yLabel = style.yLabel,
+            zLabel = style.zLabel
+        ),
+        sourceMathId = sourceMathId?.value,
+        sourceRevision = sourceRevision,
+        createdAt = createdAt.toString()
+    )
+
+    private fun PlotDto.toDomain(): PlotBlock {
+        val spec = when (kind) {
+            "curve2d" -> PlotSpec.Curve2D(
+                expressionLatex = expressionLatex,
+                xMin = xMin,
+                xMax = xMax,
+                yMin = yMin,
+                yMax = yMax,
+                series = series.map { series ->
+                    PlotCurve2D(
+                        label = series.label,
+                        points = series.points.map { PlotPoint2D(it.x, it.y) },
+                        style = PlotSeriesStyle(
+                            colorArgb = series.colorArgb,
+                            widthPt = series.widthPt,
+                            dash = PlotDash.valueOf(series.dash),
+                            opacity = series.opacity,
+                            showMarkers = series.showMarkers
+                        )
+                    )
+                }
+            )
+
+            "surface3d" -> PlotSpec.Surface3D(
+                expressionLatex = expressionLatex,
+                xValues = xValues,
+                yValues = yValues,
+                zValues = zValues,
+                camera = PlotCamera3D(
+                    yawDegrees = camera.yawDegrees,
+                    pitchDegrees = camera.pitchDegrees,
+                    zoom = camera.zoom,
+                    orthographic = camera.orthographic
+                ),
+                surfaceStyle = PlotSurfaceStyle(
+                    colorArgb = surfaceColorArgb,
+                    opacity = surfaceOpacity,
+                    wireframe = wireframe,
+                    showAxes = surfaceAxes
+                )
+            )
+
+            else -> error("Unsupported plot kind $kind")
+        }
+        return PlotBlock(
+            id = ItemId(id),
+            z = z,
+            x = x,
+            y = y,
+            width = width,
+            height = height,
+            spec = spec,
+            style = PlotStyle(
+                backgroundColorArgb = style.backgroundColorArgb,
+                axisColorArgb = style.axisColorArgb,
+                gridColorArgb = style.gridColorArgb,
+                showAxes = style.showAxes,
+                showGrid = style.showGrid,
+                title = style.title,
+                xLabel = style.xLabel,
+                yLabel = style.yLabel,
+                zLabel = style.zLabel
+            ),
+            createdAt = Instant.parse(createdAt),
+            rotationDegrees = rotationDegrees,
+            sourceMathId = sourceMathId?.let(::ItemId),
+            sourceRevision = sourceRevision
+        )
+    }
 
     private fun ImageBlock.toDto(onAsset: (String, ByteArray) -> Unit) = ImageDto(
         id = id.value,
@@ -697,6 +838,7 @@ object MnoteArchiveCodec {
         val math: List<MathDto>,
         val shapes: List<ShapeDto>,
         val images: List<ImageDto> = emptyList(),
+        val plots: List<PlotDto> = emptyList(),
         val groups: List<GroupDto> = emptyList()
     )
 
@@ -745,6 +887,71 @@ object MnoteArchiveCodec {
         val text: String?,
         val createdAt: String,
         val rotationDegrees: Float = 0f
+    )
+
+    @Serializable
+    private data class PlotDto(
+        val id: String,
+        val z: Int,
+        val x: Float,
+        val y: Float,
+        val width: Float,
+        val height: Float,
+        val rotationDegrees: Float = 0f,
+        val expressionLatex: String,
+        val kind: String,
+        val xMin: Double = 0.0,
+        val xMax: Double = 1.0,
+        val yMin: Double? = null,
+        val yMax: Double? = null,
+        val series: List<PlotSeriesDto> = emptyList(),
+        val xValues: List<Double> = emptyList(),
+        val yValues: List<Double> = emptyList(),
+        val zValues: List<List<Double?>> = emptyList(),
+        val camera: PlotCameraDto = PlotCameraDto(),
+        val surfaceColorArgb: Int = 0xFF2E7D32.toInt(),
+        val surfaceOpacity: Float = 0.85f,
+        val wireframe: Boolean = false,
+        val surfaceAxes: Boolean = true,
+        val style: PlotStyleDto = PlotStyleDto(),
+        val sourceMathId: String? = null,
+        val sourceRevision: String? = null,
+        val createdAt: String
+    )
+
+    @Serializable
+    private data class PlotSeriesDto(
+        val label: String,
+        val points: List<PlotPointDto>,
+        val colorArgb: Int,
+        val widthPt: Float,
+        val dash: String,
+        val opacity: Float,
+        val showMarkers: Boolean
+    )
+
+    @Serializable
+    private data class PlotCameraDto(
+        val yawDegrees: Float = 35f,
+        val pitchDegrees: Float = 25f,
+        val zoom: Float = 1f,
+        val orthographic: Boolean = true
+    )
+
+    @Serializable
+    private data class PlotPointDto(val x: Double, val y: Double)
+
+    @Serializable
+    private data class PlotStyleDto(
+        val backgroundColorArgb: Int? = null,
+        val axisColorArgb: Int = 0xFF424242.toInt(),
+        val gridColorArgb: Int = 0x33424242,
+        val showAxes: Boolean = true,
+        val showGrid: Boolean = true,
+        val title: String? = null,
+        val xLabel: String = "x",
+        val yLabel: String = "y",
+        val zLabel: String = "z"
     )
 
     @Serializable

@@ -452,6 +452,71 @@ class LassoSelectionVisualTest {
     }
 
     @Test
+    fun lassoSelectsPlotObjects() {
+        var selected: LassoSelection? = null
+        val plot = dev.mnote.core.model.PlotBlock(
+            id = ItemId("lasso-plot"),
+            z = 0,
+            x = 20f,
+            y = 20f,
+            width = 100f,
+            height = 60f,
+            spec = dev.mnote.core.model.PlotSpec.Curve2D(
+                expressionLatex = "x",
+                xMin = 0.0,
+                xMax = 1.0,
+                series = listOf(
+                    dev.mnote.core.model.PlotCurve2D(
+                        label = "x",
+                        points = listOf(
+                            dev.mnote.core.model.PlotPoint2D(0.0, 0.0),
+                            dev.mnote.core.model.PlotPoint2D(1.0, 1.0)
+                        )
+                    )
+                )
+            ),
+            style = dev.mnote.core.model.PlotStyle(),
+            createdAt = Instant.EPOCH
+        )
+        composeTestRule.setContent {
+            Box(
+                modifier = Modifier
+                    .size(300.dp)
+                    .background(Color.White)
+                    .testTag("lasso")
+            ) {
+                LassoOverlay(
+                    pageScale = 1f,
+                    strokes = remember { mutableStateListOf() },
+                    selectableCount = 0,
+                    plots = listOf(plot),
+                    state = LassoState(),
+                    actions = LassoActions(
+                        onSelectionChange = { selected = it },
+                        onDragOffsetChange = {},
+                        onTransform = { _, _, _, _ -> },
+                        onDuplicate = {},
+                        onRecognize = {},
+                        onRecognizeFormula = {},
+                        onDelete = { _ -> }
+                    )
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithTag("lasso").performTouchInput {
+            down(Offset(10f, 10f))
+            moveTo(Offset(140f, 10f))
+            moveTo(Offset(140f, 90f))
+            moveTo(Offset(10f, 90f))
+            up()
+        }
+        composeTestRule.runOnIdle {
+            assertEquals(setOf(plot.id), selected?.plotIds)
+        }
+    }
+
+    @Test
     fun lassoMathSelectionOffersDelete() {
         var deleted: LassoSelection? = null
         val math = dev.mnote.core.model.MathBlock(

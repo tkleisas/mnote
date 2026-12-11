@@ -45,6 +45,8 @@ import dev.mnote.app.ui.editor.image.ImageBlockLayer
 import dev.mnote.app.ui.editor.isGeometryTool
 import dev.mnote.app.ui.editor.math.MathBlockInteraction
 import dev.mnote.app.ui.editor.math.MathBlockLayer
+import dev.mnote.app.ui.editor.plot.PlotBlockInteraction
+import dev.mnote.app.ui.editor.plot.PlotBlockLayer
 import dev.mnote.core.model.ItemId
 import dev.mnote.core.model.NewInkStroke
 import dev.mnote.core.model.Page
@@ -71,6 +73,7 @@ internal fun InkPage(
     var geometryPreviewId by remember(page.id) { mutableStateOf<ItemId?>(null) }
     var mathPreviewId by remember(page.id) { mutableStateOf<ItemId?>(null) }
     var imagePreviewId by remember(page.id) { mutableStateOf<ItemId?>(null) }
+    var plotPreviewId by remember(page.id) { mutableStateOf<ItemId?>(null) }
     var lassoState by remember(page.id) { mutableStateOf(LassoState()) }
     val lassoPreview = lassoState.selection?.takeIf {
         lassoState.dragOffset != Offset.Zero || lassoState.rotationDegrees != 0f
@@ -82,6 +85,7 @@ internal fun InkPage(
         geometryPreviewId,
         mathPreviewId,
         imagePreviewId,
+        plotPreviewId,
         lassoPreviewKey
     ) {
         page.contentSignature(
@@ -89,6 +93,7 @@ internal fun InkPage(
             geometryPreviewId = geometryPreviewId,
             mathPreviewId = mathPreviewId,
             imagePreviewId = imagePreviewId,
+            plotPreviewId = plotPreviewId,
             lassoPreviewKey = lassoPreviewKey
         )
     }
@@ -153,6 +158,7 @@ internal fun InkPage(
                 lassoPreview?.mathIds.orEmpty(),
             excludedImageIds = setOfNotNull(imagePreviewId) +
                 lassoPreview?.imageIds.orEmpty(),
+            excludedPlotIds = setOfNotNull(plotPreviewId) + lassoPreview?.plotIds.orEmpty(),
             lassoState = lassoState,
             cache = contentCache,
             cacheRevision = decodedHistoryRevision
@@ -228,6 +234,24 @@ internal fun InkPage(
             },
             drawContent = false,
             onPreviewIdChanged = { imagePreviewId = it }
+        )
+
+        PlotBlockLayer(
+            plots = page.plots,
+            pageScale = pageScale,
+            actions = options.plotActions,
+            interactive = !options.laserActive &&
+                (
+                    toolConfig.tool == DrawingTool.SELECT ||
+                        toolConfig.tool == DrawingTool.PAN
+                    ),
+            interaction = if (toolConfig.tool == DrawingTool.PAN) {
+                PlotBlockInteraction.MOVE
+            } else {
+                PlotBlockInteraction.EDIT
+            },
+            drawContent = false,
+            onPreviewIdChanged = { plotPreviewId = it }
         )
 
         MathBlockLayer(
@@ -308,6 +332,7 @@ private fun LassoLayer(
         mathBlocks = page.mathBlocks,
         images = page.images.filterNot { it.isPageBackground(page) },
         shapes = page.shapes,
+        plots = page.plots,
         inkIds = page.inkStrokes.map { it.id },
         groupIds = page.groupIds,
         showMeasurements = showMeasurements,
@@ -383,6 +408,7 @@ internal fun PageContentCanvas(
     excludedShapeIds: Set<ItemId>,
     excludedMathIds: Set<ItemId>,
     excludedImageIds: Set<ItemId>,
+    excludedPlotIds: Set<ItemId>,
     lassoState: LassoState,
     cache: PageContentCache?,
     cacheRevision: Int
@@ -408,6 +434,7 @@ internal fun PageContentCanvas(
                 excludedShapeIds = excludedShapeIds,
                 excludedMathIds = excludedMathIds,
                 excludedImageIds = excludedImageIds,
+                excludedPlotIds = excludedPlotIds,
                 strokeFor = { decodedStrokes[it.id] },
                 matrixForStroke = { stroke, base ->
                     matrixFor(
@@ -439,6 +466,7 @@ internal fun PageContentCanvas(
                 excludedShapeIds = excludedShapeIds,
                 excludedMathIds = excludedMathIds,
                 excludedImageIds = excludedImageIds,
+                excludedPlotIds = excludedPlotIds,
                 decodedStrokes = decodedStrokes,
                 strokes = strokes,
                 persistedCount = persistedDecodedCount
@@ -479,6 +507,7 @@ private fun Page.contentSignature(
     geometryPreviewId: ItemId?,
     mathPreviewId: ItemId?,
     imagePreviewId: ItemId?,
+    plotPreviewId: ItemId?,
     lassoPreviewKey: Int
 ): Int {
     var result = spec.hashCode()
@@ -487,7 +516,9 @@ private fun Page.contentSignature(
     result = 31 * result + geometryPreviewId.hashCode()
     result = 31 * result + mathPreviewId.hashCode()
     result = 31 * result + imagePreviewId.hashCode()
+    result = 31 * result + plotPreviewId.hashCode()
     result = 31 * result + lassoPreviewKey
+    result = 31 * result + plots.hashCode()
     result = 31 * result + shapes.hashCode()
     result = 31 * result + mathBlocks.hashCode()
     result = 31 * result + images.size

@@ -15,6 +15,7 @@ import dev.mnote.core.model.NewGeometryShape
 import dev.mnote.core.model.NewImageBlock
 import dev.mnote.core.model.NewInkStroke
 import dev.mnote.core.model.NewMathBlock
+import dev.mnote.core.model.NewPlotBlock
 import dev.mnote.core.model.Notebook
 import dev.mnote.core.model.NotebookArchive
 import dev.mnote.core.model.NotebookId
@@ -26,6 +27,7 @@ import dev.mnote.core.model.PageId
 import dev.mnote.core.model.PageSpec
 import dev.mnote.core.model.PageSummary
 import dev.mnote.core.model.PageTemplate
+import dev.mnote.core.model.PlotBlock
 import java.time.Clock
 import java.time.Instant
 import kotlinx.coroutines.CoroutineDispatcher
@@ -674,6 +676,99 @@ class SqlDelightNotebookRepository(
         }
     }
 
+    override suspend fun appendPlotBlock(pageId: PageId, plot: NewPlotBlock): PlotBlock = write {
+        val now = clock.instant()
+        val nowMillis = now.toEpochMilli()
+        val id = ItemId(idGenerator.newId())
+        var z = 0
+        database.transaction {
+            val page = queries.selectPageById(pageId.value).executeAsOneOrNull()
+                ?: error("Page ${pageId.value} does not exist")
+            z = queries.nextPageItemZ(pageId.value).executeAsOne().toInt()
+            queries.insertPageItem(
+                id.value,
+                pageId.value,
+                z.toLong(),
+                PLOT_ITEM_KIND,
+                PlotPayloadCodec.encode(plot),
+                plot.x.toDouble(),
+                plot.y.toDouble(),
+                (plot.x + plot.width).toDouble(),
+                (plot.y + plot.height).toDouble(),
+                nowMillis
+            )
+            queries.touchPage(nowMillis, pageId.value)
+            queries.touchNotebook(nowMillis, page.notebookId)
+        }
+        PlotBlock(
+            id = id,
+            z = z,
+            x = plot.x,
+            y = plot.y,
+            width = plot.width,
+            height = plot.height,
+            spec = plot.spec,
+            style = plot.style,
+            createdAt = now,
+            sourceMathId = plot.sourceMathId,
+            sourceRevision = plot.sourceRevision
+        )
+    }
+
+    override suspend fun updatePlotBlock(pageId: PageId, plot: PlotBlock) {
+        write {
+            val page = queries.selectPageById(pageId.value).executeAsOneOrNull() ?: return@write
+            val now = clock.instant().toEpochMilli()
+            database.transaction {
+                queries.updatePageItem(
+                    PlotPayloadCodec.encode(plot),
+                    plot.x.toDouble(),
+                    plot.y.toDouble(),
+                    (plot.x + plot.width).toDouble(),
+                    (plot.y + plot.height).toDouble(),
+                    pageId.value,
+                    plot.id.value
+                )
+                queries.touchPage(now, pageId.value)
+                queries.touchNotebook(now, page.notebookId)
+            }
+        }
+    }
+
+    override suspend fun deletePlotBlock(pageId: PageId, plotId: ItemId) {
+        write {
+            val page = queries.selectPageById(pageId.value).executeAsOneOrNull() ?: return@write
+            val now = clock.instant().toEpochMilli()
+            database.transaction {
+                queries.deletePageItem(pageId.value, plotId.value)
+                queries.touchPage(now, pageId.value)
+                queries.touchNotebook(now, page.notebookId)
+            }
+        }
+    }
+
+    override suspend fun restorePlotBlock(pageId: PageId, plot: PlotBlock) {
+        write {
+            val page = queries.selectPageById(pageId.value).executeAsOneOrNull() ?: return@write
+            database.transaction {
+                queries.insertPageItem(
+                    plot.id.value,
+                    pageId.value,
+                    plot.z.toLong(),
+                    PLOT_ITEM_KIND,
+                    PlotPayloadCodec.encode(plot),
+                    plot.x.toDouble(),
+                    plot.y.toDouble(),
+                    (plot.x + plot.width).toDouble(),
+                    (plot.y + plot.height).toDouble(),
+                    plot.createdAt.toEpochMilli()
+                )
+                queries.touchPage(clock.instant().toEpochMilli(), pageId.value)
+                queries.touchNotebook(clock.instant().toEpochMilli(), page.notebookId)
+            }
+        }
+    }
+
     override suspend fun deleteGeometryShape(pageId: PageId, shapeId: ItemId) {
         write {
             val page = queries.selectPageById(pageId.value).executeAsOneOrNull() ?: return@write
@@ -876,6 +971,7 @@ class SqlDelightNotebookRepository(
         )
     }
 
+    @Suppress("LongMethod")
     private fun insertImportedPage(notebookId: NotebookId, position: Int, sourcePage: Page, nowMillis: Long): Page {
         val pageId = PageId(idGenerator.newId())
         queries.insertPage(
@@ -895,6 +991,7 @@ class SqlDelightNotebookRepository(
         val importedMath = importMath(pageId, sourcePage, sourceMap)
         val importedShapes = importShapes(pageId, sourcePage)
         val importedImages = importImages(pageId, sourcePage)
+        val importedPlots = importPlots(pageId, sourcePage)
         val groupMap = buildMap {
             sourcePage.inkStrokes.forEach { source ->
                 visibleInk[source.id]?.let { put(source.id, it.id) }
@@ -907,6 +1004,9 @@ class SqlDelightNotebookRepository(
             }
             sourcePage.images.forEachIndexed { index, source ->
                 importedImages.getOrNull(index)?.let { put(source.id, it.id) }
+            }
+            sourcePage.plots.forEachIndexed { index, source ->
+                importedPlots.getOrNull(index)?.let { put(source.id, it.id) }
             }
         }
         val importedGroupIds = sourcePage.groupIds.mapNotNull { (sourceId, groupId) ->
@@ -930,6 +1030,7 @@ class SqlDelightNotebookRepository(
             mathBlocks = importedMath,
             shapes = importedShapes,
             images = importedImages,
+            plots = importedPlots,
             hiddenInkStrokes = hiddenInk.values.toList(),
             groupIds = importedGroupIds
         )
@@ -1003,6 +1104,23 @@ class SqlDelightNotebookRepository(
             }
             imported
         }
+
+    private fun importPlots(pageId: PageId, sourcePage: Page): List<PlotBlock> = sourcePage.plots.map { plot ->
+        val imported = plot.copy(id = ItemId(idGenerator.newId()))
+        queries.insertPageItem(
+            imported.id.value,
+            pageId.value,
+            imported.z.toLong(),
+            PLOT_ITEM_KIND,
+            PlotPayloadCodec.encode(imported),
+            imported.x.toDouble(),
+            imported.y.toDouble(),
+            (imported.x + imported.width).toDouble(),
+            (imported.y + imported.height).toDouble(),
+            imported.createdAt.toEpochMilli()
+        )
+        imported
+    }
 
     private fun importShapes(pageId: PageId, sourcePage: Page): List<GeometryShape> = sourcePage.shapes.map { shape ->
         val imported = shape.copy(id = ItemId(idGenerator.newId()))

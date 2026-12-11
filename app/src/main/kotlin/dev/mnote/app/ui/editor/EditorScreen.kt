@@ -61,6 +61,7 @@ import dev.mnote.app.ui.editor.ink.PageInkSurface
 import dev.mnote.app.ui.editor.ink.PageSurfaceOptions
 import dev.mnote.app.ui.editor.math.MathBlockActions
 import dev.mnote.app.ui.editor.math.MathBlockDialog
+import dev.mnote.app.ui.editor.plot.PlotBlockActions
 import dev.mnote.core.model.GeometryShape
 import dev.mnote.core.model.MathBlock
 import dev.mnote.core.model.NotebookId
@@ -180,6 +181,12 @@ private fun EditorScreenContent(
             onResize = viewModel::resizeImageBlock,
             onRotate = viewModel::rotateImageBlock,
             onDelete = viewModel::deleteImageBlock
+        ),
+        plotActions = PlotBlockActions(
+            onMove = viewModel::movePlotBlock,
+            onResize = viewModel::resizePlotBlock,
+            onRotate = viewModel::rotatePlotBlock,
+            onDelete = viewModel::deletePlotBlock
         ),
         mathActions = MathBlockActions(
             onEdit = {

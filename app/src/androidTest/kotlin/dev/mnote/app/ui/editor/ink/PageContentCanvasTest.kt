@@ -78,6 +78,7 @@ class PageContentCanvasTest {
                     excludedShapeIds = emptySet(),
                     excludedMathIds = emptySet(),
                     excludedImageIds = emptySet(),
+                    excludedPlotIds = emptySet(),
                     lassoState = lasso,
                     cache = PageContentCache(),
                     cacheRevision = 0
@@ -146,6 +147,7 @@ class PageContentCanvasTest {
                     excludedShapeIds = emptySet(),
                     excludedMathIds = emptySet(),
                     excludedImageIds = emptySet(),
+                    excludedPlotIds = emptySet(),
                     lassoState = lasso,
                     cache = PageContentCache(),
                     cacheRevision = 0
@@ -226,6 +228,7 @@ class PageContentCanvasTest {
                     excludedShapeIds = emptySet(),
                     excludedMathIds = emptySet(),
                     excludedImageIds = setOf(image.id),
+                    excludedPlotIds = emptySet(),
                     lassoState = LassoState(),
                     cache = PageContentCache(),
                     cacheRevision = 0

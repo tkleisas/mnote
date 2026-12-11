@@ -788,6 +788,67 @@ class SqlDelightNotebookRepositoryTest {
     }
 
     @Test
+    fun `plot blocks round trip through the page`() = runTest {
+        inMemoryDatabase().use { testDb ->
+            val repository = repository(
+                database = testDb.database,
+                ids = SequenceIdGenerator("notebook-1", "page-1", "plot-1")
+            )
+            val created = repository.createNotebook(
+                "Plots",
+                PageSpec.A4_PORTRAIT,
+                PageTemplate.BLANK
+            )
+            val plot = repository.appendPlotBlock(
+                created.firstPage.id,
+                dev.mnote.core.model.NewPlotBlock(
+                    x = 10f,
+                    y = 20f,
+                    width = 200f,
+                    height = 120f,
+                    spec = dev.mnote.core.model.PlotSpec.Curve2D(
+                        expressionLatex = "x^2",
+                        xMin = 0.0,
+                        xMax = 2.0,
+                        series = listOf(
+                            dev.mnote.core.model.PlotCurve2D(
+                                label = "x^2",
+                                points = listOf(
+                                    dev.mnote.core.model.PlotPoint2D(0.0, 0.0),
+                                    dev.mnote.core.model.PlotPoint2D(1.0, 1.0),
+                                    dev.mnote.core.model.PlotPoint2D(2.0, 4.0)
+                                )
+                            )
+                        )
+                    )
+                )
+            )
+
+            assertEquals(1, requireNotNull(repository.getPage(created.firstPage.id)).plots.size)
+            assertEquals("x^2", plot.spec.expressionLatex)
+
+            repository.updatePlotBlock(
+                created.firstPage.id,
+                plot.copy(rotationDegrees = 20f)
+            )
+            assertEquals(
+                20f,
+                requireNotNull(repository.getPage(created.firstPage.id))
+                    .plots.single().rotationDegrees
+            )
+
+            repository.deletePlotBlock(created.firstPage.id, plot.id)
+            assertEquals(emptyList(), requireNotNull(repository.getPage(created.firstPage.id)).plots)
+            repository.restorePlotBlock(created.firstPage.id, plot.copy(rotationDegrees = 20f))
+            assertEquals(
+                20f,
+                requireNotNull(repository.getPage(created.firstPage.id))
+                    .plots.single().rotationDegrees
+            )
+        }
+    }
+
+    @Test
     fun `maintaining assets migrates legacy inline images`() = runTest {
         inMemoryDatabase().use { testDb ->
             val assets = InMemoryImageAssetStore()

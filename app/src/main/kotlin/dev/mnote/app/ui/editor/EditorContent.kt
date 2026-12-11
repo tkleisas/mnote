@@ -59,6 +59,7 @@ import dev.mnote.app.ui.editor.ink.PageInkSurface
 import dev.mnote.app.ui.editor.ink.PageSurfaceOptions
 import dev.mnote.app.ui.editor.math.MathBlockActions
 import dev.mnote.app.ui.editor.math.MathBlockDialog
+import dev.mnote.app.ui.editor.plot.PlotBlockActions
 import dev.mnote.core.model.GeometryShape
 import dev.mnote.core.model.MathBlock
 import dev.mnote.core.model.NotebookId
@@ -80,7 +81,8 @@ internal fun EditorContent(
     chrome: EditorChrome,
     mathActions: MathBlockActions,
     geometryActions: GeometryActions,
-    imageActions: ImageBlockActions
+    imageActions: ImageBlockActions,
+    plotActions: PlotBlockActions
 ) {
     var pageAreaPercent by remember { mutableIntStateOf(0) }
     val context = LocalContext.current
@@ -115,7 +117,8 @@ internal fun EditorContent(
             pageActions = PageContentActions(
                 math = mathActions,
                 geometry = geometryActions,
-                image = imageActions
+                image = imageActions,
+                plot = plotActions
             ),
             modifier = pageModifier
         )
@@ -303,7 +306,8 @@ private fun PresenterOverlay(
 internal data class PageContentActions(
     val math: MathBlockActions,
     val geometry: GeometryActions,
-    val image: ImageBlockActions
+    val image: ImageBlockActions,
+    val plot: PlotBlockActions
 )
 
 @Composable

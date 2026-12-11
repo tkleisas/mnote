@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.20.0-beta1] - 2026-12-11
+
+### Added
+
+- First-class `PlotBlock` page objects for 2D curve plots and sampled 3D
+  surfaces. Plots persist with placement, rotation, style, source/provenance,
+  and optional 3D camera.
+- Shared vector plot renderer for screen, PDF, PNG, and presentation: 2D curves
+  with axes/grid/labels and projected 3D surface cells.
+- Select-tool plot manipulation: move, resize, rotate, delete, reset rotation,
+  and undo/redo, with live previews above cached content.
+- Lasso selection, mixed selection transforms, and groups now include plots.
+- Archive v5 carries plot payloads.
+
 ### Added
 
 - Transport-independent math-kernel contract with capabilities, request/result

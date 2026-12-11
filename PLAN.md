@@ -498,12 +498,15 @@ In progress. See [ADR 0018](docs/adr/0018-math-kernel-boundary.md),
 Plots are first-class page objects for 2D and 3D, not flattened images. See
 [plot objects](docs/plot-objects.md).
 
-- [ ] `PlotBlock` with source expression, 2D curves or 3D surfaces, viewport,
+- [x] `PlotBlock` with source expression, 2D curves or 3D surfaces, viewport,
   axes, and camera.
-- [ ] Shared page transform, selection, group, z-order, duplicate/delete, undo.
-- [ ] Per-series and plot-level color/style editing with undo.
-- [ ] 3D camera orbit/zoom/reset separate from page transform.
-- [ ] Vector rendering for screen, PDF, and presentation; software 3D projection.
+- [x] Shared page transform, selection, group/lasso, delete, and undo.
+- [x] Vector rendering for screen, PDF, PNG, and presentation with software 3D projection.
+- [x] Archive v5 plot payloads.
+- [ ] Per-series and plot-level color/style editing UI with undo.
+- [ ] 3D camera orbit/zoom/reset controls separate from page transform.
+- [ ] Plot creation flow from kernel results.
+- [ ] Duplicate/z-order actions for plots.
 - [ ] Derived plot updates and stale-result rules.
 - [ ] Sampling/triangle budgets, caching, and accessibility coverage.
 

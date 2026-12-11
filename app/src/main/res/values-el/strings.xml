@@ -258,6 +258,11 @@
     <string name="recognize_selection">Αναγνώριση</string>
     <string name="group_selection">Ομαδοποίηση επιλογής</string>
     <string name="ungroup_selection">Αποομαδοποίηση</string>
+    <string name="plot_content_description">Γράφημα</string>
+    <string name="plot_delete">Διαγραφή γραφήματος</string>
+    <string name="plot_resize">Αλλαγή μεγέθους γραφήματος</string>
+    <string name="plot_rotate">Περιστροφή γραφήματος</string>
+    <string name="plot_reset_rotation">Μηδενισμός περιστροφής γραφήματος</string>
     <string name="delete_selection">Διαγραφή επιλογής</string>
     <string name="error_recognition">Δεν αναγνωρίστηκε καθαρό σχήμα. Δοκιμάστε γραμμή, ορθογώνιο ή έλλειψη.</string>
     <string name="zoom_in">Μεγέθυνση</string>

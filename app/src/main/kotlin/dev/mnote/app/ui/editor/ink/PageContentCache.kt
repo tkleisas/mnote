@@ -40,6 +40,7 @@ internal class PageContentCache {
         excludedShapeIds: Set<ItemId>,
         excludedMathIds: Set<ItemId>,
         excludedImageIds: Set<ItemId>,
+        excludedPlotIds: Set<ItemId>,
         decodedStrokes: Map<ItemId, Stroke>,
         strokes: List<Stroke>,
         persistedCount: Int
@@ -65,6 +66,7 @@ internal class PageContentCache {
                 excludedShapeIds = excludedShapeIds,
                 excludedMathIds = excludedMathIds,
                 excludedImageIds = excludedImageIds,
+                excludedPlotIds = excludedPlotIds,
                 decodedStrokes = decodedStrokes
             )
             renderedCount = persistedCount
@@ -94,6 +96,7 @@ internal class PageContentCache {
         excludedShapeIds: Set<ItemId>,
         excludedMathIds: Set<ItemId>,
         excludedImageIds: Set<ItemId>,
+        excludedPlotIds: Set<ItemId>,
         decodedStrokes: Map<ItemId, Stroke>
     ) {
         val width = ceil(page.spec.widthPt * pageScale).toInt().coerceAtLeast(1)
@@ -116,6 +119,7 @@ internal class PageContentCache {
             excludedShapeIds = excludedShapeIds,
             excludedMathIds = excludedMathIds,
             excludedImageIds = excludedImageIds,
+            excludedPlotIds = excludedPlotIds,
             strokeFor = { decodedStrokes[it.id] }
         )
         val elapsedMs = (System.nanoTime() - started) / NANOS_PER_MILLI
