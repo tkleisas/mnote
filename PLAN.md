@@ -378,6 +378,67 @@ In progress. Opt-in Formula assist is available for device testing.
 - [ ] Edit-before-approve flow.
 - [ ] Math-block resizing after approval.
 
+### 0.15.1 — non-destructive formula conversion
+
+Make conversion a derived-object operation instead of deleting ink. See
+[ADR 0017](docs/adr/0017-unified-page-objects-and-derivation.md).
+
+- [ ] Persist source visibility/provenance metadata (minimal columns/payload fields).
+- [ ] Approving formula assist hides the source strokes instead of deleting them.
+- [ ] Reveal source, revert to ink, and re-recognize actions.
+- [ ] Delete derived math reveals source by default; explicit delete-with-source.
+- [ ] Undo/redo conversion as one atomic hide+add operation.
+- [ ] Migration and backup compatibility tests.
+
+### 0.16.0 — unified object manipulation
+
+One selection and manipulation model for ink groups, math, geometry, and images.
+
+- [ ] Shared selection model and context toolbar (delete, duplicate, lock, visibility).
+- [ ] Common move/resize/rotate handles and hit-testing.
+- [ ] Math and image resizing/rotation through the same overlay.
+- [ ] Consistent z-order and group actions.
+- [ ] Accessibility and gesture-arbitration tests.
+
+### 0.17.0 — object envelope, groups, and archive v4
+
+- [ ] Page-object envelope with common bounds, transform, visibility, lock, opacity, provenance.
+- [ ] Explicit groups/derivations and source revisions.
+- [ ] `.mnote` v4 carrying object metadata; versions 1–3 remain readable.
+- [ ] Real-tablet migration and archive round-trip coverage.
+
+### 0.18.0 — math kernel boundary
+
+See [ADR 0018](docs/adr/0018-math-kernel-boundary.md).
+
+- [ ] `MathKernel` contract, capabilities, request IDs, timeout/cancel.
+- [ ] Local mock adapter and shared background job coordinator.
+- [ ] Expression/AST round-trip layer; explicit unsupported-syntax errors.
+- [ ] Kernel settings, consent, and diagnostics; app remains fully offline-capable.
+
+### 0.19.0 — symbolic operations
+
+- [ ] Simplify, expand, factor, solve, differentiate, integrate, evaluate.
+- [ ] Derived math result blocks linked to source revisions; stale-result handling.
+- [ ] Optional step-by-step results and copy/export actions.
+- [ ] Golden tests and a labelled expression corpus.
+
+### 0.20.0 — plotting and graphs
+
+- [ ] Plot object with source expression, viewport, axes, and series.
+- [ ] Vector rendering for screen, PDF, and presentation.
+- [ ] Derived plot updates and stale-result rules.
+- [ ] Performance and accessibility coverage for dense plots.
+
+### Cross-cutting roadmap
+
+- Keep `.mnote` backward-compatible for every object-model change.
+- Keep every page mutation undoable and transactional.
+- Stream large content at page/object boundaries.
+- Add checked-in golden images for every new object kind.
+- Benchmark object selection, rendering, and kernel jobs on the tablet.
+- Preserve offline-first behavior: no automatic uploads or kernel calls.
+
 ### 1.0.0 — stable release
 
 Field testing, migration checks, documentation, licence/notices, release signing,
