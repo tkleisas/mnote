@@ -412,6 +412,15 @@ Completed. Math blocks rotate around their center.
 - [x] Pointer-tool rotation handle with preview.
 - [x] Hidden source ink rotates with the formula and participates in undo.
 
+### 0.15.4 — rotation polish
+
+Completed. Formula rotation now has a matching frame, live preview, and reset.
+
+- [x] Rotated selection frame and handle positions.
+- [x] Live rotation preview above cached content.
+- [x] Reset-rotation control.
+- [x] Local-frame hidden-ink scaling for resized rotated formulas.
+
 ### 0.16.0 — unified object manipulation
 
 One selection and manipulation model for ink groups, math, geometry, and images.

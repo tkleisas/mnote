@@ -114,6 +114,7 @@
     <string name="math_latex_label">LaTeX</string>
     <string name="math_insert">Εισαγωγή</string>
     <string name="math_update">Ενημέρωση</string>
+    <string name="math_reset_rotation">Μηδενισμός περιστροφής</string>
     <string name="math_rotate">Περιστροφή τύπου</string>
     <string name="math_resize">Αλλαγή μεγέθους τύπου</string>
     <string name="math_delete">Διαγραφή μαθηματικού μπλοκ</string>

@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.15.4] - 2026-12-11
+
+### Added
+
+- A reset-rotation control appears below a rotated formula selection.
+
+### Fixed
+
+- The formula selection frame and its handles now rotate with the formula, so
+  the bounding rectangle matches the rendered content during and after
+  rotation.
+- Rotating a formula shows a live preview even when cached page content is
+  suppressed; the rotation is committed when the pointer is released.
+- Resizing a rotated derived formula now scales its hidden source ink in the
+  formula's local rotated frame, keeping re-recognition aligned.
+
 ## [0.15.3] - 2026-12-11
 
 ### Added

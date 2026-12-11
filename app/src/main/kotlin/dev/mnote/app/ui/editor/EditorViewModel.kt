@@ -23,7 +23,7 @@ import dev.mnote.app.ui.editor.formula.fitGhost
 import dev.mnote.app.ui.editor.ink.pagePoints
 import dev.mnote.app.ui.editor.ink.rotateEncodedInput
 import dev.mnote.app.ui.editor.ink.toInkStroke
-import dev.mnote.app.ui.editor.ink.transformEncodedInput
+import dev.mnote.app.ui.editor.ink.transformEncodedInputAroundRotatedCenter
 import dev.mnote.app.ui.editor.ink.translateEncodedInput
 import dev.mnote.app.ui.editor.math.MathBlockDraft
 import dev.mnote.core.model.BrushFamilyId
@@ -999,17 +999,22 @@ class EditorViewModel(
         )
         val scaleX = resized.width / block.width
         val scaleY = resized.height / block.height
+        val oldCenterX = block.x + block.width / 2f
+        val oldCenterY = block.y + block.height / 2f
+        val newCenterX = resized.x + resized.width / 2f
+        val newCenterY = resized.y + resized.height / 2f
         val sources = formulaSources(page, block)
         val transformed = sources.map { stroke ->
             stroke.copy(
-                input = transformEncodedInput(
+                input = transformEncodedInputAroundRotatedCenter(
                     input = stroke.input,
-                    originX = block.x,
-                    originY = block.y,
+                    centerX = oldCenterX,
+                    centerY = oldCenterY,
+                    rotationDegrees = block.rotationDegrees,
                     scaleX = scaleX,
                     scaleY = scaleY,
-                    dx = resized.x - block.x,
-                    dy = resized.y - block.y
+                    newCenterX = newCenterX,
+                    newCenterY = newCenterY
                 ) ?: stroke.input
             )
         }

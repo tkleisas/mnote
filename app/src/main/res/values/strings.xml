@@ -114,6 +114,7 @@
     <string name="math_latex_label">LaTeX</string>
     <string name="math_insert">Insert</string>
     <string name="math_update">Update</string>
+    <string name="math_reset_rotation">Reset rotation</string>
     <string name="math_rotate">Rotate formula</string>
     <string name="math_resize">Resize formula</string>
     <string name="math_delete">Delete math block</string>

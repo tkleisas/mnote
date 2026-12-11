@@ -3,6 +3,7 @@ package dev.mnote.app.ui.editor.math
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -227,10 +228,11 @@ class MathBlockLayerTest {
     @Test
     fun rotationHandleRequestsARotation() {
         var degrees = 0f
+        val positioned = block.copy(x = 80f, y = 100f)
         composeTestRule.setContent {
             Box(modifier = Modifier.size(300.dp)) {
                 MathBlockLayer(
-                    blocks = listOf(block),
+                    blocks = listOf(positioned),
                     pageScale = 1f,
                     actions = MathBlockActions(
                         onRotate = { _, value -> degrees = value }
@@ -250,6 +252,115 @@ class MathBlockLayerTest {
         composeTestRule.runOnIdle {
             assertTrue(degrees > 0f)
         }
+    }
+
+    @Test
+    fun selectionFrameFollowsTheFormulaRotation() {
+        var accent = 0
+        val rotated = block.copy(x = 80f, y = 100f, rotationDegrees = 90f)
+        composeTestRule.setContent {
+            accent = MaterialTheme.colorScheme.primary.toArgb()
+            Box(
+                modifier = Modifier
+                    .size(300.dp)
+                    .background(Color.White)
+                    .testTag("math-frame")
+            ) {
+                MathBlockLayer(
+                    blocks = listOf(rotated),
+                    pageScale = 1f,
+                    actions = MathBlockActions(),
+                    interactive = true
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithContentDescription("x^2").performClick()
+        composeTestRule.waitForIdle()
+
+        val bitmap = composeTestRule
+            .onNodeWithTag("math-frame")
+            .captureToImage()
+            .asAndroidBitmap()
+        try {
+            val found = (72..88).any { y ->
+                (106..114).any { x -> bitmap.getPixel(x, y) == accent }
+            }
+            assertTrue("The selection frame must rotate with the formula", found)
+        } finally {
+            bitmap.recycle()
+        }
+    }
+
+    @Test
+    fun resetControlClearsRotation() {
+        var degrees = -1f
+        val rotated = block.copy(x = 80f, y = 100f, rotationDegrees = 30f)
+        composeTestRule.setContent {
+            Box(modifier = Modifier.size(300.dp)) {
+                MathBlockLayer(
+                    blocks = listOf(rotated),
+                    pageScale = 1f,
+                    actions = MathBlockActions(
+                        onRotate = { _, value -> degrees = value }
+                    ),
+                    interactive = true,
+                    interaction = MathBlockInteraction.EDIT
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithContentDescription("x^2").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("math-reset-rotation-math-1").performClick()
+
+        composeTestRule.runOnIdle {
+            assertEquals(0f, degrees)
+        }
+    }
+
+    @Test
+    fun rotationPreviewDrawsWhenCachedContentIsSuppressed() {
+        val positioned = block.copy(x = 80f, y = 100f)
+        composeTestRule.setContent {
+            Box(
+                modifier = Modifier
+                    .size(300.dp)
+                    .background(Color.Red)
+                    .testTag("math-preview")
+            ) {
+                MathBlockLayer(
+                    blocks = listOf(positioned),
+                    pageScale = 1f,
+                    actions = MathBlockActions(),
+                    interactive = true,
+                    drawContent = false
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithContentDescription("x^2").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("math-rotate-math-1").performTouchInput {
+            down(center)
+            moveBy(Offset(40f, 20f))
+        }
+        composeTestRule.waitForIdle()
+
+        val bitmap = composeTestRule
+            .onNodeWithTag("math-preview")
+            .captureToImage()
+            .asAndroidBitmap()
+        try {
+            assertNotEquals(
+                "The rotating formula preview must draw above cached content",
+                Color.Red.toArgb(),
+                bitmap.getPixel(130, 120)
+            )
+        } finally {
+            bitmap.recycle()
+        }
+        composeTestRule.onNodeWithTag("math-rotate-math-1").performTouchInput { up() }
     }
 
     @Test

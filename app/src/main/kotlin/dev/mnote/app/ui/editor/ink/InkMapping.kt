@@ -80,6 +80,46 @@ internal fun rotateEncodedInput(input: ByteArray, centerX: Float, centerY: Float
     }.getOrNull()
 
 @Suppress("LongParameterList")
+internal fun transformEncodedInputAroundRotatedCenter(
+    input: ByteArray,
+    centerX: Float,
+    centerY: Float,
+    rotationDegrees: Float,
+    scaleX: Float,
+    scaleY: Float,
+    newCenterX: Float,
+    newCenterY: Float
+): ByteArray? = runCatching {
+    val radians = Math.toRadians(rotationDegrees.toDouble())
+    val cos = kotlin.math.cos(radians).toFloat()
+    val sin = kotlin.math.sin(radians).toFloat()
+    val batch = StrokeInputBatch.decode(ByteArrayInputStream(input))
+    val transformed = MutableStrokeInputBatch()
+    for (index in 0 until batch.size) {
+        val point = batch[index]
+        val dx = point.x - centerX
+        val dy = point.y - centerY
+        val localX = dx * cos + dy * sin
+        val localY = -dx * sin + dy * cos
+        val scaledX = localX * scaleX
+        val scaledY = localY * scaleY
+        transformed.add(
+            point.toolType,
+            newCenterX + scaledX * cos - scaledY * sin,
+            newCenterY + scaledX * sin + scaledY * cos,
+            point.elapsedTimeMillis,
+            point.strokeUnitLengthCm,
+            point.pressure,
+            point.tiltRadians,
+            point.orientationRadians
+        )
+    }
+    val output = ByteArrayOutputStream()
+    transformed.encode(output)
+    output.toByteArray()
+}.getOrNull()
+
+@Suppress("LongParameterList")
 internal fun transformEncodedInput(
     input: ByteArray,
     originX: Float,
