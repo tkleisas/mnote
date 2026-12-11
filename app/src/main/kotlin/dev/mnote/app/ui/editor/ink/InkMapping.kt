@@ -149,6 +149,54 @@ internal fun transformEncodedInput(
     output.toByteArray()
 }.getOrNull()
 
+@Suppress("LongParameterList")
+internal fun transformEncodedInputAroundPoint(
+    input: ByteArray,
+    centerX: Float,
+    centerY: Float,
+    degrees: Float,
+    dx: Float,
+    dy: Float
+): ByteArray? = runCatching {
+    val radians = Math.toRadians(degrees.toDouble())
+    val cos = kotlin.math.cos(radians).toFloat()
+    val sin = kotlin.math.sin(radians).toFloat()
+    val batch = StrokeInputBatch.decode(ByteArrayInputStream(input))
+    val transformed = MutableStrokeInputBatch()
+    for (index in 0 until batch.size) {
+        val point = batch[index]
+        val localX = point.x - centerX
+        val localY = point.y - centerY
+        transformed.add(
+            point.toolType,
+            centerX + localX * cos - localY * sin + dx,
+            centerY + localX * sin + localY * cos + dy,
+            point.elapsedTimeMillis,
+            point.strokeUnitLengthCm,
+            point.pressure,
+            point.tiltRadians,
+            point.orientationRadians
+        )
+    }
+    val output = ByteArrayOutputStream()
+    transformed.encode(output)
+    output.toByteArray()
+}.getOrNull()
+
+internal fun Stroke.transformed(centerX: Float, centerY: Float, degrees: Float, dx: Float, dy: Float): Stroke? =
+    runCatching {
+        val transformedInput = transformEncodedInputAroundPoint(
+            encodedInput(),
+            centerX,
+            centerY,
+            degrees,
+            dx,
+            dy
+        ) ?: return null
+        val inputs = StrokeInputBatch.decode(ByteArrayInputStream(transformedInput))
+        Stroke(brush = brush, inputs = inputs)
+    }.getOrNull()
+
 internal fun Stroke.rotated(centerX: Float, centerY: Float, degrees: Float): Stroke? = runCatching {
     val rotatedInput = rotateEncodedInput(encodedInput(), centerX, centerY, degrees)
         ?: return null

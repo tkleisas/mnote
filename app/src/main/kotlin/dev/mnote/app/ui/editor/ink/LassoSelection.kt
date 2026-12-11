@@ -3,7 +3,19 @@ package dev.mnote.app.ui.editor.ink
 import androidx.compose.ui.geometry.Offset
 import dev.mnote.core.model.ItemId
 
-internal data class LassoSelection(val indices: Set<Int>, val bounds: PageBounds, val mathIds: Set<ItemId> = emptySet())
+internal data class LassoSelection(
+    val indices: Set<Int>,
+    val bounds: PageBounds,
+    val mathIds: Set<ItemId> = emptySet(),
+    val imageIds: Set<ItemId> = emptySet(),
+    val shapeIds: Set<ItemId> = emptySet()
+) {
+    val hasNonInkObjects: Boolean
+        get() = mathIds.isNotEmpty() || imageIds.isNotEmpty() || shapeIds.isNotEmpty()
+
+    val isEmpty: Boolean
+        get() = indices.isEmpty() && !hasNonInkObjects
+}
 
 internal data class LassoState(
     val selection: LassoSelection? = null,
@@ -15,11 +27,9 @@ internal data class LassoActions(
     val onSelectionChange: (LassoSelection?) -> Unit,
     val onDragOffsetChange: (Offset) -> Unit,
     val onRotationChange: (Float) -> Unit = {},
-    val onMove: (Set<Int>, Offset) -> Unit,
-    val onDuplicate: (Set<Int>) -> Unit,
-    val onRecognize: (Int) -> Unit,
-    val onRecognizeFormula: (Set<Int>) -> Unit,
-    val onDelete: (Set<Int>) -> Unit,
-    val onDeleteMath: (Set<ItemId>) -> Unit = {},
-    val onRotate: (Set<Int>, Float) -> Unit = { _, _ -> }
+    val onTransform: (LassoSelection, Float, Float, Float) -> Unit = { _, _, _, _ -> },
+    val onDuplicate: (Set<Int>) -> Unit = {},
+    val onRecognize: (Int) -> Unit = {},
+    val onRecognizeFormula: (Set<Int>) -> Unit = {},
+    val onDelete: (LassoSelection) -> Unit = {}
 )

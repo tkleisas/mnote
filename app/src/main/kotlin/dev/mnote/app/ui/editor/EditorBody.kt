@@ -102,6 +102,8 @@ internal fun EditorBody(
                     onEraseShapes = viewModel::eraseGeometryShapes,
                     onMoveStrokes = viewModel::moveStrokes,
                     onRotateStrokes = viewModel::rotateStrokes,
+                    onTransformSelection = viewModel::transformSelection,
+                    onDeleteSelection = viewModel::deleteSelection,
                     onDuplicateStrokes = viewModel::duplicateStrokes,
                     onRecognizeStroke = viewModel::recognizeStroke,
                     onRecognizeFormula = viewModel::recognizeFormulaSelection,

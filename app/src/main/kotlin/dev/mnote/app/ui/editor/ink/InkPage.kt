@@ -71,24 +71,30 @@ internal fun InkPage(
     var geometryPreviewId by remember(page.id) { mutableStateOf<ItemId?>(null) }
     var mathPreviewId by remember(page.id) { mutableStateOf<ItemId?>(null) }
     var imagePreviewId by remember(page.id) { mutableStateOf<ItemId?>(null) }
+    var lassoState by remember(page.id) { mutableStateOf(LassoState()) }
+    val lassoPreview = lassoState.selection?.takeIf {
+        lassoState.dragOffset != Offset.Zero || lassoState.rotationDegrees != 0f
+    }
+    val lassoPreviewKey = lassoPreview?.hashCode() ?: 0
     val contentSignature = remember(
         page,
         options.showMeasurements,
         geometryPreviewId,
         mathPreviewId,
-        imagePreviewId
+        imagePreviewId,
+        lassoPreviewKey
     ) {
         page.contentSignature(
             showMeasurements = options.showMeasurements,
             geometryPreviewId = geometryPreviewId,
             mathPreviewId = mathPreviewId,
-            imagePreviewId = imagePreviewId
+            imagePreviewId = imagePreviewId,
+            lassoPreviewKey = lassoPreviewKey
         )
     }
     val finishedStrokes = remember(page.id) {
         mutableStateListOf<Stroke>().apply { addAll(decodedStrokes.values) }
     }
-    var lassoState by remember(page.id) { mutableStateOf(LassoState()) }
     var decodedHistoryRevision by remember(page.id) {
         mutableStateOf(options.historyRevision)
     }
@@ -141,9 +147,12 @@ internal fun InkPage(
             persistedDecodedCount = persistedDecodedCount,
             contentSignature = contentSignature,
             showMeasurements = options.showMeasurements,
-            excludedShapeIds = setOfNotNull(geometryPreviewId),
-            excludedMathIds = setOfNotNull(mathPreviewId),
-            excludedImageIds = setOfNotNull(imagePreviewId),
+            excludedShapeIds = setOfNotNull(geometryPreviewId) +
+                lassoPreview?.shapeIds.orEmpty(),
+            excludedMathIds = setOfNotNull(mathPreviewId) +
+                lassoPreview?.mathIds.orEmpty(),
+            excludedImageIds = setOfNotNull(imagePreviewId) +
+                lassoPreview?.imageIds.orEmpty(),
             lassoState = lassoState,
             cache = contentCache,
             cacheRevision = decodedHistoryRevision
@@ -168,6 +177,7 @@ internal fun InkPage(
                 strokes = finishedStrokes,
                 state = lassoState,
                 callbacks = callbacks,
+                showMeasurements = options.showMeasurements,
                 onStateChange = { lassoState = it }
             )
 
@@ -224,7 +234,11 @@ internal fun InkPage(
             blocks = page.mathBlocks,
             pageScale = pageScale,
             actions = options.mathActions,
-            interactive = !options.laserActive,
+            interactive = !options.laserActive &&
+                (
+                    toolConfig.tool == DrawingTool.SELECT ||
+                        toolConfig.tool == DrawingTool.PAN
+                    ),
             interaction = if (toolConfig.tool == DrawingTool.PAN) {
                 MathBlockInteraction.MOVE
             } else {
@@ -283,6 +297,7 @@ private fun LassoLayer(
     strokes: androidx.compose.runtime.snapshots.SnapshotStateList<Stroke>,
     state: LassoState,
     callbacks: InkCallbacks,
+    showMeasurements: Boolean,
     onStateChange: (LassoState) -> Unit
 ) {
     LassoOverlay(
@@ -291,6 +306,9 @@ private fun LassoLayer(
         selectableCount = minOf(strokes.size, page.inkStrokes.size),
         state = state,
         mathBlocks = page.mathBlocks,
+        images = page.images.filterNot { it.isPageBackground(page) },
+        shapes = page.shapes,
+        showMeasurements = showMeasurements,
         actions = LassoActions(
             onSelectionChange = {
                 onStateChange(
@@ -310,21 +328,15 @@ private fun LassoLayer(
                     )
                 )
             },
-            onMove = { indices, offset ->
-                val updates = indices.mapNotNull { index ->
-                    page.inkStrokes.getOrNull(index)?.let { stroke ->
-                        translateEncodedInput(stroke.input, offset.x, offset.y)
-                            ?.let { stroke.id to it }
-                    }
-                }.toMap()
-                if (updates.isNotEmpty()) {
-                    callbacks.onMoveStrokes(updates)
-                }
-                indices.forEach { index ->
+            onTransform = { selection, dx, dy, degrees ->
+                val centerX = selection.bounds.centerX
+                val centerY = selection.bounds.centerY
+                selection.indices.forEach { index ->
                     strokes.getOrNull(index)
-                        ?.translated(offset.x, offset.y)
+                        ?.transformed(centerX, centerY, degrees, dx, dy)
                         ?.let { strokes[index] = it }
                 }
+                callbacks.onTransformSelection(selection, dx, dy, degrees)
                 onStateChange(LassoState())
             },
             onDuplicate = { indices ->
@@ -339,40 +351,9 @@ private fun LassoLayer(
                 callbacks.onRecognizeFormula(indices)
                 onStateChange(LassoState())
             },
-            onDelete = { indices ->
-                val inputs = indices.mapNotNull { page.inkStrokes.getOrNull(it)?.input }
-                indices.sortedDescending().forEach { strokes.removeAt(it) }
-                callbacks.onErase(inputs)
-                onStateChange(LassoState())
-            },
-            onDeleteMath = { ids ->
-                callbacks.onDeleteMath(ids)
-                onStateChange(LassoState())
-            },
-            onRotate = { indices, degrees ->
-                val selection = state.selection
-                if (selection != null && degrees != 0f) {
-                    val centerX = selection.bounds.centerX
-                    val centerY = selection.bounds.centerY
-                    val updates = indices.mapNotNull { index ->
-                        page.inkStrokes.getOrNull(index)?.let { stroke ->
-                            rotateEncodedInput(
-                                stroke.input,
-                                centerX,
-                                centerY,
-                                degrees
-                            )?.let { stroke.id to it }
-                        }
-                    }.toMap()
-                    if (updates.isNotEmpty()) {
-                        callbacks.onRotateStrokes(updates)
-                    }
-                    indices.forEach { index ->
-                        strokes.getOrNull(index)
-                            ?.rotated(centerX, centerY, degrees)
-                            ?.let { strokes[index] = it }
-                    }
-                }
+            onDelete = { selection ->
+                selection.indices.sortedDescending().forEach { strokes.removeAt(it) }
+                callbacks.onDeleteSelection(selection)
                 onStateChange(LassoState())
             }
         )
@@ -487,7 +468,8 @@ private fun Page.contentSignature(
     showMeasurements: Boolean,
     geometryPreviewId: ItemId?,
     mathPreviewId: ItemId?,
-    imagePreviewId: ItemId?
+    imagePreviewId: ItemId?,
+    lassoPreviewKey: Int
 ): Int {
     var result = spec.hashCode()
     result = 31 * result + background.hashCode()
@@ -495,6 +477,7 @@ private fun Page.contentSignature(
     result = 31 * result + geometryPreviewId.hashCode()
     result = 31 * result + mathPreviewId.hashCode()
     result = 31 * result + imagePreviewId.hashCode()
+    result = 31 * result + lassoPreviewKey
     result = 31 * result + shapes.hashCode()
     result = 31 * result + mathBlocks.hashCode()
     result = 31 * result + images.size

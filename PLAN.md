@@ -439,10 +439,15 @@ remaining object kinds still use their own overlays.
 - [x] Persisted image rotation across payload, archive, cache, PDF, PNG, and presentation.
 - [x] Image previews above cached content and move-only pan behavior.
 - [x] Full-page PDF background images excluded from manipulation.
+- [x] Lasso selection across ink, math, images, and geometry with rotated bounds.
+- [x] Ephemeral mixed-selection move/rotate with live preview and one undoable edit.
+- [x] Group rotation keeps formula source ink aligned.
 - [ ] Shared selection model and context toolbar (delete, duplicate, lock, visibility).
+- [ ] Undoable math deletion in mixed lasso deletions (reveal/re-hide source).
+- [ ] Atomic repository transaction for mixed-kind transforms.
 - [ ] Extract common move/resize/rotate handles and hit-testing for all object kinds.
-- [ ] Ephemeral multi-object move/rotate/resize for mixed selections.
-- [ ] Math and image resizing/rotation through the same overlay.
+- [ ] Mixed-selection resize and uniform group scaling.
+- [ ] Math and image resizing/rotation through the same pointer overlay.
 - [ ] Consistent z-order and transform behavior.
 - [ ] Accessibility and gesture-arbitration tests.
 

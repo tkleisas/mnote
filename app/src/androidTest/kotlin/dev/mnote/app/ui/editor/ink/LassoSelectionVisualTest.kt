@@ -1,5 +1,6 @@
 package dev.mnote.app.ui.editor.ink
 
+import android.graphics.Bitmap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
@@ -24,8 +25,13 @@ import androidx.ink.brush.InputToolType
 import androidx.ink.storage.encode
 import androidx.ink.strokes.MutableStrokeInputBatch
 import dev.mnote.core.model.BrushSpec
+import dev.mnote.core.model.GeometryKind
+import dev.mnote.core.model.GeometryShape
+import dev.mnote.core.model.GeometryStyle
+import dev.mnote.core.model.ImageBlock
 import dev.mnote.core.model.InkStroke
 import dev.mnote.core.model.ItemId
+import dev.mnote.core.model.ShapePoint
 import java.io.ByteArrayOutputStream
 import java.time.Instant
 import org.junit.Assert.assertEquals
@@ -61,11 +67,11 @@ class LassoSelectionVisualTest {
                     actions = LassoActions(
                         onSelectionChange = {},
                         onDragOffsetChange = {},
-                        onMove = { _, _ -> },
+                        onTransform = { _, _, _, _ -> },
                         onDuplicate = {},
                         onRecognize = {},
                         onRecognizeFormula = {},
-                        onDelete = {}
+                        onDelete = { _ -> }
                     )
                 )
             }
@@ -106,11 +112,11 @@ class LassoSelectionVisualTest {
                     actions = LassoActions(
                         onSelectionChange = {},
                         onDragOffsetChange = {},
-                        onMove = { _, _ -> },
+                        onTransform = { _, _, _, _ -> },
                         onDuplicate = {},
                         onRecognize = {},
                         onRecognizeFormula = { selected = it },
-                        onDelete = {}
+                        onDelete = { _ -> }
                     )
                 )
             }
@@ -148,15 +154,14 @@ class LassoSelectionVisualTest {
                         onRotationChange = { degrees ->
                             state.value = state.value.copy(rotationDegrees = degrees)
                         },
-                        onMove = { _, _ -> },
+                        onTransform = { _, _, _, degrees ->
+                            committedDegrees = degrees
+                            state.value = LassoState()
+                        },
                         onDuplicate = {},
                         onRecognize = {},
                         onRecognizeFormula = {},
-                        onDelete = {},
-                        onRotate = { _, degrees ->
-                            committedDegrees = degrees
-                            state.value = LassoState()
-                        }
+                        onDelete = { _ -> }
                     )
                 )
             }
@@ -183,8 +188,151 @@ class LassoSelectionVisualTest {
     }
 
     @Test
+    fun lassoImageSelectionPreviewsAndCommitsRotation() {
+        val image = ImageBlock(
+            id = ItemId("rotate-image"),
+            z = 0,
+            x = 20f,
+            y = 600f,
+            width = 160f,
+            height = 80f,
+            png = solidPng(),
+            createdAt = Instant.EPOCH
+        )
+        val selection = LassoSelection(
+            indices = emptySet(),
+            bounds = PageBounds(20f, 600f, 180f, 680f),
+            imageIds = setOf(image.id)
+        )
+        val state = mutableStateOf(LassoState(selection = selection))
+        var committed: LassoSelection? = null
+        var degrees = 0f
+        composeTestRule.setContent {
+            Box(
+                modifier = Modifier
+                    .size(width = 600.dp, height = 400.dp)
+                    .background(Color.White)
+                    .testTag("lasso")
+            ) {
+                LassoOverlay(
+                    pageScale = 1f,
+                    strokes = remember { mutableStateListOf() },
+                    selectableCount = 0,
+                    images = listOf(image),
+                    state = state.value,
+                    actions = LassoActions(
+                        onSelectionChange = {},
+                        onDragOffsetChange = {},
+                        onRotationChange = { state.value = state.value.copy(rotationDegrees = it) },
+                        onTransform = { selected, _, _, rotation ->
+                            committed = selected
+                            degrees = rotation
+                            state.value = LassoState()
+                        },
+                        onDuplicate = {},
+                        onRecognize = {},
+                        onRecognizeFormula = {},
+                        onDelete = { _ -> }
+                    )
+                )
+            }
+        }
+
+        val marginPx = with(composeTestRule.density) { 28.dp.toPx() }
+        composeTestRule.onNodeWithTag("lasso").performTouchInput {
+            down(Offset(100f, 600f - marginPx))
+            moveBy(Offset(60f, 0f))
+        }
+        composeTestRule.waitForIdle()
+        assertTrue(state.value.rotationDegrees > 0f)
+
+        composeTestRule.onNodeWithTag("lasso").performTouchInput { up() }
+        composeTestRule.runOnIdle {
+            assertEquals(setOf(image.id), committed?.imageIds)
+            assertTrue(degrees > 0f)
+        }
+    }
+
+    @Test
+    fun lassoSelectsImagesAndShapes() {
+        var selected: LassoSelection? = null
+        val image = ImageBlock(
+            id = ItemId("lasso-image"),
+            z = 0,
+            x = 20f,
+            y = 20f,
+            width = 60f,
+            height = 60f,
+            png = solidPng(),
+            createdAt = Instant.EPOCH
+        )
+        val shape = GeometryShape(
+            id = ItemId("lasso-shape"),
+            z = 1,
+            kind = GeometryKind.RECTANGLE,
+            points = listOf(ShapePoint(120f, 20f), ShapePoint(180f, 80f)),
+            style = GeometryStyle(
+                strokeColorArgb = Color.Black.toArgb(),
+                strokeWidthPt = 2f
+            ),
+            createdAt = Instant.EPOCH
+        )
+        composeTestRule.setContent {
+            Box(
+                modifier = Modifier
+                    .size(300.dp)
+                    .background(Color.White)
+                    .testTag("lasso")
+            ) {
+                LassoOverlay(
+                    pageScale = 1f,
+                    strokes = remember { mutableStateListOf() },
+                    selectableCount = 0,
+                    images = listOf(image),
+                    shapes = listOf(shape),
+                    state = LassoState(),
+                    actions = LassoActions(
+                        onSelectionChange = { selected = it },
+                        onDragOffsetChange = {},
+                        onTransform = { _, _, _, _ -> },
+                        onDuplicate = {},
+                        onRecognize = {},
+                        onRecognizeFormula = {},
+                        onDelete = { _ -> }
+                    )
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithTag("lasso").performTouchInput {
+            down(Offset(10f, 10f))
+            moveTo(Offset(200f, 10f))
+            moveTo(Offset(200f, 100f))
+            moveTo(Offset(10f, 100f))
+            up()
+        }
+        composeTestRule.runOnIdle {
+            assertEquals(setOf(image.id), selected?.imageIds)
+            assertEquals(setOf(shape.id), selected?.shapeIds)
+        }
+    }
+
+    private fun solidPng(): ByteArray {
+        val bitmap = Bitmap.createBitmap(2, 2, Bitmap.Config.ARGB_8888)
+        try {
+            bitmap.eraseColor(android.graphics.Color.GREEN)
+            return ByteArrayOutputStream().use { output ->
+                bitmap.compress(Bitmap.CompressFormat.PNG, 100, output)
+                output.toByteArray()
+            }
+        } finally {
+            bitmap.recycle()
+        }
+    }
+
+    @Test
     fun lassoMathSelectionOffersDelete() {
-        var deleted: Set<dev.mnote.core.model.ItemId> = emptySet()
+        var deleted: LassoSelection? = null
         val math = dev.mnote.core.model.MathBlock(
             id = dev.mnote.core.model.ItemId("math-1"),
             z = 0,
@@ -215,20 +363,19 @@ class LassoSelectionVisualTest {
                     actions = LassoActions(
                         onSelectionChange = {},
                         onDragOffsetChange = {},
-                        onMove = { _, _ -> },
+                        onTransform = { _, _, _, _ -> },
                         onDuplicate = {},
                         onRecognize = {},
                         onRecognizeFormula = {},
-                        onDelete = {},
-                        onDeleteMath = { deleted = it }
+                        onDelete = { deleted = it }
                     )
                 )
             }
         }
 
-        composeTestRule.onNodeWithTag("lasso-delete-math").performClick()
+        composeTestRule.onNodeWithTag("lasso-delete-selection").performClick()
         composeTestRule.runOnIdle {
-            assertEquals(setOf(math.id), deleted)
+            assertEquals(setOf(math.id), deleted?.mathIds)
         }
     }
 

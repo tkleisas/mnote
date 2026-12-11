@@ -16,6 +16,32 @@ internal data class PageBounds(val left: Float, val top: Float, val right: Float
     )
 }
 
+internal fun rotatedRectanglePoints(
+    x: Float,
+    y: Float,
+    width: Float,
+    height: Float,
+    rotationDegrees: Float
+): List<Point> {
+    val centerX = x + width / 2f
+    val centerY = y + height / 2f
+    val radians = Math.toRadians(rotationDegrees.toDouble())
+    val cos = kotlin.math.cos(radians).toFloat()
+    val sin = kotlin.math.sin(radians).toFloat()
+    fun rotate(px: Float, py: Float): Point {
+        val dx = px - centerX
+        val dy = py - centerY
+        return Point(centerX + dx * cos - dy * sin, centerY + dx * sin + dy * cos)
+    }
+    return listOf(
+        rotate(x, y),
+        rotate(x + width, y),
+        rotate(x, y + height),
+        rotate(x + width, y + height),
+        Point(centerX, centerY)
+    )
+}
+
 internal object LassoGeometry {
     private const val MIN_POLYGON_POINTS = 3
 

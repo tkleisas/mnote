@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.16.0-beta2] - 2026-12-11
+
+### Added
+
+- Lasso selections now include images and geometry shapes alongside ink and
+  formulas. Selection bounds account for rotated objects.
+- The lasso can move or rotate a mixed selection around one center. Ink, math,
+  images, and shapes preview together and commit as one undoable edit; derived
+  formula source ink follows the group rotation.
+- Lasso deletion now covers images and shapes as well as ink and formulas.
+
+### Changed
+
+- Formula pointer handles are active only with the select and pan tools, so
+  lasso and drawing tools are not intercepted by formula hit targets.
+
 ## [0.16.0-beta1] - 2026-12-11
 
 ### Added

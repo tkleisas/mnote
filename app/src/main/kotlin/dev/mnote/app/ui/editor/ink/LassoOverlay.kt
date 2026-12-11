@@ -1,4 +1,10 @@
-@file:Suppress("CyclomaticComplexMethod", "LongMethod", "LongParameterList", "MagicNumber")
+@file:Suppress(
+    "ComplexCondition",
+    "CyclomaticComplexMethod",
+    "LongMethod",
+    "LongParameterList",
+    "MagicNumber"
+)
 
 package dev.mnote.app.ui.editor.ink
 
@@ -33,6 +39,7 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.platform.LocalDensity
@@ -41,6 +48,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.ink.strokes.Stroke as InkStroke
 import dev.mnote.app.R
+import dev.mnote.app.geometry.GeometryRenderer
+import dev.mnote.app.math.MathBlockRenderer
+import dev.mnote.app.render.ImageBlockRenderer
+import dev.mnote.core.model.GeometryMath
+import dev.mnote.core.model.GeometryShape
+import dev.mnote.core.model.ImageBlock
 import dev.mnote.core.model.MathBlock
 import dev.mnote.core.model.Point
 import kotlin.math.atan2
@@ -62,6 +75,9 @@ internal fun LassoOverlay(
     state: LassoState,
     actions: LassoActions,
     mathBlocks: List<MathBlock> = emptyList(),
+    images: List<ImageBlock> = emptyList(),
+    shapes: List<GeometryShape> = emptyList(),
+    showMeasurements: Boolean = true,
     modifier: Modifier = Modifier
 ) {
     var lassoPath by remember { mutableStateOf<List<Offset>>(emptyList()) }
@@ -83,6 +99,8 @@ internal fun LassoOverlay(
                     strokes = strokes,
                     selectableCount = selectableCount,
                     mathBlocks = mathBlocks,
+                    images = images,
+                    shapes = shapes,
                     selection = state.selection,
                     rotationMarginPage = rotationMarginPage,
                     rotationHitRadiusPage = rotationHitRadiusPage,
@@ -99,7 +117,20 @@ internal fun LassoOverlay(
                     ?.indices
                     ?.mapNotNull { strokes.getOrNull(it) }
                     .orEmpty(),
-                rotationDegrees = state.rotationDegrees
+                selectedMath = state.selection
+                    ?.mathIds
+                    ?.mapNotNull { id -> mathBlocks.firstOrNull { it.id == id } }
+                    .orEmpty(),
+                selectedImages = state.selection
+                    ?.imageIds
+                    ?.mapNotNull { id -> images.firstOrNull { it.id == id } }
+                    .orEmpty(),
+                selectedShapes = state.selection
+                    ?.shapeIds
+                    ?.mapNotNull { id -> shapes.firstOrNull { it.id == id } }
+                    .orEmpty(),
+                rotationDegrees = state.rotationDegrees,
+                showMeasurements = showMeasurements
             )
         }
 
@@ -114,14 +145,7 @@ internal fun LassoOverlay(
                 shadowElevation = 8.dp
             ) {
                 Row {
-                    if (selection.mathIds.isNotEmpty()) {
-                        TextButton(
-                            onClick = { actions.onDeleteMath(selection.mathIds) },
-                            modifier = Modifier.testTag("lasso-delete-math")
-                        ) {
-                            Text(stringResource(R.string.delete_selection))
-                        }
-                    } else {
+                    if (!selection.hasNonInkObjects) {
                         if (selection.indices.size == 1) {
                             TextButton(
                                 onClick = {
@@ -133,17 +157,19 @@ internal fun LassoOverlay(
                         }
                         TextButton(
                             onClick = { actions.onRecognizeFormula(selection.indices) },
-                            modifier = androidx.compose.ui.Modifier
-                                .testTag("lasso-recognize-formula")
+                            modifier = Modifier.testTag("lasso-recognize-formula")
                         ) {
                             Text(stringResource(R.string.formula_assist_lasso_action))
                         }
                         TextButton(onClick = { actions.onDuplicate(selection.indices) }) {
                             Text(stringResource(R.string.duplicate_selection))
                         }
-                        TextButton(onClick = { actions.onDelete(selection.indices) }) {
-                            Text(stringResource(R.string.delete_selection))
-                        }
+                    }
+                    TextButton(
+                        onClick = { actions.onDelete(selection) },
+                        modifier = Modifier.testTag("lasso-delete-selection")
+                    ) {
+                        Text(stringResource(R.string.delete_selection))
                     }
                 }
             }
@@ -156,12 +182,14 @@ private fun Modifier.lassoGestures(
     strokes: SnapshotStateList<InkStroke>,
     selectableCount: Int,
     mathBlocks: List<MathBlock>,
+    images: List<ImageBlock>,
+    shapes: List<GeometryShape>,
     selection: LassoSelection?,
     rotationMarginPage: Float,
     rotationHitRadiusPage: Float,
     actions: LassoActions,
     onPath: (List<Offset>) -> Unit
-): Modifier = pointerInput(pageScale, selection, selectableCount, mathBlocks) {
+): Modifier = pointerInput(pageScale, selection, selectableCount, mathBlocks, images, shapes) {
     awaitEachGesture {
         val down = awaitFirstDown(requireUnconsumed = false)
         val active = selection
@@ -169,7 +197,7 @@ private fun Modifier.lassoGestures(
             x = down.position.x / pageScale,
             y = down.position.y / pageScale
         )
-        if (active != null && active.mathIds.isEmpty() && active.indices.isNotEmpty()) {
+        if (active != null && !active.isEmpty) {
             val center = Point(active.bounds.centerX, active.bounds.centerY)
             val handle = rotationHandlePoint(active.bounds, rotationMarginPage)
             if (distance(downPage, handle) <= rotationHitRadiusPage) {
@@ -189,7 +217,7 @@ private fun Modifier.lassoGestures(
                     change.consume()
                 }
                 if (rotation != 0f) {
-                    actions.onRotate(active.indices, rotation)
+                    actions.onTransform(active, 0f, 0f, rotation)
                 } else {
                     actions.onRotationChange(0f)
                 }
@@ -206,7 +234,7 @@ private fun Modifier.lassoGestures(
                 change.consume()
             }
             if (offset != Offset.Zero) {
-                actions.onMove(active.indices, offset)
+                actions.onTransform(active, offset.x, offset.y, 0f)
             }
             actions.onDragOffsetChange(Offset.Zero)
             down.consume()
@@ -234,40 +262,54 @@ private fun Modifier.lassoGestures(
         }
         val selectedMath = if (polygon.size >= MIN_LASSO_POINTS) {
             mathBlocks.filter { block ->
-                val points = listOf(
-                    Point(block.x, block.y),
-                    Point(block.x + block.width, block.y),
-                    Point(block.x, block.y + block.height),
-                    Point(block.x + block.width, block.y + block.height),
-                    Point(block.x + block.width / 2f, block.y + block.height / 2f)
-                )
-                points.any { LassoGeometry.contains(polygon, it) }
+                block.selectionPoints().any { LassoGeometry.contains(polygon, it) }
             }.map { it.id }.toSet()
         } else {
             emptySet()
         }
-        val inkBounds = selected
-            .flatMap { strokes[it].pagePoints() }
-            .let(LassoGeometry::bounds)
-        val mathBounds = selectedMath
-            .mapNotNull { id -> mathBlocks.firstOrNull { it.id == id } }
-            .flatMap { block ->
-                listOf(
-                    Point(block.x, block.y),
-                    Point(block.x + block.width, block.y + block.height)
-                )
-            }
-            .let(LassoGeometry::bounds)
-        val bounds = when {
-            inkBounds == null -> mathBounds
-            mathBounds == null -> inkBounds
-            else -> inkBounds.union(mathBounds)
+        val selectedImages = if (polygon.size >= MIN_LASSO_POINTS) {
+            images.filter { image ->
+                image.selectionPoints().any { LassoGeometry.contains(polygon, it) }
+            }.map { it.id }.toSet()
+        } else {
+            emptySet()
         }
+        val selectedShapes = if (polygon.size >= MIN_LASSO_POINTS) {
+            shapes.filter { shape ->
+                shape.selectionPoints().any { LassoGeometry.contains(polygon, it) }
+            }.map { it.id }.toSet()
+        } else {
+            emptySet()
+        }
+        val selectedPoints = buildList {
+            selected.forEach { addAll(strokes[it].pagePoints()) }
+            selectedMath.forEach { id ->
+                mathBlocks.firstOrNull { it.id == id }?.let { addAll(it.selectionPoints()) }
+            }
+            selectedImages.forEach { id ->
+                images.firstOrNull { it.id == id }?.let { addAll(it.selectionPoints()) }
+            }
+            selectedShapes.forEach { id ->
+                shapes.firstOrNull { it.id == id }?.let { addAll(it.selectionPoints()) }
+            }
+        }
+        val bounds = LassoGeometry.bounds(selectedPoints)
         actions.onSelectionChange(
-            if ((selected.isEmpty() && selectedMath.isEmpty()) || bounds == null) {
+            if ((
+                    selected.isEmpty() && selectedMath.isEmpty() &&
+                        selectedImages.isEmpty() && selectedShapes.isEmpty()
+                    ) ||
+                bounds == null
+            ) {
                 null
             } else {
-                LassoSelection(selected, bounds, selectedMath)
+                LassoSelection(
+                    indices = selected,
+                    bounds = bounds,
+                    mathIds = selectedMath,
+                    imageIds = selectedImages,
+                    shapeIds = selectedShapes
+                )
             }
         )
         onPath(emptyList())
@@ -281,7 +323,11 @@ private fun DrawScope.drawLassoInteraction(
     state: LassoState,
     pageScale: Float,
     selectedStrokes: List<InkStroke>,
-    rotationDegrees: Float
+    selectedMath: List<MathBlock>,
+    selectedImages: List<ImageBlock>,
+    selectedShapes: List<GeometryShape>,
+    rotationDegrees: Float,
+    showMeasurements: Boolean
 ) {
     if (lassoPath.size > 1) {
         val path = Path().apply {
@@ -299,7 +345,11 @@ private fun DrawScope.drawLassoInteraction(
             dragOffset = state.dragOffset,
             pageScale = pageScale,
             selectedStrokes = selectedStrokes,
-            rotationDegrees = rotationDegrees
+            selectedMath = selectedMath,
+            selectedImages = selectedImages,
+            selectedShapes = selectedShapes,
+            rotationDegrees = rotationDegrees,
+            showMeasurements = showMeasurements
         )
     }
 }
@@ -310,7 +360,11 @@ private fun DrawScope.drawSelection(
     dragOffset: Offset,
     pageScale: Float,
     selectedStrokes: List<InkStroke>,
-    rotationDegrees: Float
+    selectedMath: List<MathBlock>,
+    selectedImages: List<ImageBlock>,
+    selectedShapes: List<GeometryShape>,
+    rotationDegrees: Float,
+    showMeasurements: Boolean
 ) {
     val offsetX = dragOffset.x * pageScale
     val offsetY = dragOffset.y * pageScale
@@ -322,6 +376,18 @@ private fun DrawScope.drawSelection(
         x = selection.bounds.centerX * pageScale + offsetX,
         y = selection.bounds.centerY * pageScale + offsetY
     )
+    if (dragOffset != Offset.Zero || rotationDegrees != 0f) {
+        drawObjectPreview(
+            center = center,
+            dragOffset = dragOffset,
+            rotationDegrees = rotationDegrees,
+            pageScale = pageScale,
+            mathBlocks = selectedMath,
+            images = selectedImages,
+            shapes = selectedShapes,
+            showMeasurements = showMeasurements
+        )
+    }
     rotate(rotationDegrees, center) {
         drawRect(
             color = accent.copy(alpha = 0.06f),
@@ -343,7 +409,7 @@ private fun DrawScope.drawSelection(
             )
         )
         drawSelectionHandles(accent, left, top, width, height)
-        if (selection.mathIds.isEmpty() && selection.indices.isNotEmpty()) {
+        if (!selection.isEmpty) {
             drawRotationHandle(accent, left, top, width)
         }
     }
@@ -421,6 +487,48 @@ private fun DrawScope.drawSelectionHandles(accent: Color, left: Float, top: Floa
             style = Stroke(width = 2.dp.toPx())
         )
     }
+}
+
+private fun DrawScope.drawObjectPreview(
+    center: Offset,
+    dragOffset: Offset,
+    rotationDegrees: Float,
+    pageScale: Float,
+    mathBlocks: List<MathBlock>,
+    images: List<ImageBlock>,
+    shapes: List<GeometryShape>,
+    showMeasurements: Boolean
+) {
+    if (mathBlocks.isEmpty() && images.isEmpty() && shapes.isEmpty()) return
+    val canvas = drawContext.canvas.nativeCanvas
+    canvas.save()
+    canvas.rotate(rotationDegrees, center.x, center.y)
+    canvas.translate(dragOffset.x * pageScale, dragOffset.y * pageScale)
+    images.forEach { image ->
+        ImageBlockRenderer.draw(canvas, listOf(image), pageScale)
+    }
+    mathBlocks.forEach { block ->
+        MathBlockRenderer.draw(canvas, block, pageScale)
+    }
+    shapes.forEach { shape ->
+        GeometryRenderer.draw(canvas, shape, pageScale, showMeasurements)
+    }
+    canvas.restore()
+}
+
+private fun MathBlock.selectionPoints(): List<Point> = rotatedRectanglePoints(x, y, width, height, rotationDegrees)
+
+private fun ImageBlock.selectionPoints(): List<Point> = rotatedRectanglePoints(x, y, width, height, rotationDegrees)
+
+private fun GeometryShape.selectionPoints(): List<Point> {
+    val bounds = GeometryMath.bounds(this)
+    return rotatedRectanglePoints(
+        bounds.left,
+        bounds.top,
+        bounds.right - bounds.left,
+        bounds.bottom - bounds.top,
+        rotationDegrees
+    )
 }
 
 private fun rotationHandlePoint(bounds: PageBounds, margin: Float): Point =

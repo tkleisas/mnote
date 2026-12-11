@@ -20,9 +20,11 @@ import dev.mnote.app.ui.editor.formula.FormulaCandidate
 import dev.mnote.app.ui.editor.formula.FormulaCandidateRasterizer
 import dev.mnote.app.ui.editor.formula.FormulaGhost
 import dev.mnote.app.ui.editor.formula.fitGhost
+import dev.mnote.app.ui.editor.ink.LassoSelection
 import dev.mnote.app.ui.editor.ink.pagePoints
 import dev.mnote.app.ui.editor.ink.rotateEncodedInput
 import dev.mnote.app.ui.editor.ink.toInkStroke
+import dev.mnote.app.ui.editor.ink.transformEncodedInputAroundPoint
 import dev.mnote.app.ui.editor.ink.transformEncodedInputAroundRotatedCenter
 import dev.mnote.app.ui.editor.ink.translateEncodedInput
 import dev.mnote.app.ui.editor.math.MathBlockDraft
@@ -1257,6 +1259,252 @@ class EditorViewModel(
                     _state.update { it.copy(error = EditorError.SAVE_FAILED) }
                 }
         }
+    }
+
+    @Suppress("LongMethod", "CyclomaticComplexMethod", "ReturnCount", "ComplexCondition")
+    internal fun transformSelection(selection: LassoSelection, dx: Float, dy: Float, degrees: Float) {
+        if (selection.isEmpty || (dx == 0f && dy == 0f && degrees == 0f)) return
+        val page = _state.value.page ?: return
+        val centerX = selection.bounds.centerX
+        val centerY = selection.bounds.centerY
+        val clampedDx = if (degrees == 0f) {
+            dx.coerceIn(-selection.bounds.left, page.spec.widthPt - selection.bounds.right)
+        } else {
+            dx
+        }
+        val clampedDy = if (degrees == 0f) {
+            dy.coerceIn(-selection.bounds.top, page.spec.heightPt - selection.bounds.bottom)
+        } else {
+            dy
+        }
+
+        val inkBefore = selection.indices.mapNotNull { page.inkStrokes.getOrNull(it) }
+        val inkAfter = inkBefore.map { stroke ->
+            stroke.copy(
+                input = transformEncodedInputAroundPoint(
+                    stroke.input,
+                    centerX,
+                    centerY,
+                    degrees,
+                    clampedDx,
+                    clampedDy
+                ) ?: stroke.input
+            )
+        }
+        val mathBefore = page.mathBlocks.filter { it.id in selection.mathIds }
+        val mathTransforms = mathBefore.map { block ->
+            val sourcesBefore = formulaSources(page, block)
+            val blockCenterX = block.x + block.width / 2f
+            val blockCenterY = block.y + block.height / 2f
+            val newCenterX = rotateX(
+                blockCenterX,
+                blockCenterY,
+                centerX,
+                centerY,
+                degrees
+            ) + clampedDx
+            val newCenterY = rotateY(
+                blockCenterX,
+                blockCenterY,
+                centerX,
+                centerY,
+                degrees
+            ) + clampedDy
+            val after = block.copy(
+                x = newCenterX - block.width / 2f,
+                y = newCenterY - block.height / 2f,
+                rotationDegrees = normalizeDegrees(block.rotationDegrees + degrees)
+            )
+            val sourcesAfter = sourcesBefore.map { stroke ->
+                stroke.copy(
+                    input = transformEncodedInputAroundPoint(
+                        stroke.input,
+                        centerX,
+                        centerY,
+                        degrees,
+                        clampedDx,
+                        clampedDy
+                    ) ?: stroke.input
+                )
+            }
+            MathTransform(before = block, after = after, sourcesBefore = sourcesBefore, sourcesAfter = sourcesAfter)
+        }
+        val imagesBefore = page.images.filter { it.id in selection.imageIds }
+        val imagesAfter = imagesBefore.map { image ->
+            val imageCenterX = image.x + image.width / 2f
+            val imageCenterY = image.y + image.height / 2f
+            val newCenterX = rotateX(imageCenterX, imageCenterY, centerX, centerY, degrees) + clampedDx
+            val newCenterY = rotateY(imageCenterX, imageCenterY, centerX, centerY, degrees) + clampedDy
+            image.copy(
+                x = newCenterX - image.width / 2f,
+                y = newCenterY - image.height / 2f,
+                rotationDegrees = normalizeDegrees(image.rotationDegrees + degrees)
+            )
+        }
+        val shapesBefore = page.shapes.filter { it.id in selection.shapeIds }
+        val shapesAfter = shapesBefore.map { shape ->
+            shape.copy(
+                points = shape.points.map { point ->
+                    dev.mnote.core.model.ShapePoint(
+                        x = rotateX(point.x, point.y, centerX, centerY, degrees) + clampedDx,
+                        y = rotateY(point.x, point.y, centerX, centerY, degrees) + clampedDy
+                    )
+                }
+            )
+        }
+
+        _state.update { current ->
+            if (current.page?.id != page.id) return@update current
+            current.copy(
+                page = current.page.copy(
+                    inkStrokes = current.page.inkStrokes.map { stroke ->
+                        inkAfter.firstOrNull { it.id == stroke.id } ?: stroke
+                    },
+                    mathBlocks = current.page.mathBlocks.map { block ->
+                        mathTransforms.firstOrNull { it.before.id == block.id }?.after ?: block
+                    },
+                    images = current.page.images.map { image ->
+                        imagesAfter.firstOrNull { it.id == image.id } ?: image
+                    },
+                    shapes = current.page.shapes.map { shape ->
+                        shapesAfter.firstOrNull { it.id == shape.id } ?: shape
+                    },
+                    hiddenInkStrokes = current.page.hiddenInkStrokes.map { stroke ->
+                        mathTransforms.flatMap { it.sourcesAfter }
+                            .firstOrNull { it.id == stroke.id } ?: stroke
+                    }
+                ),
+                inkHistoryRevision = current.inkHistoryRevision + 1
+            )
+        }
+
+        val edits = buildList<PageEdit> {
+            if (inkBefore.isNotEmpty()) add(PageEdit.Ink(StrokeEdit.Transformed(inkBefore, inkAfter)))
+            mathTransforms.forEach {
+                add(PageEdit.FormulaTransformed(it.before, it.after, it.sourcesBefore, it.sourcesAfter))
+            }
+            imagesBefore.forEachIndexed { index, image ->
+                add(PageEdit.ImageUpdated(image, imagesAfter[index]))
+            }
+            shapesBefore.forEachIndexed { index, shape ->
+                add(PageEdit.ShapeUpdated(shape, shapesAfter[index]))
+            }
+        }
+        val historyEdit = when {
+            edits.isEmpty() -> return
+            edits.size == 1 -> edits.single()
+            else -> PageEdit.Composite(edits)
+        }
+
+        viewModelScope.launch {
+            runCatching {
+                if (inkAfter.isNotEmpty()) {
+                    repository.updateInkStrokes(page.id, inkAfter)
+                }
+                mathTransforms.forEach {
+                    repository.updateMathBlockWithSource(page.id, it.after, it.sourcesAfter)
+                }
+                imagesAfter.forEach { repository.updateImageBlock(page.id, it) }
+                shapesAfter.forEach { repository.updateGeometryShape(page.id, it) }
+            }.onSuccess {
+                historyMutex.withLock {
+                    if (_state.value.page?.id == page.id) {
+                        history.record(historyEdit)
+                        syncHistoryState()
+                    }
+                }
+                invalidateThumbnail(page.id)
+                presentation.notifyContentChanged()
+            }.onFailure { error ->
+                logger.error("Failed to transform selection", error)
+                _state.update { current ->
+                    if (current.page?.id != page.id) return@update current
+                    current.copy(page = page, error = EditorError.SAVE_FAILED)
+                }
+            }
+        }
+    }
+
+    @Suppress("CyclomaticComplexMethod")
+    internal fun deleteSelection(selection: LassoSelection) {
+        if (selection.isEmpty) return
+        val page = _state.value.page ?: return
+        val ink = selection.indices.mapNotNull { page.inkStrokes.getOrNull(it) }
+        val math = page.mathBlocks.filter { it.id in selection.mathIds }
+        val images = page.images.filter { it.id in selection.imageIds }
+        val shapes = page.shapes.filter { it.id in selection.shapeIds }
+        viewModelScope.launch {
+            runCatching {
+                if (ink.isNotEmpty()) {
+                    repository.deleteInkStrokes(page.id, ink.map { it.id }.toSet())
+                }
+                math.forEach { repository.deleteMathBlock(page.id, it.id) }
+                images.forEach { repository.deleteImageBlock(page.id, it.id) }
+                shapes.forEach { repository.deleteGeometryShape(page.id, it.id) }
+            }.onSuccess {
+                val refreshed = repository.getPage(page.id)
+                _state.update { current ->
+                    if (current.page?.id != page.id) return@update current
+                    current.copy(
+                        page = refreshed ?: page.copy(
+                            inkStrokes = page.inkStrokes.filterNot { it.id in ink.map { s -> s.id } },
+                            mathBlocks = page.mathBlocks.filterNot { it.id in selection.mathIds },
+                            images = page.images.filterNot { it.id in selection.imageIds },
+                            shapes = page.shapes.filterNot { it.id in selection.shapeIds }
+                        ),
+                        inkHistoryRevision = current.inkHistoryRevision + 1,
+                        error = null
+                    )
+                }
+                val edits = buildList<PageEdit> {
+                    if (ink.isNotEmpty()) add(PageEdit.Ink(StrokeEdit.Removed(ink)))
+                    images.forEach { add(PageEdit.ImageRemoved(it)) }
+                    shapes.forEach { add(PageEdit.ShapeRemoved(it)) }
+                }
+                if (edits.isNotEmpty()) {
+                    historyMutex.withLock {
+                        if (_state.value.page?.id == page.id) {
+                            history.record(
+                                if (edits.size == 1) edits.single() else PageEdit.Composite(edits)
+                            )
+                            syncHistoryState()
+                        }
+                    }
+                }
+                invalidateThumbnail(page.id)
+                presentation.notifyContentChanged()
+            }.onFailure { error ->
+                logger.error("Failed to delete selection", error)
+                _state.update { it.copy(error = EditorError.SAVE_FAILED) }
+            }
+        }
+    }
+
+    private data class MathTransform(
+        val before: MathBlock,
+        val after: MathBlock,
+        val sourcesBefore: List<InkStroke>,
+        val sourcesAfter: List<InkStroke>
+    )
+
+    private fun rotateX(x: Float, y: Float, centerX: Float, centerY: Float, degrees: Float): Float {
+        val radians = Math.toRadians(degrees.toDouble())
+        val dx = x - centerX
+        val dy = y - centerY
+        return centerX + (dx * kotlin.math.cos(radians) - dy * kotlin.math.sin(radians)).toFloat()
+    }
+
+    private fun rotateY(x: Float, y: Float, centerX: Float, centerY: Float, degrees: Float): Float {
+        val radians = Math.toRadians(degrees.toDouble())
+        val dx = x - centerX
+        val dy = y - centerY
+        return centerY + (dx * kotlin.math.sin(radians) + dy * kotlin.math.cos(radians)).toFloat()
+    }
+
+    private fun normalizeDegrees(degrees: Float): Float {
+        var value = degrees % FULL_ROTATION_DEGREES
+        if (value < 0f) value += FULL_ROTATION_DEGREES
+        return value
     }
 
     private fun fittedMathSize(draft: MathBlockDraft, page: Page): Pair<Float, Float>? {
