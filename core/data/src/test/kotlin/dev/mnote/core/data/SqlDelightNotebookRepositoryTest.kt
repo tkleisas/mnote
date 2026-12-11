@@ -6,6 +6,9 @@ import dev.mnote.core.model.GeometryKind
 import dev.mnote.core.model.GeometryStyle
 import dev.mnote.core.model.IdGenerator
 import dev.mnote.core.model.ImageBlock
+import dev.mnote.core.model.InkStroke
+import dev.mnote.core.model.ItemId
+import dev.mnote.core.model.MathBlock
 import dev.mnote.core.model.NewGeometryShape
 import dev.mnote.core.model.NewInkStroke
 import dev.mnote.core.model.NewMathBlock
@@ -887,6 +890,68 @@ class SqlDelightNotebookRepositoryTest {
                 0,
                 testDb.database.mnoteQueries.selectAllAssets().executeAsList().size
             )
+        }
+    }
+
+    @Test
+    fun `importing derived math remaps source ink ids`() = runTest {
+        inMemoryDatabase().use { testDb ->
+            val repository = repository(
+                database = testDb.database,
+                ids = SequenceIdGenerator(
+                    "notebook-1",
+                    "page-1",
+                    "ink-1",
+                    "math-1"
+                )
+            )
+            val sourceStroke = InkStroke(
+                id = ItemId("source-ink"),
+                z = 0,
+                input = byteArrayOf(1, 2, 3),
+                brush = BrushSpec(),
+                createdAt = clock.instant()
+            )
+            val sourceMath = MathBlock(
+                id = ItemId("source-math"),
+                z = 0,
+                x = 0f,
+                y = 0f,
+                width = 100f,
+                height = 30f,
+                latex = "x^2",
+                svg = "<svg width=\"100\" height=\"30\"></svg>",
+                svgWidth = 100f,
+                svgHeight = 30f,
+                createdAt = clock.instant(),
+                sourceIds = setOf(sourceStroke.id)
+            )
+            val notebook = Notebook(
+                id = NotebookId("source-notebook"),
+                title = "Derived",
+                pageSpec = PageSpec.A4_PORTRAIT,
+                defaultTemplate = PageTemplate.BLANK,
+                createdAt = clock.instant(),
+                updatedAt = clock.instant()
+            )
+            val page = Page(
+                id = PageId("source-page"),
+                notebookId = notebook.id,
+                position = 0,
+                spec = PageSpec.A4_PORTRAIT,
+                background = PageTemplate.BLANK,
+                notes = "",
+                inkStrokes = emptyList(),
+                hiddenInkStrokes = listOf(sourceStroke),
+                mathBlocks = listOf(sourceMath)
+            )
+
+            val imported = repository.importNotebook(NotebookArchive(notebook, listOf(page)))
+            val importedPage = requireNotNull(repository.getPage(imported.firstPage.id))
+
+            val importedSource = importedPage.hiddenInkStrokes.single()
+            assertEquals("ink-1", importedSource.id.value)
+            assertEquals(setOf(importedSource.id), importedPage.mathBlocks.single().sourceIds)
         }
     }
 

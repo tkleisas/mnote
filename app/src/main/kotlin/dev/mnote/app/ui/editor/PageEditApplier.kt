@@ -74,16 +74,22 @@ internal class PageEditApplier(private val repository: NotebookRepository) {
         )
 
         is PageEdit.FormulaApproval -> if (undo) {
+            val sourceIds = edit.removedStrokes.map { it.id }.toSet()
             page.copy(
                 inkStrokes = (page.inkStrokes + edit.removedStrokes)
                     .distinctBy { it.id }
                     .sortedBy { it.z },
-                mathBlocks = page.mathBlocks.filterNot { it.id == edit.mathBlock.id }
+                mathBlocks = page.mathBlocks.filterNot { it.id == edit.mathBlock.id },
+                hiddenInkStrokes = page.hiddenInkStrokes.filterNot { it.id in sourceIds }
             )
         } else {
+            val sourceIds = edit.removedStrokes.map { it.id }.toSet()
             page.copy(
-                inkStrokes = page.inkStrokes.filterNot { it.id in edit.removedStrokes.map { s -> s.id } },
+                inkStrokes = page.inkStrokes.filterNot { it.id in sourceIds },
                 mathBlocks = (page.mathBlocks + edit.mathBlock)
+                    .distinctBy { it.id }
+                    .sortedBy { it.z },
+                hiddenInkStrokes = (page.hiddenInkStrokes + edit.removedStrokes)
                     .distinctBy { it.id }
                     .sortedBy { it.z }
             )

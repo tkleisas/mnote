@@ -507,7 +507,11 @@ class EditorViewModel(
                             inkStrokes = current.page.inkStrokes.filterNot {
                                 it.id in ghost.strokeIds
                             },
-                            mathBlocks = current.page.mathBlocks + saved
+                            mathBlocks = current.page.mathBlocks + saved,
+                            hiddenInkStrokes = (
+                                current.page.hiddenInkStrokes +
+                                    page.inkStrokes.filter { it.id in ghost.strokeIds }
+                                ).distinctBy { it.id }.sortedBy { it.z }
                         ),
                         inkHistoryRevision = current.inkHistoryRevision + 1,
                         formulaAssist = current.formulaAssist.copy(

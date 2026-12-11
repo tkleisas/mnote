@@ -781,6 +781,9 @@ class SqlDelightNotebookRepository(
             nowMillis,
             nowMillis
         )
+        val visibleInk = importInk(pageId, sourcePage)
+        val hiddenInk = importHiddenInk(pageId, sourcePage)
+        val sourceMap = visibleInk + hiddenInk
         return Page(
             id = pageId,
             notebookId = notebookId,
@@ -788,35 +791,36 @@ class SqlDelightNotebookRepository(
             spec = sourcePage.spec,
             background = sourcePage.background,
             notes = sourcePage.notes,
-            inkStrokes = importInk(pageId, sourcePage),
-            mathBlocks = importMath(pageId, sourcePage),
+            inkStrokes = visibleInk.values.toList(),
+            mathBlocks = importMath(pageId, sourcePage, sourceMap),
             shapes = importShapes(pageId, sourcePage),
             images = importImages(pageId, sourcePage),
-            hiddenInkStrokes = importHiddenInk(pageId, sourcePage)
+            hiddenInkStrokes = hiddenInk.values.toList()
         )
     }
 
-    private fun importInk(pageId: PageId, sourcePage: Page): List<InkStroke> = sourcePage.inkStrokes.map { stroke ->
-        val imported = stroke.copy(id = ItemId(idGenerator.newId()))
-        queries.insertPageItem(
-            imported.id.value,
-            pageId.value,
-            imported.z.toLong(),
-            INK_ITEM_KIND,
-            InkPayloadCodec.encode(
-                NewInkStroke(input = imported.input, brush = imported.brush)
-            ),
-            null,
-            null,
-            null,
-            null,
-            imported.createdAt.toEpochMilli()
-        )
-        imported
-    }
+    private fun importInk(pageId: PageId, sourcePage: Page): Map<ItemId, InkStroke> =
+        sourcePage.inkStrokes.associate { stroke ->
+            val imported = stroke.copy(id = ItemId(idGenerator.newId()))
+            queries.insertPageItem(
+                imported.id.value,
+                pageId.value,
+                imported.z.toLong(),
+                INK_ITEM_KIND,
+                InkPayloadCodec.encode(
+                    NewInkStroke(input = imported.input, brush = imported.brush)
+                ),
+                null,
+                null,
+                null,
+                null,
+                imported.createdAt.toEpochMilli()
+            )
+            stroke.id to imported
+        }
 
-    private fun importHiddenInk(pageId: PageId, sourcePage: Page): List<InkStroke> =
-        sourcePage.hiddenInkStrokes.map { stroke ->
+    private fun importHiddenInk(pageId: PageId, sourcePage: Page): Map<ItemId, InkStroke> =
+        sourcePage.hiddenInkStrokes.associate { stroke ->
             val imported = stroke.copy(id = ItemId(idGenerator.newId()))
             queries.insertPageItem(
                 imported.id.value,
@@ -833,32 +837,36 @@ class SqlDelightNotebookRepository(
                 imported.createdAt.toEpochMilli()
             )
             queries.updatePageItemVisibility(0, pageId.value, imported.id.value)
-            imported
+            stroke.id to imported
         }
 
-    private fun importMath(pageId: PageId, sourcePage: Page): List<MathBlock> = sourcePage.mathBlocks.map { block ->
-        val imported = block.copy(id = ItemId(idGenerator.newId()))
-        queries.insertPageItem(
-            imported.id.value,
-            pageId.value,
-            imported.z.toLong(),
-            MATH_ITEM_KIND,
-            MathPayloadCodec.encode(imported),
-            imported.x.toDouble(),
-            imported.y.toDouble(),
-            (imported.x + imported.width).toDouble(),
-            (imported.y + imported.height).toDouble(),
-            imported.createdAt.toEpochMilli()
-        )
-        if (imported.sourceIds.isNotEmpty()) {
-            queries.updatePageItemSourceIds(
-                imported.sourceIds.joinToString(",") { it.value },
-                pageId.value,
-                imported.id.value
+    private fun importMath(pageId: PageId, sourcePage: Page, sourceMap: Map<ItemId, InkStroke>): List<MathBlock> =
+        sourcePage.mathBlocks.map { block ->
+            val imported = block.copy(
+                id = ItemId(idGenerator.newId()),
+                sourceIds = block.sourceIds.mapNotNull { sourceMap[it]?.id }.toSet()
             )
+            queries.insertPageItem(
+                imported.id.value,
+                pageId.value,
+                imported.z.toLong(),
+                MATH_ITEM_KIND,
+                MathPayloadCodec.encode(imported),
+                imported.x.toDouble(),
+                imported.y.toDouble(),
+                (imported.x + imported.width).toDouble(),
+                (imported.y + imported.height).toDouble(),
+                imported.createdAt.toEpochMilli()
+            )
+            if (imported.sourceIds.isNotEmpty()) {
+                queries.updatePageItemSourceIds(
+                    imported.sourceIds.joinToString(",") { it.value },
+                    pageId.value,
+                    imported.id.value
+                )
+            }
+            imported
         }
-        imported
-    }
 
     private fun importShapes(pageId: PageId, sourcePage: Page): List<GeometryShape> = sourcePage.shapes.map { shape ->
         val imported = shape.copy(id = ItemId(idGenerator.newId()))
