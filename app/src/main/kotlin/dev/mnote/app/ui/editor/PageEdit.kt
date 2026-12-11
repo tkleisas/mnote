@@ -1,6 +1,7 @@
 package dev.mnote.app.ui.editor
 
 import dev.mnote.core.model.GeometryShape
+import dev.mnote.core.model.ImageBlock
 import dev.mnote.core.model.InkStroke
 import dev.mnote.core.model.MathBlock
 
@@ -12,6 +13,12 @@ internal sealed interface PageEdit {
     data class ShapeRemoved(val shape: GeometryShape) : PageEdit
 
     data class ShapeUpdated(val before: GeometryShape, val after: GeometryShape) : PageEdit
+
+    data class ImageAdded(val image: ImageBlock) : PageEdit
+
+    data class ImageRemoved(val image: ImageBlock) : PageEdit
+
+    data class ImageUpdated(val before: ImageBlock, val after: ImageBlock) : PageEdit
 
     data class FormulaApproval(val removedStrokes: List<InkStroke>, val mathBlock: MathBlock) : PageEdit
 

@@ -34,7 +34,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
-@Suppress("TooManyFunctions")
+@Suppress("LargeClass", "TooManyFunctions")
 class SqlDelightNotebookRepository(
     private val database: MnoteDatabase,
     private val idGenerator: IdGenerator,
@@ -591,6 +591,63 @@ class SqlDelightNotebookRepository(
                 )
                 queries.touchPage(now, pageId.value)
                 queries.touchNotebook(now, page.notebookId)
+            }
+        }
+    }
+
+    override suspend fun updateImageBlock(pageId: PageId, image: ImageBlock) {
+        write {
+            val page = queries.selectPageById(pageId.value).executeAsOneOrNull() ?: return@write
+            val now = clock.instant().toEpochMilli()
+            val asset = storeImage(image.png, image.createdAt.toEpochMilli())
+            database.transaction {
+                queries.updatePageItem(
+                    ImagePayloadCodec.encode(image, asset),
+                    image.x.toDouble(),
+                    image.y.toDouble(),
+                    (image.x + image.width).toDouble(),
+                    (image.y + image.height).toDouble(),
+                    pageId.value,
+                    image.id.value
+                )
+                queries.touchPage(now, pageId.value)
+                queries.touchNotebook(now, page.notebookId)
+            }
+        }
+    }
+
+    override suspend fun deleteImageBlock(pageId: PageId, imageId: ItemId) {
+        write {
+            val page = queries.selectPageById(pageId.value).executeAsOneOrNull() ?: return@write
+            val now = clock.instant().toEpochMilli()
+            database.transaction {
+                queries.deletePageItem(pageId.value, imageId.value)
+                queries.touchPage(now, pageId.value)
+                queries.touchNotebook(now, page.notebookId)
+            }
+        }
+        cleanupOrphanAssets()
+    }
+
+    override suspend fun restoreImageBlock(pageId: PageId, image: ImageBlock) {
+        write {
+            val page = queries.selectPageById(pageId.value).executeAsOneOrNull() ?: return@write
+            val asset = storeImage(image.png, image.createdAt.toEpochMilli())
+            database.transaction {
+                queries.insertPageItem(
+                    image.id.value,
+                    pageId.value,
+                    image.z.toLong(),
+                    IMAGE_ITEM_KIND,
+                    ImagePayloadCodec.encode(image, asset),
+                    image.x.toDouble(),
+                    image.y.toDouble(),
+                    (image.x + image.width).toDouble(),
+                    (image.y + image.height).toDouble(),
+                    image.createdAt.toEpochMilli()
+                )
+                queries.touchPage(clock.instant().toEpochMilli(), pageId.value)
+                queries.touchNotebook(clock.instant().toEpochMilli(), page.notebookId)
             }
         }
     }

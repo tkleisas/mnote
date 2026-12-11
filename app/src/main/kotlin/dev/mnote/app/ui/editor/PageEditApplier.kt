@@ -14,7 +14,7 @@ import dev.mnote.core.model.PageId
  * cannot leave a half-applied page.
  */
 internal class PageEditApplier(private val repository: NotebookRepository) {
-    @Suppress("CyclomaticComplexMethod")
+    @Suppress("CyclomaticComplexMethod", "LongMethod")
     suspend fun apply(pageId: PageId, edit: PageEdit, undo: Boolean, currentPage: Page?) {
         when (edit) {
             is PageEdit.Ink -> applyStrokeEdit(pageId, edit.edit, undo)
@@ -32,6 +32,23 @@ internal class PageEditApplier(private val repository: NotebookRepository) {
             }
 
             is PageEdit.ShapeUpdated -> repository.updateGeometryShape(
+                pageId,
+                if (undo) edit.before else edit.after
+            )
+
+            is PageEdit.ImageAdded -> if (undo) {
+                repository.deleteImageBlock(pageId, edit.image.id)
+            } else {
+                repository.restoreImageBlock(pageId, edit.image)
+            }
+
+            is PageEdit.ImageRemoved -> if (undo) {
+                repository.restoreImageBlock(pageId, edit.image)
+            } else {
+                repository.deleteImageBlock(pageId, edit.image.id)
+            }
+
+            is PageEdit.ImageUpdated -> repository.updateImageBlock(
                 pageId,
                 if (undo) edit.before else edit.after
             )
@@ -69,6 +86,7 @@ internal class PageEditApplier(private val repository: NotebookRepository) {
         }
     }
 
+    @Suppress("CyclomaticComplexMethod", "LongMethod")
     fun applyToPage(page: Page, edit: PageEdit, undo: Boolean): Page = when (edit) {
         is PageEdit.Ink -> page.copy(
             inkStrokes = applyEditToStrokes(page.inkStrokes, edit.edit, undo)
@@ -79,6 +97,30 @@ internal class PageEditApplier(private val repository: NotebookRepository) {
         is PageEdit.ShapeUpdated -> page.copy(
             shapes = applyEditToShapes(page.shapes, edit, undo)
         )
+
+        is PageEdit.ImageAdded -> if (undo) {
+            page.copy(images = page.images.filterNot { it.id == edit.image.id })
+        } else {
+            page.copy(
+                images = (page.images + edit.image).distinctBy { it.id }.sortedBy { it.z }
+            )
+        }
+
+        is PageEdit.ImageRemoved -> if (undo) {
+            page.copy(
+                images = (page.images + edit.image).distinctBy { it.id }.sortedBy { it.z }
+            )
+        } else {
+            page.copy(images = page.images.filterNot { it.id == edit.image.id })
+        }
+
+        is PageEdit.ImageUpdated -> {
+            val target = if (undo) edit.before else edit.after
+            page.copy(
+                images = page.images.map { if (it.id == target.id) target else it }
+                    .sortedBy { it.z }
+            )
+        }
 
         is PageEdit.FormulaTransformed -> {
             val targetBlock = if (undo) edit.before else edit.after
@@ -176,7 +218,10 @@ internal class PageEditApplier(private val repository: NotebookRepository) {
 
             is PageEdit.Ink,
             is PageEdit.FormulaApproval,
-            is PageEdit.FormulaTransformed -> shapes
+            is PageEdit.FormulaTransformed,
+            is PageEdit.ImageAdded,
+            is PageEdit.ImageRemoved,
+            is PageEdit.ImageUpdated -> shapes
         }
 
     private fun applyEditToStrokes(strokes: List<InkStroke>, edit: StrokeEdit, undo: Boolean): List<InkStroke> {

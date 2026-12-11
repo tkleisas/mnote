@@ -970,6 +970,63 @@ class SqlDelightNotebookRepositoryTest {
     }
 
     @Test
+    fun `image transforms and deletion round trip`() = runTest {
+        inMemoryDatabase().use { testDb ->
+            val repository = repository(
+                database = testDb.database,
+                ids = SequenceIdGenerator("notebook-1", "page-1", "image-1")
+            )
+            val png = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47)
+            val notebook = Notebook(
+                id = NotebookId("source-notebook"),
+                title = "Image",
+                pageSpec = PageSpec.A4_PORTRAIT,
+                defaultTemplate = PageTemplate.BLANK,
+                createdAt = clock.instant(),
+                updatedAt = clock.instant()
+            )
+            val page = Page(
+                id = PageId("source-page"),
+                notebookId = notebook.id,
+                position = 0,
+                spec = PageSpec.A4_PORTRAIT,
+                background = PageTemplate.BLANK,
+                notes = "",
+                inkStrokes = emptyList(),
+                images = listOf(
+                    ImageBlock(
+                        id = ItemId("source-image"),
+                        z = 0,
+                        x = 0f,
+                        y = 0f,
+                        width = 100f,
+                        height = 100f,
+                        png = png,
+                        createdAt = clock.instant()
+                    )
+                )
+            )
+            val imported = repository.importNotebook(NotebookArchive(notebook, listOf(page)))
+            val image = requireNotNull(repository.getPage(imported.firstPage.id)).images.single()
+
+            repository.updateImageBlock(
+                imported.firstPage.id,
+                image.copy(x = 20f, y = 30f, width = 120f, height = 80f)
+            )
+            var updated = requireNotNull(repository.getPage(imported.firstPage.id)).images.single()
+            assertEquals(20f, updated.x)
+            assertEquals(120f, updated.width)
+
+            repository.deleteImageBlock(imported.firstPage.id, image.id)
+            assertEquals(emptyList(), requireNotNull(repository.getPage(imported.firstPage.id)).images)
+
+            repository.restoreImageBlock(imported.firstPage.id, updated)
+            updated = requireNotNull(repository.getPage(imported.firstPage.id)).images.single()
+            assertContentEquals(png, updated.png)
+        }
+    }
+
+    @Test
     fun `streaming import loads pages lazily inside one transaction`() = runTest {
         inMemoryDatabase().use { testDb ->
             val repository = repository(

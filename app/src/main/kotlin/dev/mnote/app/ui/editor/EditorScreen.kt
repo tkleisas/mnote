@@ -181,6 +181,7 @@ private fun EditorScreenContent(
             },
             onMove = viewModel::moveMathBlock,
             onResize = viewModel::resizeMathBlock,
+            onRotate = viewModel::rotateMathBlock,
             onDelete = viewModel::deleteMathBlock
         ),
         geometryActions = GeometryActions(

@@ -100,6 +100,8 @@ private fun MathBlockBox(
 ) {
     var dragOffset by remember(block.id) { mutableStateOf(Offset.Zero) }
     var resizePreview by remember(block.id) { mutableStateOf<Pair<Float, Float>?>(null) }
+    var rotationPreview by remember(block.id) { mutableStateOf<Float?>(null) }
+    val displayRotation = rotationPreview ?: block.rotationDegrees
     val currentSelected by rememberUpdatedState(selected)
     val displayWidth = resizePreview?.first ?: block.width
     val displayHeight = resizePreview?.second ?: block.height
@@ -108,6 +110,7 @@ private fun MathBlockBox(
     }
     val deleteLabel = stringResource(R.string.math_delete)
     val resizeLabel = stringResource(R.string.math_resize)
+    val rotateLabel = stringResource(R.string.math_rotate)
     val density = LocalDensity.current
     val width = with(density) { (displayWidth * pageScale).toDp() }
     val height = with(density) { (displayHeight * pageScale).toDp() }
@@ -177,7 +180,8 @@ private fun MathBlockBox(
                             x = 0f,
                             y = 0f,
                             width = displayWidth,
-                            height = displayHeight
+                            height = displayHeight,
+                            rotationDegrees = displayRotation
                         ),
                         scale = pageScale
                     )
@@ -206,6 +210,51 @@ private fun MathBlockBox(
             }
         }
         if (interactive && interaction == MathBlockInteraction.EDIT && selected) {
+            val rotateOffset = with(density) { 8.dp.roundToPx() }
+            val rotateMargin = with(density) { 22.dp.roundToPx() }
+            Box(
+                modifier = Modifier
+                    .offset {
+                        IntOffset(
+                            x = (
+                                block.x * pageScale +
+                                    dragOffset.x +
+                                    displayWidth * pageScale / 2f
+                                ).roundToInt() - rotateOffset,
+                            y = (
+                                block.y * pageScale + dragOffset.y
+                                ).roundToInt() - rotateMargin
+                        )
+                    }
+                    .size(16.dp)
+                    .testTag("math-rotate-${block.id.value}")
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.secondaryContainer)
+                    .pointerInput(block.id, pageScale) {
+                        var latestRotation = block.rotationDegrees
+                        detectDragGestures(
+                            onDragStart = {
+                                latestRotation = block.rotationDegrees
+                                rotationPreview = latestRotation
+                            },
+                            onDragEnd = {
+                                actions.onRotate(block.id, latestRotation)
+                                rotationPreview = null
+                            },
+                            onDragCancel = { rotationPreview = null }
+                        ) { change, dragAmount ->
+                            change.consume()
+                            latestRotation = (latestRotation + dragAmount.x * 0.5f) % 360f
+                            rotationPreview = latestRotation
+                        }
+                    }
+                    .semantics {
+                        contentDescription = rotateLabel
+                    },
+                contentAlignment = Alignment.Center
+            ) {
+                Text("↻", color = MaterialTheme.colorScheme.onSecondaryContainer)
+            }
             val handleOffset = with(density) { 8.dp.roundToPx() }
             Box(
                 modifier = Modifier

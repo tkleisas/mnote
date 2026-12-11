@@ -47,7 +47,12 @@ object MathBlockRenderer {
         }
 
         canvas.save()
-        canvas.translate(block.x * scale, block.y * scale)
+        canvas.translate(
+            (block.x + block.width / 2f) * scale,
+            (block.y + block.height / 2f) * scale
+        )
+        canvas.rotate(block.rotationDegrees)
+        canvas.translate(-block.width * scale / 2f, -block.height * scale / 2f)
         canvas.scale(
             block.width * scale / block.svgWidth,
             block.height * scale / block.svgHeight

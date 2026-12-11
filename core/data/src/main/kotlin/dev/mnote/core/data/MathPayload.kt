@@ -17,6 +17,7 @@ private data class MathPayload(
     val svg: String,
     val svgWidth: Float,
     val svgHeight: Float,
+    val rotationDegrees: Float = 0f,
     val x: Float,
     val y: Float,
     val width: Float,
@@ -40,6 +41,7 @@ internal object MathPayloadCodec {
             svg = block.svg,
             svgWidth = block.svgWidth,
             svgHeight = block.svgHeight,
+            rotationDegrees = block.rotationDegrees,
             x = block.x,
             y = block.y,
             width = block.width,
@@ -54,6 +56,7 @@ internal object MathPayloadCodec {
             svg = block.svg,
             svgWidth = block.svgWidth,
             svgHeight = block.svgHeight,
+            rotationDegrees = block.rotationDegrees,
             x = block.x,
             y = block.y,
             width = block.width,
@@ -75,7 +78,8 @@ internal object MathPayloadCodec {
                 latex = decoded.latex,
                 svg = decoded.svg,
                 svgWidth = decoded.svgWidth,
-                svgHeight = decoded.svgHeight
+                svgHeight = decoded.svgHeight,
+                rotationDegrees = decoded.rotationDegrees
             )
         )
     }

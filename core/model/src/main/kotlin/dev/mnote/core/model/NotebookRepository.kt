@@ -61,6 +61,15 @@ interface NotebookRepository {
 
     suspend fun deleteGeometryShape(pageId: PageId, shapeId: ItemId)
 
+    suspend fun updateImageBlock(pageId: PageId, image: ImageBlock): Unit =
+        throw UnsupportedOperationException("This repository does not support image edits")
+
+    suspend fun deleteImageBlock(pageId: PageId, imageId: ItemId): Unit =
+        throw UnsupportedOperationException("This repository does not support image edits")
+
+    suspend fun restoreImageBlock(pageId: PageId, image: ImageBlock): Unit =
+        throw UnsupportedOperationException("This repository does not support image edits")
+
     suspend fun deleteGeometryShapes(pageId: PageId, shapeIds: Set<ItemId>)
 
     suspend fun restoreGeometryShapes(pageId: PageId, shapes: List<GeometryShape>)

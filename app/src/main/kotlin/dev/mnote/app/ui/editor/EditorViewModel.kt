@@ -21,6 +21,7 @@ import dev.mnote.app.ui.editor.formula.FormulaCandidateRasterizer
 import dev.mnote.app.ui.editor.formula.FormulaGhost
 import dev.mnote.app.ui.editor.formula.fitGhost
 import dev.mnote.app.ui.editor.ink.pagePoints
+import dev.mnote.app.ui.editor.ink.rotateEncodedInput
 import dev.mnote.app.ui.editor.ink.toInkStroke
 import dev.mnote.app.ui.editor.ink.transformEncodedInput
 import dev.mnote.app.ui.editor.ink.translateEncodedInput
@@ -1035,6 +1036,50 @@ class EditorViewModel(
         }
     }
 
+    @Suppress("ReturnCount")
+    fun rotateMathBlock(blockId: ItemId, degrees: Float) {
+        val page = _state.value.page ?: return
+        val block = page.mathBlocks.firstOrNull { it.id == blockId } ?: return
+        val normalized = ((degrees % FULL_ROTATION_DEGREES) + FULL_ROTATION_DEGREES) %
+            FULL_ROTATION_DEGREES
+        if (normalized == block.rotationDegrees) return
+        val rotated = block.copy(rotationDegrees = normalized)
+        val centerX = block.x + block.width / 2f
+        val centerY = block.y + block.height / 2f
+        val sources = formulaSources(page, block)
+        val transformed = sources.map { stroke ->
+            stroke.copy(
+                input = rotateEncodedInput(
+                    stroke.input,
+                    centerX,
+                    centerY,
+                    normalized - block.rotationDegrees
+                ) ?: stroke.input
+            )
+        }
+        applyFormulaTransform(page, block, rotated, sources, transformed)
+        viewModelScope.launch {
+            runCatching {
+                repository.updateMathBlockWithSource(page.id, rotated, transformed)
+            }.onSuccess {
+                historyMutex.withLock {
+                    if (_state.value.page?.id == page.id) {
+                        history.record(
+                            PageEdit.FormulaTransformed(block, rotated, sources, transformed)
+                        )
+                        syncHistoryState()
+                    }
+                }
+                invalidateThumbnail(page.id)
+                presentation.notifyContentChanged()
+            }.onFailure { error ->
+                logger.error("Failed to rotate formula", error)
+                applyFormulaTransform(page, rotated, block, transformed, sources)
+                _state.update { it.copy(error = EditorError.SAVE_FAILED) }
+            }
+        }
+    }
+
     private fun formulaSources(page: Page, block: MathBlock): List<InkStroke> =
         page.hiddenInkStrokes.filter { it.id in block.sourceIds } +
             page.inkStrokes.filter { it.id in block.sourceIds }
@@ -1346,6 +1391,7 @@ class EditorViewModel(
         private const val MATH_MAX_PAGE_FRACTION = 0.8f
         private const val MATH_MIN_BLOCK_WIDTH_PT = 24f
         private const val MATH_MIN_BLOCK_HEIGHT_PT = 16f
+        private const val FULL_ROTATION_DEGREES = 360f
         private const val FORMULA_IDLE_MS = 900L
         private const val FORMULA_MERGE_MARGIN_PT = 16f
         private const val FORMULA_MIN_GHOST_WIDTH_PT = 32f

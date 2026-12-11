@@ -403,6 +403,15 @@ source-aligned transforms.
 - [x] Lasso can select and delete math blocks.
 - [ ] Unified handles for images and geometry through the same selection model.
 
+### 0.15.3 — formula rotation
+
+Completed. Math blocks rotate around their center.
+
+- [x] Persisted math rotation in payload and archive.
+- [x] Center-based rendering in cache, PDF, PNG, and presentation.
+- [x] Pointer-tool rotation handle with preview.
+- [x] Hidden source ink rotates with the formula and participates in undo.
+
 ### 0.16.0 — unified object manipulation
 
 One selection and manipulation model for ink groups, math, geometry, and images.

@@ -225,6 +225,34 @@ class MathBlockLayerTest {
     }
 
     @Test
+    fun rotationHandleRequestsARotation() {
+        var degrees = 0f
+        composeTestRule.setContent {
+            Box(modifier = Modifier.size(300.dp)) {
+                MathBlockLayer(
+                    blocks = listOf(block),
+                    pageScale = 1f,
+                    actions = MathBlockActions(
+                        onRotate = { _, value -> degrees = value }
+                    ),
+                    interactive = true,
+                    interaction = MathBlockInteraction.EDIT
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithContentDescription("x^2").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("math-rotate-math-1").performTouchInput {
+            swipe(center, center + Offset(40f, 0f))
+        }
+
+        composeTestRule.runOnIdle {
+            assertTrue(degrees > 0f)
+        }
+    }
+
+    @Test
     fun nonInteractiveLayerIgnoresTaps() {
         var edits = 0
         composeTestRule.setContent {

@@ -59,6 +59,29 @@ class MathBlockRendererTest {
     }
 
     @Test
+    fun rotationUsesTheBlockCenter() {
+        val bitmap = Bitmap.createBitmap(160, 120, Bitmap.Config.ARGB_8888)
+        val svg = """
+            <svg width="80" height="20">
+              <path d="M0,0 L80,0 L80,20 L0,20 Z" fill="#000000"/>
+            </svg>
+        """.trimIndent()
+        val rotated = block(svg).copy(
+            x = 20f,
+            y = 30f,
+            width = 80f,
+            height = 20f,
+            rotationDegrees = 90f
+        )
+
+        MathBlockRenderer.draw(Canvas(bitmap), rotated, scale = 1f)
+
+        assertEquals(Color.BLACK, bitmap.getPixel(60, 20))
+        assertEquals(Color.TRANSPARENT, bitmap.getPixel(90, 40))
+        assertEquals(Color.TRANSPARENT, bitmap.getPixel(40, 40))
+    }
+
+    @Test
     fun svgLineElementsAreDrawnAsStrokes() {
         val bitmap = Bitmap.createBitmap(80, 60, Bitmap.Config.ARGB_8888)
         val svg = """

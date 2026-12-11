@@ -52,6 +52,33 @@ internal fun Stroke.encodedInput(): ByteArray {
 internal fun translateEncodedInput(input: ByteArray, dx: Float, dy: Float): ByteArray? =
     transformEncodedInput(input, 0f, 0f, 1f, 1f, dx, dy)
 
+internal fun rotateEncodedInput(input: ByteArray, centerX: Float, centerY: Float, degrees: Float): ByteArray? =
+    runCatching {
+        val radians = Math.toRadians(degrees.toDouble())
+        val cos = kotlin.math.cos(radians).toFloat()
+        val sin = kotlin.math.sin(radians).toFloat()
+        val batch = StrokeInputBatch.decode(ByteArrayInputStream(input))
+        val rotated = MutableStrokeInputBatch()
+        for (index in 0 until batch.size) {
+            val point = batch[index]
+            val dx = point.x - centerX
+            val dy = point.y - centerY
+            rotated.add(
+                point.toolType,
+                centerX + dx * cos - dy * sin,
+                centerY + dx * sin + dy * cos,
+                point.elapsedTimeMillis,
+                point.strokeUnitLengthCm,
+                point.pressure,
+                point.tiltRadians,
+                point.orientationRadians
+            )
+        }
+        val output = ByteArrayOutputStream()
+        rotated.encode(output)
+        output.toByteArray()
+    }.getOrNull()
+
 @Suppress("LongParameterList")
 internal fun transformEncodedInput(
     input: ByteArray,
