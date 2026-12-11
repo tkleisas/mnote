@@ -503,8 +503,10 @@ Plots are first-class page objects for 2D and 3D, not flattened images. See
 - [x] Shared page transform, selection, group/lasso, delete, and undo.
 - [x] Vector rendering for screen, PDF, PNG, and presentation with software 3D projection.
 - [x] Archive v5 plot payloads.
-- [ ] Per-series and plot-level color/style editing UI with undo.
-- [ ] 3D camera orbit/zoom/reset controls separate from page transform.
+- [x] Per-series and plot-level color/style editing UI with undo.
+- [x] 3D camera yaw/pitch/zoom controls and reset, separate from page transform.
+- [x] Plot creation from local expressions with live 2D/3D preview.
+- [x] Sampling guards for empty/undefined ranges.
 - [ ] Plot creation flow from kernel results.
 - [ ] Duplicate/z-order actions for plots.
 - [ ] Derived plot updates and stale-result rules.

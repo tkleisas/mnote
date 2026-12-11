@@ -145,6 +145,7 @@ private fun PlotBlockBox(
     val resetHalfHeight = with(density) { 14.dp.toPx() }
     val plotLabel = stringResource(R.string.plot_content_description)
     val deleteLabel = stringResource(R.string.plot_delete)
+    val styleLabel = stringResource(R.string.plot_style)
     val resizeLabel = stringResource(R.string.plot_resize)
     val rotateLabel = stringResource(R.string.plot_rotate)
     val resetRotationLabel = stringResource(R.string.plot_reset_rotation)
@@ -290,6 +291,28 @@ private fun PlotBlockBox(
             )
         }
         if (interactive && selected && interaction == PlotBlockInteraction.EDIT) {
+            val styleHalf = with(density) { 14.dp.toPx() }
+            Surface(
+                modifier = Modifier
+                    .offset {
+                        IntOffset(
+                            x = (plot.x * pageScale + dragOffset.x - styleHalf).roundToInt(),
+                            y = (plot.y * pageScale + dragOffset.y - styleHalf).roundToInt()
+                        )
+                    }
+                    .size(28.dp)
+                    .clip(CircleShape)
+                    .testTag("plot-style-${plot.id.value}")
+                    .clickable { actions.onEditStyle(plot) }
+                    .semantics { contentDescription = styleLabel },
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.secondaryContainer,
+                tonalElevation = 2.dp
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Text("🎨", color = MaterialTheme.colorScheme.onSecondaryContainer)
+                }
+            }
             val deleteHalf = with(density) { 12.dp.toPx() }
             Surface(
                 modifier = Modifier

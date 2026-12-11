@@ -428,6 +428,17 @@ class EditorViewModelTest {
         viewModel.rotatePlotBlock(loaded.id, 45f)
         assertEquals(45f, viewModel.state.value.page?.plots?.single()?.rotationDegrees)
 
+        viewModel.updatePlot(
+            requireNotNull(viewModel.state.value.page?.plots?.single()).copy(
+                style = dev.mnote.core.model.PlotStyle(title = "Styled")
+            )
+        )
+        assertEquals("Styled", viewModel.state.value.page?.plots?.single()?.style?.title)
+        viewModel.undo()
+        assertEquals("Parabola", viewModel.state.value.page?.plots?.single()?.style?.title)
+        viewModel.redo()
+        assertEquals("Styled", viewModel.state.value.page?.plots?.single()?.style?.title)
+
         viewModel.deletePlotBlock(requireNotNull(viewModel.state.value.page?.plots?.single()))
         assertTrue(viewModel.state.value.page?.plots.isNullOrEmpty())
         viewModel.undo()
@@ -436,6 +447,18 @@ class EditorViewModelTest {
         assertEquals(120f, restored.width)
         viewModel.redo()
         assertTrue(viewModel.state.value.page?.plots.isNullOrEmpty())
+
+        viewModel.insertPlot(
+            dev.mnote.core.model.NewPlotBlock(
+                x = 10f,
+                y = 10f,
+                width = 100f,
+                height = 80f,
+                spec = loaded.spec
+            )
+        )
+        assertEquals(1, viewModel.state.value.page?.plots?.size)
+        assertTrue(viewModel.state.value.canUndo)
     }
 
     @Suppress("LongMethod")

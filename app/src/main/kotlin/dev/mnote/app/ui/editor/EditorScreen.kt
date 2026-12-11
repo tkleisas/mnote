@@ -62,6 +62,8 @@ import dev.mnote.app.ui.editor.ink.PageSurfaceOptions
 import dev.mnote.app.ui.editor.math.MathBlockActions
 import dev.mnote.app.ui.editor.math.MathBlockDialog
 import dev.mnote.app.ui.editor.plot.PlotBlockActions
+import dev.mnote.app.ui.editor.plot.PlotDialog
+import dev.mnote.app.ui.editor.plot.PlotStyleDialog
 import dev.mnote.core.model.GeometryShape
 import dev.mnote.core.model.MathBlock
 import dev.mnote.core.model.NotebookId
@@ -122,6 +124,8 @@ private fun EditorScreenContent(
     var showPages by rememberSaveable { mutableStateOf(false) }
     var showNotes by rememberSaveable { mutableStateOf(false) }
     var showMath by rememberSaveable { mutableStateOf(false) }
+    var showPlot by rememberSaveable { mutableStateOf(false) }
+    var editingPlotId by rememberSaveable { mutableStateOf<String?>(null) }
     var editingMathId by rememberSaveable { mutableStateOf<String?>(null) }
     val editingMath = editingMathId?.let { id ->
         state.page?.mathBlocks?.firstOrNull { it.id.value == id }
@@ -168,6 +172,7 @@ private fun EditorScreenContent(
                     editingMathId = null
                     showMath = true
                 },
+                onPlot = { showPlot = true },
                 onPresent = { showPresentation = true },
                 onExport = { exportLauncher.launch(suggestedPdfName(state.notebookTitle)) },
                 onExportPng = { pngLauncher.launch(suggestedPngName(state.notebookTitle)) },
@@ -186,7 +191,8 @@ private fun EditorScreenContent(
             onMove = viewModel::movePlotBlock,
             onResize = viewModel::resizePlotBlock,
             onRotate = viewModel::rotatePlotBlock,
-            onDelete = viewModel::deletePlotBlock
+            onDelete = viewModel::deletePlotBlock,
+            onEditStyle = { editingPlotId = it.id.value }
         ),
         mathActions = MathBlockActions(
             onEdit = {
@@ -244,6 +250,33 @@ private fun EditorScreenContent(
         }
     )
 
+    val editingPlot = editingPlotId?.let { id ->
+        state.page?.plots?.firstOrNull { it.id.value == id }
+    }
+    if (editingPlot != null) {
+        PlotStyleDialog(
+            plot = editingPlot,
+            onConfirm = {
+                viewModel.updatePlot(it)
+                editingPlotId = null
+            },
+            onDismiss = { editingPlotId = null }
+        )
+    }
+
+    if (showPlot) {
+        state.page?.let { page ->
+            PlotDialog(
+                page = page,
+                onConfirm = {
+                    viewModel.insertPlot(it)
+                    showPlot = false
+                },
+                onDismiss = { showPlot = false }
+            )
+        }
+    }
+
     val pendingLabel = labelPoint
     val labelToEdit = editingLabel
     if (pendingLabel != null || labelToEdit != null) {
@@ -279,6 +312,7 @@ internal data class EditorActions(
     val onPages: () -> Unit,
     val onNotes: () -> Unit,
     val onMath: () -> Unit,
+    val onPlot: () -> Unit,
     val onPresent: () -> Unit,
     val onExport: () -> Unit,
     val onExportPng: () -> Unit,

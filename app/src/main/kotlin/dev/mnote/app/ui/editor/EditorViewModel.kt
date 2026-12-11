@@ -36,6 +36,7 @@ import dev.mnote.core.model.ItemId
 import dev.mnote.core.model.MathBlock
 import dev.mnote.core.model.NewInkStroke
 import dev.mnote.core.model.NewMathBlock
+import dev.mnote.core.model.NewPlotBlock
 import dev.mnote.core.model.NotebookId
 import dev.mnote.core.model.NotebookRepository
 import dev.mnote.core.model.Page
@@ -1600,6 +1601,45 @@ class EditorViewModel(
         var value = degrees % FULL_ROTATION_DEGREES
         if (value < 0f) value += FULL_ROTATION_DEGREES
         return value
+    }
+
+    fun insertPlot(plot: NewPlotBlock) {
+        val page = _state.value.page ?: return
+        viewModelScope.launch {
+            runCatching { repository.appendPlotBlock(page.id, plot) }
+                .onSuccess { saved ->
+                    _state.update { current ->
+                        if (current.page?.id != page.id) return@update current
+                        current.copy(
+                            page = current.page.copy(
+                                plots = (current.page.plots + saved).sortedBy { it.z }
+                            ),
+                            inkHistoryRevision = current.inkHistoryRevision + 1,
+                            error = null
+                        )
+                    }
+                    historyMutex.withLock {
+                        if (_state.value.page?.id == page.id) {
+                            history.record(PageEdit.PlotAdded(saved))
+                            syncHistoryState()
+                        }
+                    }
+                    invalidateThumbnail(page.id)
+                    presentation.notifyContentChanged()
+                }
+                .onFailure { error ->
+                    logger.error("Failed to insert plot", error)
+                    _state.update { it.copy(error = EditorError.SAVE_FAILED) }
+                }
+        }
+    }
+
+    @Suppress("ReturnCount")
+    fun updatePlot(updated: PlotBlock) {
+        val page = _state.value.page ?: return
+        val before = page.plots.firstOrNull { it.id == updated.id } ?: return
+        if (before == updated) return
+        transformPlotBlock(page, before, updated)
     }
 
     fun movePlotBlock(plotId: ItemId, x: Float, y: Float) {

@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.20.0-beta2] - 2026-12-11
+
+### Added
+
+- Plot creation from a local safe expression evaluator. The editor dialog
+  supports 2D curves and 3D surfaces, live preview, ranges, sampling, and
+  optional titles.
+- Plot style editor with per-series colors and line width, axes/grid toggles,
+  surface color/opacity/wireframe, and 3D camera yaw/pitch/zoom with reset.
+- Plot insertion and style changes are undoable.
+
 ## [0.20.0-beta1] - 2026-12-11
 
 ### Added

@@ -1,9 +1,10 @@
 # Plot objects: 2D and 3D
 
-Status: first implementation slice. `PlotBlock`, persistence, archive v5,
-2D vector rendering, projected 3D surface rendering, pointer manipulation, and
-lasso/group transforms are implemented. Style editing and 3D camera controls
-are next.
+Status: implemented slice. `PlotBlock`, persistence, archive v5, 2D vector
+rendering, projected 3D surface rendering, pointer/lasso/group manipulation,
+local expression creation, per-series color/style editing, and 3D camera
+controls are implemented. Kernel-result creation and derived/stale updates are
+next.
 
 ## Decision
 

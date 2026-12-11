@@ -174,6 +174,7 @@ private fun EditorChromeOverlay(state: EditorUiState, viewModel: EditorViewModel
                 onPages = chrome.actions.onPages,
                 onNotes = chrome.actions.onNotes,
                 onMath = chrome.actions.onMath,
+                onPlot = chrome.actions.onPlot,
                 onPresent = chrome.actions.onPresent,
                 onExport = chrome.actions.onExport,
                 onExportPng = chrome.actions.onExportPng,

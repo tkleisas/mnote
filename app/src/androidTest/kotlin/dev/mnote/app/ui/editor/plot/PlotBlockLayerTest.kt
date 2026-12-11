@@ -167,6 +167,26 @@ class PlotBlockLayerTest {
     }
 
     @Test
+    fun styleControlRequestsThePlotStyleEditor() {
+        var styled: PlotBlock? = null
+        composeTestRule.setContent {
+            Box(modifier = Modifier.size(300.dp)) {
+                PlotBlockLayer(
+                    plots = listOf(plot),
+                    pageScale = 1f,
+                    actions = PlotBlockActions(onEditStyle = { styled = it }),
+                    interactive = true
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithTag("plot-content-plot-1").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("plot-style-plot-1").performClick()
+        composeTestRule.runOnIdle { assertEquals(plot.id, styled?.id) }
+    }
+
+    @Test
     fun dragPreviewIsDrawnWhenCachedContentIsSuppressed() {
         composeTestRule.setContent {
             Box(

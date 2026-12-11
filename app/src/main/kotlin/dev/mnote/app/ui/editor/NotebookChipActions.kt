@@ -8,5 +8,6 @@ internal data class NotebookChipActions(
     val onExport: () -> Unit,
     val onExportPng: () -> Unit = {},
     val onFocus: () -> Unit,
-    val onMath: () -> Unit = {}
+    val onMath: () -> Unit = {},
+    val onPlot: () -> Unit = {}
 )
