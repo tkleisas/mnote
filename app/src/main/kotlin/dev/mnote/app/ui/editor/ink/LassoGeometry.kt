@@ -4,6 +4,13 @@ import dev.mnote.core.model.Point
 
 internal data class PageBounds(val left: Float, val top: Float, val right: Float, val bottom: Float) {
     fun contains(point: Point): Boolean = point.x in left..right && point.y in top..bottom
+
+    fun union(other: PageBounds): PageBounds = PageBounds(
+        left = minOf(left, other.left),
+        top = minOf(top, other.top),
+        right = maxOf(right, other.right),
+        bottom = maxOf(bottom, other.bottom)
+    )
 }
 
 internal object LassoGeometry {

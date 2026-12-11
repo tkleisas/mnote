@@ -1,3 +1,5 @@
+@file:Suppress("LongMethod", "LongParameterList")
+
 package dev.mnote.app.ui.editor.ink
 
 import androidx.compose.foundation.Canvas
@@ -37,6 +39,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.ink.strokes.Stroke as InkStroke
 import dev.mnote.app.R
+import dev.mnote.core.model.MathBlock
 import dev.mnote.core.model.Point
 
 private const val MIN_LASSO_POINTS = 3
@@ -51,6 +54,7 @@ internal fun LassoOverlay(
     selectableCount: Int,
     state: LassoState,
     actions: LassoActions,
+    mathBlocks: List<MathBlock> = emptyList(),
     modifier: Modifier = Modifier
 ) {
     var lassoPath by remember { mutableStateOf<List<Offset>>(emptyList()) }
@@ -64,6 +68,7 @@ internal fun LassoOverlay(
                     pageScale = pageScale,
                     strokes = strokes,
                     selectableCount = selectableCount,
+                    mathBlocks = mathBlocks,
                     selection = state.selection,
                     actions = actions,
                     onPath = { lassoPath = it }
@@ -92,26 +97,36 @@ internal fun LassoOverlay(
                 shadowElevation = 8.dp
             ) {
                 Row {
-                    if (selection.indices.size == 1) {
+                    if (selection.mathIds.isNotEmpty()) {
                         TextButton(
-                            onClick = {
-                                selection.indices.firstOrNull()?.let(actions.onRecognize)
-                            }
+                            onClick = { actions.onDeleteMath(selection.mathIds) },
+                            modifier = Modifier.testTag("lasso-delete-math")
                         ) {
-                            Text(stringResource(R.string.recognize_selection))
+                            Text(stringResource(R.string.delete_selection))
                         }
-                    }
-                    TextButton(
-                        onClick = { actions.onRecognizeFormula(selection.indices) },
-                        modifier = androidx.compose.ui.Modifier.testTag("lasso-recognize-formula")
-                    ) {
-                        Text(stringResource(R.string.formula_assist_lasso_action))
-                    }
-                    TextButton(onClick = { actions.onDuplicate(selection.indices) }) {
-                        Text(stringResource(R.string.duplicate_selection))
-                    }
-                    TextButton(onClick = { actions.onDelete(selection.indices) }) {
-                        Text(stringResource(R.string.delete_selection))
+                    } else {
+                        if (selection.indices.size == 1) {
+                            TextButton(
+                                onClick = {
+                                    selection.indices.firstOrNull()?.let(actions.onRecognize)
+                                }
+                            ) {
+                                Text(stringResource(R.string.recognize_selection))
+                            }
+                        }
+                        TextButton(
+                            onClick = { actions.onRecognizeFormula(selection.indices) },
+                            modifier = androidx.compose.ui.Modifier
+                                .testTag("lasso-recognize-formula")
+                        ) {
+                            Text(stringResource(R.string.formula_assist_lasso_action))
+                        }
+                        TextButton(onClick = { actions.onDuplicate(selection.indices) }) {
+                            Text(stringResource(R.string.duplicate_selection))
+                        }
+                        TextButton(onClick = { actions.onDelete(selection.indices) }) {
+                            Text(stringResource(R.string.delete_selection))
+                        }
                     }
                 }
             }
@@ -123,10 +138,11 @@ private fun Modifier.lassoGestures(
     pageScale: Float,
     strokes: SnapshotStateList<InkStroke>,
     selectableCount: Int,
+    mathBlocks: List<MathBlock>,
     selection: LassoSelection?,
     actions: LassoActions,
     onPath: (List<Offset>) -> Unit
-): Modifier = pointerInput(pageScale, selection, selectableCount) {
+): Modifier = pointerInput(pageScale, selection, selectableCount, mathBlocks) {
     awaitEachGesture {
         val down = awaitFirstDown(requireUnconsumed = false)
         val active = selection
@@ -169,14 +185,42 @@ private fun Modifier.lassoGestures(
         } else {
             emptySet()
         }
-        val bounds = selected
+        val selectedMath = if (polygon.size >= MIN_LASSO_POINTS) {
+            mathBlocks.filter { block ->
+                val points = listOf(
+                    Point(block.x, block.y),
+                    Point(block.x + block.width, block.y),
+                    Point(block.x, block.y + block.height),
+                    Point(block.x + block.width, block.y + block.height),
+                    Point(block.x + block.width / 2f, block.y + block.height / 2f)
+                )
+                points.any { LassoGeometry.contains(polygon, it) }
+            }.map { it.id }.toSet()
+        } else {
+            emptySet()
+        }
+        val inkBounds = selected
             .flatMap { strokes[it].pagePoints() }
             .let(LassoGeometry::bounds)
+        val mathBounds = selectedMath
+            .mapNotNull { id -> mathBlocks.firstOrNull { it.id == id } }
+            .flatMap { block ->
+                listOf(
+                    Point(block.x, block.y),
+                    Point(block.x + block.width, block.y + block.height)
+                )
+            }
+            .let(LassoGeometry::bounds)
+        val bounds = when {
+            inkBounds == null -> mathBounds
+            mathBounds == null -> inkBounds
+            else -> inkBounds.union(mathBounds)
+        }
         actions.onSelectionChange(
-            if (selected.isEmpty() || bounds == null) {
+            if ((selected.isEmpty() && selectedMath.isEmpty()) || bounds == null) {
                 null
             } else {
-                LassoSelection(selected, bounds)
+                LassoSelection(selected, bounds, selectedMath)
             }
         )
         onPath(emptyList())

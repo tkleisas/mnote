@@ -199,7 +199,7 @@ internal fun InkPage(
             blocks = page.mathBlocks,
             pageScale = pageScale,
             actions = options.mathActions,
-            interactive = !options.laserActive && isLiveInkTool(toolConfig.tool),
+            interactive = !options.laserActive,
             drawContent = false,
             showDelete = options.formulaAssistEnabled,
             onPreviewIdChanged = { mathPreviewId = it }
@@ -253,6 +253,7 @@ private fun LassoLayer(
         strokes = strokes,
         selectableCount = minOf(strokes.size, page.inkStrokes.size),
         state = state,
+        mathBlocks = page.mathBlocks,
         actions = LassoActions(
             onSelectionChange = {
                 onStateChange(state.copy(selection = it, dragOffset = Offset.Zero))
@@ -291,6 +292,10 @@ private fun LassoLayer(
                 val inputs = indices.mapNotNull { page.inkStrokes.getOrNull(it)?.input }
                 indices.sortedDescending().forEach { strokes.removeAt(it) }
                 callbacks.onErase(inputs)
+                onStateChange(LassoState())
+            },
+            onDeleteMath = { ids ->
+                callbacks.onDeleteMath(ids)
                 onStateChange(LassoState())
             }
         )

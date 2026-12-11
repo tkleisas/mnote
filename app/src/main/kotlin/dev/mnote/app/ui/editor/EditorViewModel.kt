@@ -972,6 +972,11 @@ class EditorViewModel(
         }
     }
 
+    fun deleteMathBlocks(ids: Set<ItemId>) {
+        val page = _state.value.page ?: return
+        page.mathBlocks.filter { it.id in ids }.forEach(::deleteMathBlock)
+    }
+
     fun deleteMathBlock(block: MathBlock) {
         val page = _state.value.page ?: return
         viewModelScope.launch {

@@ -117,6 +117,56 @@ class LassoSelectionVisualTest {
         }
     }
 
+    @Test
+    fun lassoMathSelectionOffersDelete() {
+        var deleted: Set<dev.mnote.core.model.ItemId> = emptySet()
+        val math = dev.mnote.core.model.MathBlock(
+            id = dev.mnote.core.model.ItemId("math-1"),
+            z = 0,
+            x = 20f,
+            y = 20f,
+            width = 100f,
+            height = 40f,
+            latex = "x+1",
+            svg = "<svg width=\"100\" height=\"40\"></svg>",
+            svgWidth = 100f,
+            svgHeight = 40f,
+            createdAt = Instant.EPOCH
+        )
+        composeTestRule.setContent {
+            Box(modifier = Modifier.size(200.dp)) {
+                LassoOverlay(
+                    pageScale = 1f,
+                    strokes = remember { mutableStateListOf() },
+                    selectableCount = 0,
+                    mathBlocks = listOf(math),
+                    state = LassoState(
+                        selection = LassoSelection(
+                            indices = emptySet(),
+                            bounds = PageBounds(20f, 20f, 120f, 60f),
+                            mathIds = setOf(math.id)
+                        )
+                    ),
+                    actions = LassoActions(
+                        onSelectionChange = {},
+                        onDragOffsetChange = {},
+                        onMove = { _, _ -> },
+                        onDuplicate = {},
+                        onRecognize = {},
+                        onRecognizeFormula = {},
+                        onDelete = {},
+                        onDeleteMath = { deleted = it }
+                    )
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithTag("lasso-delete-math").performClick()
+        composeTestRule.runOnIdle {
+            assertEquals(setOf(math.id), deleted)
+        }
+    }
+
     private fun inkStroke(): InkStroke {
         val batch = MutableStrokeInputBatch()
         listOf(20f, 60f, 100f, 140f, 180f).forEachIndexed { index, x ->

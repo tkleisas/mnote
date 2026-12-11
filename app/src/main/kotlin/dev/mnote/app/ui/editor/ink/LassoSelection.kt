@@ -1,8 +1,9 @@
 package dev.mnote.app.ui.editor.ink
 
 import androidx.compose.ui.geometry.Offset
+import dev.mnote.core.model.ItemId
 
-internal data class LassoSelection(val indices: Set<Int>, val bounds: PageBounds)
+internal data class LassoSelection(val indices: Set<Int>, val bounds: PageBounds, val mathIds: Set<ItemId> = emptySet())
 
 internal data class LassoState(val selection: LassoSelection? = null, val dragOffset: Offset = Offset.Zero)
 
@@ -13,5 +14,6 @@ internal data class LassoActions(
     val onDuplicate: (Set<Int>) -> Unit,
     val onRecognize: (Int) -> Unit,
     val onRecognizeFormula: (Set<Int>) -> Unit,
-    val onDelete: (Set<Int>) -> Unit
+    val onDelete: (Set<Int>) -> Unit,
+    val onDeleteMath: (Set<ItemId>) -> Unit = {}
 )
