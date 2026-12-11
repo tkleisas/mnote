@@ -388,7 +388,7 @@ Make conversion a derived-object operation instead of deleting ink. See
 - [ ] Reveal source, revert to ink, and re-recognize actions.
 - [ ] Delete derived math reveals source by default; explicit delete-with-source.
 - [ ] Undo/redo conversion as one atomic hide+add operation.
-- [ ] Migration and backup compatibility tests.
+- [ ] Baseline-tablet migration and archive round-trip tests.
 
 ### 0.16.0 — unified object manipulation
 
@@ -404,8 +404,8 @@ One selection and manipulation model for ink groups, math, geometry, and images.
 
 - [ ] Page-object envelope with common bounds, transform, visibility, lock, opacity, provenance.
 - [ ] Explicit groups/derivations and source revisions.
-- [ ] `.mnote` v4 carrying object metadata; versions 1–3 remain readable.
-- [ ] Real-tablet migration and archive round-trip coverage.
+- [ ] `.mnote` v4 carrying object metadata; v4 becomes the only required format.
+- [ ] Baseline-tablet migration and archive round-trip coverage.
 
 ### 0.18.0 — math kernel boundary
 
@@ -434,7 +434,8 @@ See [ADR 0018](docs/adr/0018-math-kernel-boundary.md) and
 
 ### Cross-cutting roadmap
 
-- Keep `.mnote` backward-compatible for every object-model change.
+- Treat the current tablet database as the baseline; back it up before destructive schema work.
+- Pre-0.16 notebook/archive compatibility is not required.
 - Keep every page mutation undoable and transactional.
 - Stream large content at page/object boundaries.
 - Add checked-in golden images for every new object kind.

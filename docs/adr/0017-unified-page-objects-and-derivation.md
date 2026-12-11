@@ -73,8 +73,10 @@ current behavior: every existing item is visible, unlocked, opaque, and has no
 source.
 
 The `.mnote` format must carry the same metadata. Introduce archive version 4
-with backward-compatible decoding of versions 1–3. Backups include hidden
-source objects so a restored notebook can still be edited non-destructively.
+as the current format. Pre-0.16 notebooks and archives do **not** need a
+compatibility path; the current tablet database is backed up and becomes the
+baseline. Backups include hidden source objects so a restored notebook can
+still be edited non-destructively.
 
 ## Consequences
 
@@ -84,8 +86,8 @@ source objects so a restored notebook can still be edited non-destructively.
   consistent delete, resize, rotation, visibility, and z-order behavior.
 - Hidden source objects increase storage; they are retained deliberately until
   the user deletes the derivation or clears sources.
-- Schema and archive migrations are required. Both must be exercised against the
-  real tablet database and old backups.
+- One transition migration is required for the baseline tablet database. After
+  that, legacy notebook/archive formats may be dropped rather than maintained.
 - Ink groups need a defined transform model; baking coordinates is simpler but
   changes source strokes, while storing a group transform preserves originals
   and complicates hit-testing.
