@@ -15,17 +15,27 @@ data class ImageBlock(
     val width: Float,
     val height: Float,
     val png: ByteArray,
-    val createdAt: Instant
+    val createdAt: Instant,
+    val rotationDegrees: Float = 0f
 ) {
     init {
         require(z >= 0) { "Image z-index must not be negative" }
         validateImage(x, y, width, height, png)
+        require(rotationDegrees.isFinite()) { "Image rotation must be finite" }
     }
 }
 
-data class NewImageBlock(val x: Float, val y: Float, val width: Float, val height: Float, val png: ByteArray) {
+data class NewImageBlock(
+    val x: Float,
+    val y: Float,
+    val width: Float,
+    val height: Float,
+    val png: ByteArray,
+    val rotationDegrees: Float = 0f
+) {
     init {
         validateImage(x, y, width, height, png)
+        require(rotationDegrees.isFinite()) { "Image rotation must be finite" }
     }
 }
 

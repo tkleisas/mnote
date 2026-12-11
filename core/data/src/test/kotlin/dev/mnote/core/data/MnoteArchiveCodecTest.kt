@@ -86,7 +86,8 @@ class MnoteArchiveCodecTest {
             width = 120f,
             height = 60f,
             png = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47),
-            createdAt = now
+            createdAt = now,
+            rotationDegrees = 15f
         )
         val page = Page(
             id = PageId("page-1"),
@@ -124,6 +125,7 @@ class MnoteArchiveCodecTest {
         assertEquals(30f, page.shapes.single().rotationDegrees)
         assertEquals("image-1", page.images.single().id.value)
         assertEquals(120f, page.images.single().width)
+        assertEquals(15f, page.images.single().rotationDegrees)
     }
 
     @Test

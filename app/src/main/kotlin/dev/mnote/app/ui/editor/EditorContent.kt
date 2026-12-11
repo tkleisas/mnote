@@ -53,6 +53,7 @@ import dev.mnote.app.settings.SettingsRepository
 import dev.mnote.app.ui.editor.chrome.ImmersiveSystemBars
 import dev.mnote.app.ui.editor.geometry.GeometryActions
 import dev.mnote.app.ui.editor.geometry.GeometryLabelDialog
+import dev.mnote.app.ui.editor.image.ImageBlockActions
 import dev.mnote.app.ui.editor.ink.InkCallbacks
 import dev.mnote.app.ui.editor.ink.PageInkSurface
 import dev.mnote.app.ui.editor.ink.PageSurfaceOptions
@@ -78,7 +79,8 @@ internal fun EditorContent(
     viewModel: EditorViewModel,
     chrome: EditorChrome,
     mathActions: MathBlockActions,
-    geometryActions: GeometryActions
+    geometryActions: GeometryActions,
+    imageActions: ImageBlockActions
 ) {
     var pageAreaPercent by remember { mutableIntStateOf(0) }
     val context = LocalContext.current
@@ -112,7 +114,8 @@ internal fun EditorContent(
             },
             pageActions = PageContentActions(
                 math = mathActions,
-                geometry = geometryActions
+                geometry = geometryActions,
+                image = imageActions
             ),
             modifier = pageModifier
         )
@@ -297,7 +300,11 @@ private fun PresenterOverlay(
     }
 }
 
-internal data class PageContentActions(val math: MathBlockActions, val geometry: GeometryActions)
+internal data class PageContentActions(
+    val math: MathBlockActions,
+    val geometry: GeometryActions,
+    val image: ImageBlockActions
+)
 
 @Composable
 private fun PageAreaBadge(percent: Int, modifier: Modifier = Modifier) {

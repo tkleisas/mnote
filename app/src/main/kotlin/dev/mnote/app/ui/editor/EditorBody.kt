@@ -118,6 +118,7 @@ internal fun EditorBody(
                     onPageViewChange = viewModel::setPageView,
                     mathActions = pageActions.math,
                     geometryActions = pageActions.geometry,
+                    imageActions = pageActions.image,
                     snapEnabled = state.snapEnabled,
                     fillShapes = state.fillShapes,
                     showMeasurements = state.showMeasurements,

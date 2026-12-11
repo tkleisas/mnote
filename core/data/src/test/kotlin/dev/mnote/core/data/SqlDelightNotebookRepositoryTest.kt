@@ -1011,11 +1011,18 @@ class SqlDelightNotebookRepositoryTest {
 
             repository.updateImageBlock(
                 imported.firstPage.id,
-                image.copy(x = 20f, y = 30f, width = 120f, height = 80f)
+                image.copy(
+                    x = 20f,
+                    y = 30f,
+                    width = 120f,
+                    height = 80f,
+                    rotationDegrees = 25f
+                )
             )
             var updated = requireNotNull(repository.getPage(imported.firstPage.id)).images.single()
             assertEquals(20f, updated.x)
             assertEquals(120f, updated.width)
+            assertEquals(25f, updated.rotationDegrees)
 
             repository.deleteImageBlock(imported.firstPage.id, image.id)
             assertEquals(emptyList(), requireNotNull(repository.getPage(imported.firstPage.id)).images)

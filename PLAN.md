@@ -432,10 +432,15 @@ Completed. Lasso selections rotate ink around the selection center.
 
 ### 0.16.0 — unified object manipulation
 
-One selection and manipulation model for ink, math, geometry, and images.
+In progress. Images now have the first shared object-transform slice, while the
+remaining object kinds still use their own overlays.
 
+- [x] Image pointer selection, move, resize, rotate, and delete with undo.
+- [x] Persisted image rotation across payload, archive, cache, PDF, PNG, and presentation.
+- [x] Image previews above cached content and move-only pan behavior.
+- [x] Full-page PDF background images excluded from manipulation.
 - [ ] Shared selection model and context toolbar (delete, duplicate, lock, visibility).
-- [ ] Common move/resize/rotate handles and hit-testing.
+- [ ] Extract common move/resize/rotate handles and hit-testing for all object kinds.
 - [ ] Ephemeral multi-object move/rotate/resize for mixed selections.
 - [ ] Math and image resizing/rotation through the same overlay.
 - [ ] Consistent z-order and transform behavior.

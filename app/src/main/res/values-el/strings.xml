@@ -117,6 +117,11 @@
     <string name="math_reset_rotation">Μηδενισμός περιστροφής</string>
     <string name="math_rotate">Περιστροφή τύπου</string>
     <string name="math_resize">Αλλαγή μεγέθους τύπου</string>
+    <string name="image_content_description">Εικόνα</string>
+    <string name="image_delete">Διαγραφή εικόνας</string>
+    <string name="image_resize">Αλλαγή μεγέθους εικόνας</string>
+    <string name="image_rotate">Περιστροφή εικόνας</string>
+    <string name="image_reset_rotation">Μηδενισμός περιστροφής εικόνας</string>
     <string name="math_delete">Διαγραφή μαθηματικού μπλοκ</string>
     <string name="math_render_error">Δεν ήταν δυνατή η απόδοση του τύπου. Ελέγξτε το LaTeX και δοκιμάστε ξανά.</string>
     <string name="math_editor_visual">Οπτικός</string>

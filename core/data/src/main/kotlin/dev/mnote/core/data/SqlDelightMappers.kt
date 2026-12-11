@@ -121,6 +121,7 @@ internal fun PageItemRow.toImageBlock(imageAssets: ImageAssetStore): ImageBlock 
         width = decoded.width,
         height = decoded.height,
         png = png,
-        createdAt = Instant.ofEpochMilli(createdAt)
+        createdAt = Instant.ofEpochMilli(createdAt),
+        rotationDegrees = decoded.rotationDegrees
     )
 }

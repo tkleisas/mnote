@@ -980,16 +980,7 @@ class SqlDelightNotebookRepository(
             pageId.value,
             imported.z.toLong(),
             IMAGE_ITEM_KIND,
-            ImagePayloadCodec.encode(
-                NewImageBlock(
-                    x = imported.x,
-                    y = imported.y,
-                    width = imported.width,
-                    height = imported.height,
-                    png = image.png
-                ),
-                asset
-            ),
+            ImagePayloadCodec.encode(imported, asset),
             imported.x.toDouble(),
             imported.y.toDouble(),
             (imported.x + imported.width).toDouble(),

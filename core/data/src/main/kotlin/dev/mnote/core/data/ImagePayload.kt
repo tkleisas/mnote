@@ -20,6 +20,7 @@ private data class ImagePayload(
     val y: Float,
     val width: Float,
     val height: Float,
+    val rotationDegrees: Float = 0f,
     val png: ByteArray? = null,
     val asset: String? = null
 )
@@ -30,14 +31,16 @@ internal data class DecodedImage(
     val width: Float,
     val height: Float,
     val png: ByteArray?,
-    val asset: String?
+    val asset: String?,
+    val rotationDegrees: Float = 0f
 ) {
     fun toNewImageBlock(): NewImageBlock = NewImageBlock(
         x = x,
         y = y,
         width = width,
         height = height,
-        png = requireNotNull(png) { "Inline image payload has no PNG bytes" }
+        png = requireNotNull(png) { "Inline image payload has no PNG bytes" },
+        rotationDegrees = rotationDegrees
     )
 }
 
@@ -55,6 +58,7 @@ internal object ImagePayloadCodec {
             y = image.y,
             width = image.width,
             height = image.height,
+            rotationDegrees = image.rotationDegrees,
             png = if (asset == null) image.png else null,
             asset = asset
         )
@@ -67,6 +71,7 @@ internal object ImagePayloadCodec {
             y = image.y,
             width = image.width,
             height = image.height,
+            rotationDegrees = image.rotationDegrees,
             png = if (asset == null) image.png else null,
             asset = asset
         )
@@ -86,7 +91,8 @@ internal object ImagePayloadCodec {
             width = decoded.width,
             height = decoded.height,
             png = decoded.png,
-            asset = decoded.asset
+            asset = decoded.asset,
+            rotationDegrees = decoded.rotationDegrees
         )
     }
 }

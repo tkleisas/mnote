@@ -6,6 +6,7 @@ import dev.mnote.app.ui.editor.PageViewState
 import dev.mnote.app.ui.editor.formula.FormulaGhost
 import dev.mnote.app.ui.editor.formula.FormulaGhostActions
 import dev.mnote.app.ui.editor.geometry.GeometryActions
+import dev.mnote.app.ui.editor.image.ImageBlockActions
 import dev.mnote.app.ui.editor.math.MathBlockActions
 
 internal data class PageSurfaceOptions(
@@ -17,6 +18,7 @@ internal data class PageSurfaceOptions(
     val onPageViewChange: ((PageViewState) -> Unit)? = null,
     val mathActions: MathBlockActions = MathBlockActions(),
     val geometryActions: GeometryActions = GeometryActions(),
+    val imageActions: ImageBlockActions = ImageBlockActions(),
     val snapEnabled: Boolean = true,
     val fillShapes: Boolean = false,
     val showMeasurements: Boolean = true,
@@ -34,6 +36,7 @@ internal data class InkPageOptions(
     val cachePageContent: Boolean,
     val mathActions: MathBlockActions,
     val geometryActions: GeometryActions,
+    val imageActions: ImageBlockActions,
     val snapEnabled: Boolean,
     val fillShapes: Boolean,
     val showMeasurements: Boolean,

@@ -21,6 +21,12 @@ internal object ImageBlockRenderer {
                 cache.put(image.id, it)
             }
             if (bitmap != null) {
+                canvas.save()
+                canvas.rotate(
+                    image.rotationDegrees,
+                    (image.x + image.width / 2f) * scale,
+                    (image.y + image.height / 2f) * scale
+                )
                 canvas.drawBitmap(
                     bitmap,
                     null,
@@ -32,6 +38,7 @@ internal object ImageBlockRenderer {
                     ),
                     paint
                 )
+                canvas.restore()
             }
         }
     }

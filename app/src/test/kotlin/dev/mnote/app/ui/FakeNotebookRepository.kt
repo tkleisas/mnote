@@ -1,6 +1,7 @@
 package dev.mnote.app.ui
 
 import dev.mnote.core.model.GeometryShape
+import dev.mnote.core.model.ImageBlock
 import dev.mnote.core.model.InkStroke
 import dev.mnote.core.model.ItemId
 import dev.mnote.core.model.MathBlock
@@ -26,6 +27,7 @@ class FakeNotebookRepository : NotebookRepository {
     private val strokes = mutableMapOf<PageId, MutableList<InkStroke>>()
     private val mathBlocks = mutableMapOf<PageId, MutableList<MathBlock>>()
     private val shapes = mutableMapOf<PageId, MutableList<GeometryShape>>()
+    private val images = mutableMapOf<PageId, MutableList<ImageBlock>>()
     private var nextId = 0
 
     var failNextLoad = false
@@ -152,6 +154,9 @@ class FakeNotebookRepository : NotebookRepository {
         shapes[duplicate.id] = shapes[pageId].orEmpty().map { shape ->
             shape.copy(id = ItemId(id("shape")))
         }.toMutableList()
+        images[duplicate.id] = images[pageId].orEmpty().map { image ->
+            image.copy(id = ItemId(id("image")))
+        }.toMutableList()
         return duplicate
     }
 
@@ -164,6 +169,7 @@ class FakeNotebookRepository : NotebookRepository {
         strokes.remove(pageId)
         mathBlocks.remove(pageId)
         shapes.remove(pageId)
+        images.remove(pageId)
         ordered.filterNot { it.id == pageId }.forEachIndexed { index, item ->
             pages[item.id] = item.copy(position = index)
         }
@@ -300,6 +306,25 @@ class FakeNotebookRepository : NotebookRepository {
         return saved
     }
 
+    override suspend fun updateImageBlock(pageId: PageId, image: ImageBlock) {
+        val list = images[pageId] ?: return
+        val index = list.indexOfFirst { it.id == image.id }
+        if (index >= 0) {
+            list[index] = image
+        }
+    }
+
+    override suspend fun deleteImageBlock(pageId: PageId, imageId: ItemId) {
+        images[pageId]?.removeAll { it.id == imageId }
+    }
+
+    override suspend fun restoreImageBlock(pageId: PageId, image: ImageBlock) {
+        val list = images.getOrPut(pageId) { mutableListOf() }
+        list.removeAll { it.id == image.id }
+        list += image
+        list.sortBy { it.z }
+    }
+
     override suspend fun deleteGeometryShapes(pageId: PageId, shapeIds: Set<ItemId>) {
         shapes[pageId]?.removeAll { it.id in shapeIds }
     }
@@ -345,6 +370,9 @@ class FakeNotebookRepository : NotebookRepository {
             shapes[page.id] = source.shapes.map { shape ->
                 shape.copy(id = ItemId(id("shape")))
             }.toMutableList()
+            images[page.id] = source.images.map { image ->
+                image.copy(id = ItemId(id("image")))
+            }.toMutableList()
             page
         }
         return NotebookWithFirstPage(notebook, importedPages.first())
@@ -368,6 +396,7 @@ class FakeNotebookRepository : NotebookRepository {
                 strokes.remove(it.id)
                 mathBlocks.remove(it.id)
                 shapes.remove(it.id)
+                images.remove(it.id)
             }
     }
 
@@ -379,7 +408,8 @@ class FakeNotebookRepository : NotebookRepository {
     private fun Page.withItems(): Page = copy(
         inkStrokes = strokes[id].orEmpty(),
         mathBlocks = this@FakeNotebookRepository.mathBlocks[id].orEmpty(),
-        shapes = this@FakeNotebookRepository.shapes[id].orEmpty()
+        shapes = this@FakeNotebookRepository.shapes[id].orEmpty(),
+        images = this@FakeNotebookRepository.images[id].orEmpty()
     )
 
     private fun id(prefix: String): String = "$prefix-${++nextId}"

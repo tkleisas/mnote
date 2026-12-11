@@ -48,6 +48,7 @@ object InkPageBenchmark {
                 showMeasurements = true,
                 excludedShapeIds = emptySet(),
                 excludedMathIds = emptySet(),
+                excludedImageIds = emptySet(),
                 decodedStrokes = decodedById,
                 strokes = decoded,
                 persistedCount = decoded.size

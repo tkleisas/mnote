@@ -118,6 +118,7 @@ class PageContentCacheParityTest {
                 showMeasurements = true,
                 excludedShapeIds = emptySet(),
                 excludedMathIds = emptySet(),
+                excludedImageIds = emptySet(),
                 decodedStrokes = decoded,
                 strokes = decoded.values.toList(),
                 persistedCount = decoded.size

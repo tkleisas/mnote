@@ -29,6 +29,7 @@ internal object PageContentRenderer {
         showMeasurements: Boolean,
         excludedShapeIds: Set<ItemId> = emptySet(),
         excludedMathIds: Set<ItemId> = emptySet(),
+        excludedImageIds: Set<ItemId> = emptySet(),
         strokeFor: (InkStroke) -> Stroke? = { it.toInkStroke() },
         matrixForStroke: (InkStroke, Matrix) -> Matrix = { _, base -> base }
     ) {
@@ -37,8 +38,9 @@ internal object PageContentRenderer {
         val inkRenderer = CanvasStrokeRenderer.create()
         pageRenderItems(page).forEach { item ->
             when (item) {
-                is PageRenderItem.Image ->
+                is PageRenderItem.Image -> if (item.block.id !in excludedImageIds) {
                     ImageBlockRenderer.draw(canvas, listOf(item.block), scale)
+                }
 
                 is PageRenderItem.Ink -> strokeFor(item.stroke)?.let { stroke ->
                     val matrix = matrixForStroke(item.stroke, baseMatrix)

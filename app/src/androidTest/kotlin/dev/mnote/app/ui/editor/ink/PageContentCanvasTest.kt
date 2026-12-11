@@ -1,5 +1,6 @@
 package dev.mnote.app.ui.editor.ink
 
+import android.graphics.Bitmap
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Modifier
@@ -16,6 +17,7 @@ import androidx.ink.brush.InputToolType
 import androidx.ink.storage.encode
 import androidx.ink.strokes.MutableStrokeInputBatch
 import dev.mnote.core.model.BrushSpec
+import dev.mnote.core.model.ImageBlock
 import dev.mnote.core.model.InkStroke
 import dev.mnote.core.model.ItemId
 import dev.mnote.core.model.NotebookId
@@ -75,6 +77,7 @@ class PageContentCanvasTest {
                     showMeasurements = false,
                     excludedShapeIds = emptySet(),
                     excludedMathIds = emptySet(),
+                    excludedImageIds = emptySet(),
                     lassoState = lasso,
                     cache = PageContentCache(),
                     cacheRevision = 0
@@ -142,6 +145,7 @@ class PageContentCanvasTest {
                     showMeasurements = false,
                     excludedShapeIds = emptySet(),
                     excludedMathIds = emptySet(),
+                    excludedImageIds = emptySet(),
                     lassoState = lasso,
                     cache = PageContentCache(),
                     cacheRevision = 0
@@ -164,6 +168,81 @@ class PageContentCanvasTest {
                 "The unrotated stroke should not remain at its original position",
                 Color.White.toArgb(),
                 bitmap.getPixel(100, 20)
+            )
+        } finally {
+            bitmap.recycle()
+        }
+    }
+
+    @Test
+    fun excludedImagesAreNotDrawnDuringPreview() {
+        val now = Instant.EPOCH
+        val png = ByteArrayOutputStream().use { output ->
+            val bitmap = Bitmap.createBitmap(2, 2, Bitmap.Config.ARGB_8888)
+            try {
+                bitmap.eraseColor(android.graphics.Color.GREEN)
+                bitmap.compress(Bitmap.CompressFormat.PNG, 100, output)
+            } finally {
+                bitmap.recycle()
+            }
+            output.toByteArray()
+        }
+        val image = ImageBlock(
+            id = ItemId("preview-image"),
+            z = 0,
+            x = 20f,
+            y = 20f,
+            width = 60f,
+            height = 60f,
+            png = png,
+            createdAt = now
+        )
+        val page = Page(
+            id = PageId("page"),
+            notebookId = NotebookId("notebook"),
+            position = 0,
+            spec = PageSpec(200f, 200f),
+            background = PageTemplate.BLANK,
+            notes = "",
+            inkStrokes = emptyList(),
+            images = listOf(image)
+        )
+
+        composeTestRule.setContent {
+            Box(
+                modifier = Modifier
+                    .size(200.dp)
+                    .testTag("page-content")
+            ) {
+                PageContentCanvas(
+                    page = page,
+                    pageScale = 1f,
+                    strokes = emptyList(),
+                    decodedStrokes = emptyMap(),
+                    indexById = emptyMap(),
+                    persistedDecodedCount = 0,
+                    contentSignature = 0,
+                    showMeasurements = false,
+                    excludedShapeIds = emptySet(),
+                    excludedMathIds = emptySet(),
+                    excludedImageIds = setOf(image.id),
+                    lassoState = LassoState(),
+                    cache = PageContentCache(),
+                    cacheRevision = 0
+                )
+            }
+        }
+        composeTestRule.waitForIdle()
+
+        val bitmap = composeTestRule
+            .onNodeWithTag("page-content")
+            .captureToImage()
+            .asAndroidBitmap()
+        try {
+            assertEquals(
+                "An excluded image must not be drawn from cached content",
+                Color.White.toArgb(),
+                bitmap.getPixel(50, 50)
             )
         } finally {
             bitmap.recycle()

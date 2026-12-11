@@ -6,12 +6,19 @@ import dev.mnote.app.ui.editor.math.MathBlockDraft
 import dev.mnote.core.model.BrushSpec
 import dev.mnote.core.model.GeometryKind
 import dev.mnote.core.model.GeometryStyle
+import dev.mnote.core.model.ImageBlock
+import dev.mnote.core.model.ItemId
 import dev.mnote.core.model.NewGeometryShape
 import dev.mnote.core.model.NewInkStroke
+import dev.mnote.core.model.Notebook
+import dev.mnote.core.model.NotebookArchive
 import dev.mnote.core.model.NotebookId
+import dev.mnote.core.model.Page
+import dev.mnote.core.model.PageId
 import dev.mnote.core.model.PageSpec
 import dev.mnote.core.model.PageTemplate
 import dev.mnote.core.model.ShapePoint
+import java.time.Instant
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
@@ -353,6 +360,67 @@ class EditorViewModelTest {
             listOf<Byte>(4, 5, 6),
             repository.getPage(created.firstPage.id)?.inkStrokes?.single()?.input?.toList()
         )
+    }
+
+    @Test
+    fun `images can be transformed and deleted with undo`() = runTest {
+        val repository = FakeNotebookRepository()
+        val notebook = Notebook(
+            id = NotebookId("image-notebook"),
+            title = "Images",
+            pageSpec = PageSpec.A4_PORTRAIT,
+            defaultTemplate = PageTemplate.BLANK,
+            createdAt = Instant.EPOCH,
+            updatedAt = Instant.EPOCH
+        )
+        val image = ImageBlock(
+            id = ItemId("image-1"),
+            z = 0,
+            x = 10f,
+            y = 20f,
+            width = 100f,
+            height = 80f,
+            png = byteArrayOf(1, 2, 3),
+            createdAt = Instant.EPOCH
+        )
+        val page = Page(
+            id = PageId("image-page"),
+            notebookId = notebook.id,
+            position = 0,
+            spec = PageSpec.A4_PORTRAIT,
+            background = PageTemplate.BLANK,
+            notes = "",
+            inkStrokes = emptyList(),
+            images = listOf(image)
+        )
+        val imported = repository.importNotebook(NotebookArchive(notebook, listOf(page)))
+        val viewModel = EditorViewModel(imported.notebook.id, repository)
+        val loaded = viewModel.state.value.page?.images?.single()
+        assertNotNull(loaded)
+
+        viewModel.moveImageBlock(loaded.id, 40f, 50f)
+        assertEquals(40f, viewModel.state.value.page?.images?.single()?.x)
+        assertEquals(50f, viewModel.state.value.page?.images?.single()?.y)
+
+        viewModel.resizeImageBlock(loaded.id, 40f, 50f, 120f, 90f)
+        assertEquals(120f, viewModel.state.value.page?.images?.single()?.width)
+
+        viewModel.rotateImageBlock(loaded.id, 45f)
+        assertEquals(45f, viewModel.state.value.page?.images?.single()?.rotationDegrees)
+
+        viewModel.deleteImageBlock(
+            requireNotNull(viewModel.state.value.page?.images?.single())
+        )
+        assertTrue(viewModel.state.value.page?.images.isNullOrEmpty())
+
+        viewModel.undo()
+        val restored = viewModel.state.value.page?.images?.single()
+        assertNotNull(restored)
+        assertEquals(45f, restored.rotationDegrees)
+        assertEquals(120f, restored.width)
+
+        viewModel.redo()
+        assertTrue(viewModel.state.value.page?.images.isNullOrEmpty())
     }
 
     @Test

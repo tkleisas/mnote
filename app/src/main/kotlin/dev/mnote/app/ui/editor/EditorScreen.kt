@@ -55,6 +55,7 @@ import dev.mnote.app.ui.editor.chrome.ImmersiveSystemBars
 import dev.mnote.app.ui.editor.formula.FormulaAssistHost
 import dev.mnote.app.ui.editor.geometry.GeometryActions
 import dev.mnote.app.ui.editor.geometry.GeometryLabelDialog
+import dev.mnote.app.ui.editor.image.ImageBlockActions
 import dev.mnote.app.ui.editor.ink.InkCallbacks
 import dev.mnote.app.ui.editor.ink.PageInkSurface
 import dev.mnote.app.ui.editor.ink.PageSurfaceOptions
@@ -173,6 +174,12 @@ private fun EditorScreenContent(
                 onAddPage = viewModel::addPage
             ),
             callbacks = chromeCallbacks(scope, settingsRepository) { focusMode = it }
+        ),
+        imageActions = ImageBlockActions(
+            onMove = viewModel::moveImageBlock,
+            onResize = viewModel::resizeImageBlock,
+            onRotate = viewModel::rotateImageBlock,
+            onDelete = viewModel::deleteImageBlock
         ),
         mathActions = MathBlockActions(
             onEdit = {

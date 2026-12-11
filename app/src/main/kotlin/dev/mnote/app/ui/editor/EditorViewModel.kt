@@ -28,6 +28,7 @@ import dev.mnote.app.ui.editor.ink.translateEncodedInput
 import dev.mnote.app.ui.editor.math.MathBlockDraft
 import dev.mnote.core.model.BrushFamilyId
 import dev.mnote.core.model.GeometryShape
+import dev.mnote.core.model.ImageBlock
 import dev.mnote.core.model.InkStroke
 import dev.mnote.core.model.ItemId
 import dev.mnote.core.model.MathBlock
@@ -1154,6 +1155,110 @@ class EditorViewModel(
         }
     }
 
+    fun moveImageBlock(imageId: ItemId, x: Float, y: Float) {
+        val page = _state.value.page ?: return
+        val image = page.images.firstOrNull { it.id == imageId } ?: return
+        val moved = image.copy(
+            x = x.coerceIn(0f, (page.spec.widthPt - image.width).coerceAtLeast(0f)),
+            y = y.coerceIn(0f, (page.spec.heightPt - image.height).coerceAtLeast(0f))
+        )
+        transformImageBlock(page, image, moved)
+    }
+
+    fun resizeImageBlock(imageId: ItemId, x: Float, y: Float, width: Float, height: Float) {
+        val page = _state.value.page ?: return
+        val image = page.images.firstOrNull { it.id == imageId } ?: return
+        val newWidth = width.coerceIn(IMAGE_MIN_WIDTH_PT, page.spec.widthPt)
+        val newHeight = height.coerceIn(IMAGE_MIN_HEIGHT_PT, page.spec.heightPt)
+        val resized = image.copy(
+            x = x.coerceIn(0f, (page.spec.widthPt - newWidth).coerceAtLeast(0f)),
+            y = y.coerceIn(0f, (page.spec.heightPt - newHeight).coerceAtLeast(0f)),
+            width = newWidth,
+            height = newHeight
+        )
+        transformImageBlock(page, image, resized)
+    }
+
+    @Suppress("ReturnCount")
+    fun rotateImageBlock(imageId: ItemId, degrees: Float) {
+        val page = _state.value.page ?: return
+        val image = page.images.firstOrNull { it.id == imageId } ?: return
+        val normalized = ((degrees % FULL_ROTATION_DEGREES) + FULL_ROTATION_DEGREES) %
+            FULL_ROTATION_DEGREES
+        if (normalized == image.rotationDegrees) return
+        transformImageBlock(page, image, image.copy(rotationDegrees = normalized))
+    }
+
+    private fun transformImageBlock(page: Page, before: ImageBlock, after: ImageBlock) {
+        _state.update { current ->
+            if (current.page?.id != page.id) return@update current
+            current.copy(
+                page = current.page.copy(
+                    images = current.page.images.map {
+                        if (it.id == before.id) after else it
+                    }
+                )
+            )
+        }
+        viewModelScope.launch {
+            runCatching { repository.updateImageBlock(page.id, after) }
+                .onSuccess {
+                    historyMutex.withLock {
+                        if (_state.value.page?.id == page.id) {
+                            history.record(PageEdit.ImageUpdated(before, after))
+                            syncHistoryState()
+                        }
+                    }
+                    invalidateThumbnail(page.id)
+                    presentation.notifyContentChanged()
+                }
+                .onFailure { error ->
+                    logger.error("Failed to transform image", error)
+                    _state.update { current ->
+                        if (current.page?.id != page.id) return@update current
+                        current.copy(
+                            page = current.page.copy(
+                                images = current.page.images.map {
+                                    if (it.id == before.id) before else it
+                                }
+                            ),
+                            error = EditorError.SAVE_FAILED
+                        )
+                    }
+                }
+        }
+    }
+
+    fun deleteImageBlock(image: ImageBlock) {
+        val page = _state.value.page ?: return
+        viewModelScope.launch {
+            runCatching { repository.deleteImageBlock(page.id, image.id) }
+                .onSuccess {
+                    _state.update { current ->
+                        if (current.page?.id != page.id) return@update current
+                        current.copy(
+                            page = current.page.copy(
+                                images = current.page.images.filterNot { it.id == image.id }
+                            ),
+                            error = null
+                        )
+                    }
+                    historyMutex.withLock {
+                        if (_state.value.page?.id == page.id) {
+                            history.record(PageEdit.ImageRemoved(image))
+                            syncHistoryState()
+                        }
+                    }
+                    invalidateThumbnail(page.id)
+                    presentation.notifyContentChanged()
+                }
+                .onFailure { error ->
+                    logger.error("Failed to delete image", error)
+                    _state.update { it.copy(error = EditorError.SAVE_FAILED) }
+                }
+        }
+    }
+
     private fun fittedMathSize(draft: MathBlockDraft, page: Page): Pair<Float, Float>? {
         if (!draft.hasUsableViewport()) return null
         val maxWidth = page.spec.widthPt * MATH_MAX_PAGE_FRACTION
@@ -1400,6 +1505,8 @@ class EditorViewModel(
         private const val MATH_MAX_PAGE_FRACTION = 0.8f
         private const val MATH_MIN_BLOCK_WIDTH_PT = 24f
         private const val MATH_MIN_BLOCK_HEIGHT_PT = 16f
+        private const val IMAGE_MIN_WIDTH_PT = 24f
+        private const val IMAGE_MIN_HEIGHT_PT = 16f
         private const val FULL_ROTATION_DEGREES = 360f
         private const val FORMULA_IDLE_MS = 900L
         private const val FORMULA_MERGE_MARGIN_PT = 16f

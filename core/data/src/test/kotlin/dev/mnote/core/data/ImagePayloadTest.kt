@@ -19,13 +19,15 @@ class ImagePayloadTest {
             y = 20f,
             width = 300f,
             height = 400f,
-            png = png
+            png = png,
+            rotationDegrees = 45f
         )
 
         val decoded = ImagePayloadCodec.decode(ImagePayloadCodec.encode(image))
 
         assertEquals(image.x, decoded.x)
         assertEquals(image.height, decoded.height)
+        assertEquals(45f, decoded.rotationDegrees)
         assertContentEquals(png, decoded.png)
     }
 
@@ -39,12 +41,14 @@ class ImagePayloadTest {
             width = 30f,
             height = 40f,
             png = png,
-            createdAt = Instant.EPOCH
+            createdAt = Instant.EPOCH,
+            rotationDegrees = 30f
         )
 
         val decoded = ImagePayloadCodec.decode(ImagePayloadCodec.encode(image))
 
         assertEquals(image.width, decoded.width)
+        assertEquals(30f, decoded.rotationDegrees)
         assertContentEquals(png, decoded.png)
     }
 

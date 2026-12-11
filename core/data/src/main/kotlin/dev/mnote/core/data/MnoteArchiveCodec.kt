@@ -597,7 +597,8 @@ object MnoteArchiveCodec {
         width = width,
         height = height,
         asset = assetName().also { name -> onAsset(name, png) },
-        createdAt = createdAt.toString()
+        createdAt = createdAt.toString(),
+        rotationDegrees = rotationDegrees
     )
 
     private fun ImageDto.toDomain(asset: (String) -> ByteArray): ImageBlock {
@@ -613,7 +614,8 @@ object MnoteArchiveCodec {
             width = width,
             height = height,
             png = bytes,
-            createdAt = Instant.parse(createdAt)
+            createdAt = Instant.parse(createdAt),
+            rotationDegrees = rotationDegrees
         )
     }
 
@@ -743,7 +745,8 @@ object MnoteArchiveCodec {
         val height: Float,
         val png: ByteArray? = null,
         val asset: String? = null,
-        val createdAt: String
+        val createdAt: String,
+        val rotationDegrees: Float = 0f
     )
 
     @Serializable

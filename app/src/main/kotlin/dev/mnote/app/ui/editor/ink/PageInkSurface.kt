@@ -97,6 +97,7 @@ internal fun PageInkSurface(
                     cachePageContent = options.pageView.zoom == dev.mnote.app.ui.editor.PageViewState.MIN_ZOOM,
                     mathActions = options.mathActions,
                     geometryActions = options.geometryActions,
+                    imageActions = options.imageActions,
                     snapEnabled = options.snapEnabled,
                     fillShapes = options.fillShapes,
                     showMeasurements = options.showMeasurements,

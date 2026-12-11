@@ -40,6 +40,8 @@ import dev.mnote.app.ui.editor.InkToolConfig
 import dev.mnote.app.ui.editor.formula.FormulaGhostOverlay
 import dev.mnote.app.ui.editor.geometry.GeometryLayer
 import dev.mnote.app.ui.editor.geometry.GeometryLayerOptions
+import dev.mnote.app.ui.editor.image.ImageBlockInteraction
+import dev.mnote.app.ui.editor.image.ImageBlockLayer
 import dev.mnote.app.ui.editor.isGeometryTool
 import dev.mnote.app.ui.editor.math.MathBlockInteraction
 import dev.mnote.app.ui.editor.math.MathBlockLayer
@@ -68,16 +70,19 @@ internal fun InkPage(
     val persistedDecodedCount = decodedStrokes.size
     var geometryPreviewId by remember(page.id) { mutableStateOf<ItemId?>(null) }
     var mathPreviewId by remember(page.id) { mutableStateOf<ItemId?>(null) }
+    var imagePreviewId by remember(page.id) { mutableStateOf<ItemId?>(null) }
     val contentSignature = remember(
         page,
         options.showMeasurements,
         geometryPreviewId,
-        mathPreviewId
+        mathPreviewId,
+        imagePreviewId
     ) {
         page.contentSignature(
             showMeasurements = options.showMeasurements,
             geometryPreviewId = geometryPreviewId,
-            mathPreviewId = mathPreviewId
+            mathPreviewId = mathPreviewId,
+            imagePreviewId = imagePreviewId
         )
     }
     val finishedStrokes = remember(page.id) {
@@ -138,6 +143,7 @@ internal fun InkPage(
             showMeasurements = options.showMeasurements,
             excludedShapeIds = setOfNotNull(geometryPreviewId),
             excludedMathIds = setOfNotNull(mathPreviewId),
+            excludedImageIds = setOfNotNull(imagePreviewId),
             lassoState = lassoState,
             cache = contentCache,
             cacheRevision = decodedHistoryRevision
@@ -196,6 +202,24 @@ internal fun InkPage(
             interactive = !options.laserActive
         )
 
+        ImageBlockLayer(
+            images = page.images.filterNot { it.isPageBackground(page) },
+            pageScale = pageScale,
+            actions = options.imageActions,
+            interactive = !options.laserActive &&
+                (
+                    toolConfig.tool == DrawingTool.SELECT ||
+                        toolConfig.tool == DrawingTool.PAN
+                    ),
+            interaction = if (toolConfig.tool == DrawingTool.PAN) {
+                ImageBlockInteraction.MOVE
+            } else {
+                ImageBlockInteraction.EDIT
+            },
+            drawContent = false,
+            onPreviewIdChanged = { imagePreviewId = it }
+        )
+
         MathBlockLayer(
             blocks = page.mathBlocks,
             pageScale = pageScale,
@@ -224,6 +248,13 @@ internal fun InkPage(
 }
 
 private fun isLiveInkTool(tool: DrawingTool): Boolean = tool == DrawingTool.PEN || tool == DrawingTool.HIGHLIGHTER
+
+private fun dev.mnote.core.model.ImageBlock.isPageBackground(page: Page): Boolean = x <= PAGE_BACKGROUND_TOLERANCE_PT &&
+    y <= PAGE_BACKGROUND_TOLERANCE_PT &&
+    width >= page.spec.widthPt - PAGE_BACKGROUND_TOLERANCE_PT &&
+    height >= page.spec.heightPt - PAGE_BACKGROUND_TOLERANCE_PT
+
+private const val PAGE_BACKGROUND_TOLERANCE_PT = 1f
 
 @Composable
 private fun PanOverlay(pageScale: Float, onPan: (Float, Float) -> Unit) {
@@ -360,6 +391,7 @@ internal fun PageContentCanvas(
     showMeasurements: Boolean,
     excludedShapeIds: Set<ItemId>,
     excludedMathIds: Set<ItemId>,
+    excludedImageIds: Set<ItemId>,
     lassoState: LassoState,
     cache: PageContentCache?,
     cacheRevision: Int
@@ -384,6 +416,7 @@ internal fun PageContentCanvas(
                 showMeasurements = showMeasurements,
                 excludedShapeIds = excludedShapeIds,
                 excludedMathIds = excludedMathIds,
+                excludedImageIds = excludedImageIds,
                 strokeFor = { decodedStrokes[it.id] },
                 matrixForStroke = { stroke, base ->
                     matrixFor(
@@ -414,6 +447,7 @@ internal fun PageContentCanvas(
                 showMeasurements = showMeasurements,
                 excludedShapeIds = excludedShapeIds,
                 excludedMathIds = excludedMathIds,
+                excludedImageIds = excludedImageIds,
                 decodedStrokes = decodedStrokes,
                 strokes = strokes,
                 persistedCount = persistedDecodedCount
@@ -449,12 +483,18 @@ private fun drawUnpersistedStrokes(
     }
 }
 
-private fun Page.contentSignature(showMeasurements: Boolean, geometryPreviewId: ItemId?, mathPreviewId: ItemId?): Int {
+private fun Page.contentSignature(
+    showMeasurements: Boolean,
+    geometryPreviewId: ItemId?,
+    mathPreviewId: ItemId?,
+    imagePreviewId: ItemId?
+): Int {
     var result = spec.hashCode()
     result = 31 * result + background.hashCode()
     result = 31 * result + showMeasurements.hashCode()
     result = 31 * result + geometryPreviewId.hashCode()
     result = 31 * result + mathPreviewId.hashCode()
+    result = 31 * result + imagePreviewId.hashCode()
     result = 31 * result + shapes.hashCode()
     result = 31 * result + mathBlocks.hashCode()
     result = 31 * result + images.size
@@ -465,6 +505,7 @@ private fun Page.contentSignature(showMeasurements: Boolean, geometryPreviewId: 
         result = 31 * result + image.y.hashCode()
         result = 31 * result + image.width.hashCode()
         result = 31 * result + image.height.hashCode()
+        result = 31 * result + image.rotationDegrees.hashCode()
     }
     return result
 }

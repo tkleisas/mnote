@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.16.0-beta1] - 2026-12-11
+
+### Added
+
+- Images can be selected with the select tool, moved, resized, rotated, and
+  deleted, with undo/redo. The pan tool moves images without exposing handles.
+- Image rotation is persisted in the image payload and `.mnote` archive and is
+  used by screen rendering, cached content, PDF, PNG, and presentation output.
+- Image previews draw above cached page content during move, resize, and rotate.
+- Full-page PDF background images are excluded from object manipulation so
+  annotations cannot be detached from the imported page.
+
+### Changed
+
+- Image resize and rotation preserve aspect ratio and use the image center as
+  the rotation pivot.
+
 ## [0.15.5] - 2026-12-11
 
 ### Added
