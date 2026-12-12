@@ -31,6 +31,7 @@ import androidx.ink.brush.Brush
 import androidx.ink.brush.StockBrushes
 import androidx.ink.rendering.android.canvas.CanvasStrokeRenderer
 import androidx.ink.strokes.Stroke
+import dev.mnote.app.plot.stalePlotIds
 import dev.mnote.app.render.PageContentRenderer
 import dev.mnote.app.ui.editor.BRUSH_EPSILON_PT
 import dev.mnote.app.ui.editor.DrawingTool
@@ -251,6 +252,7 @@ internal fun InkPage(
                 PlotBlockInteraction.EDIT
             },
             drawContent = false,
+            stalePlotIds = page.stalePlotIds(),
             onPreviewIdChanged = { plotPreviewId = it }
         )
 

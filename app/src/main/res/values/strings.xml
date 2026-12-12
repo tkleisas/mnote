@@ -122,6 +122,7 @@
     <string name="image_resize">Resize image</string>
     <string name="image_rotate">Rotate image</string>
     <string name="image_reset_rotation">Reset image rotation</string>
+    <string name="math_plot_action">Plot</string>
     <string name="math_delete">Delete math block</string>
     <string name="math_render_error">Could not render this formula. Check the LaTeX and try again.</string>
     <string name="math_editor_visual">Visual</string>

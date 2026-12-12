@@ -40,6 +40,26 @@ class MathBlockDialogTest {
     }
 
     @Test
+    fun plotActionIsAvailableForAnEditedFormula() {
+        var plotted = false
+        composeTestRule.setContent {
+            MathBlockDialog(
+                initialLatex = "x^2",
+                editing = true,
+                initialMode = MathEditorMode.VISUAL,
+                recognitionService = FakeRecognitionService,
+                onConfirm = {},
+                onDelete = {},
+                onDismiss = {},
+                onPlot = { plotted = true }
+            )
+        }
+
+        composeTestRule.onNodeWithTag("math-plot").performClick()
+        composeTestRule.runOnIdle { assert(plotted) }
+    }
+
+    @Test
     fun paletteInsertionReachesTheHiddenMathInput() {
         composeTestRule.setContent {
             MathBlockDialog(

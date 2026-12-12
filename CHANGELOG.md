@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.20.0-beta3] - 2026-12-12
+
+### Added
+
+- Edited formula blocks expose a **Plot** action. Common LaTeX constructs are
+  normalized into a plot expression, and the resulting plot records its source
+  formula and source revision.
+- Plots linked to a changed or missing source formula show a stale badge.
+- Plot-from-formula creation is undoable and uses the existing plot object
+  lifecycle.
+
+### Changed
+
+- The plot style panel includes front/back z-order controls and camera reset.
+
 ## [0.20.0-beta2] - 2026-12-11
 
 ### Added

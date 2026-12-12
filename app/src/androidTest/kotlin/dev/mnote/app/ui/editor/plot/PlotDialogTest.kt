@@ -47,6 +47,28 @@ class PlotDialogTest {
     }
 
     @Test
+    fun linksTheInsertedPlotToItsSourceFormula() {
+        var inserted: NewPlotBlock? = null
+        val sourceId = dev.mnote.core.model.ItemId("source-math")
+        composeTestRule.setContent {
+            PlotDialog(
+                page = page,
+                onConfirm = { inserted = it },
+                onDismiss = {},
+                initialExpression = "x^2",
+                sourceMathId = sourceId,
+                sourceRevision = "x^2"
+            )
+        }
+
+        composeTestRule.onNodeWithTag("plot-insert").performClick()
+        composeTestRule.runOnIdle {
+            assertEquals(sourceId, inserted?.sourceMathId)
+            assertEquals("x^2", inserted?.sourceRevision)
+        }
+    }
+
+    @Test
     fun switchingTo3dInsertsASurface() {
         var inserted: NewPlotBlock? = null
         composeTestRule.setContent {

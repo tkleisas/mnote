@@ -42,9 +42,18 @@ import java.time.Instant
 private enum class PlotMode { CURVE_2D, SURFACE_3D }
 
 @Composable
-internal fun PlotDialog(page: Page, onConfirm: (NewPlotBlock) -> Unit, onDismiss: () -> Unit) {
+internal fun PlotDialog(
+    page: Page,
+    onConfirm: (NewPlotBlock) -> Unit,
+    onDismiss: () -> Unit,
+    initialExpression: String? = null,
+    sourceMathId: ItemId? = null,
+    sourceRevision: String? = null
+) {
     var mode by rememberSaveable { mutableStateOf(PlotMode.CURVE_2D) }
-    var expression by rememberSaveable { mutableStateOf("sin(x)") }
+    var expression by rememberSaveable(initialExpression) {
+        mutableStateOf(initialExpression ?: "sin(x)")
+    }
     var xMin by rememberSaveable { mutableStateOf("-5") }
     var xMax by rememberSaveable { mutableStateOf("5") }
     var yMin by rememberSaveable { mutableStateOf("-5") }
@@ -187,7 +196,9 @@ internal fun PlotDialog(page: Page, onConfirm: (NewPlotBlock) -> Unit, onDismiss
                             width = width,
                             height = height,
                             spec = confirmedSpec,
-                            style = style
+                            style = style,
+                            sourceMathId = sourceMathId,
+                            sourceRevision = sourceRevision
                         )
                     )
                 },

@@ -85,7 +85,8 @@ fun MathBlockDialog(
     recognitionService: MathRecognitionService,
     onConfirm: (MathBlockDraft) -> Unit,
     onDelete: (() -> Unit)?,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    onPlot: (() -> Unit)? = null
 ) {
     var mode by rememberSaveable(initialMode) {
         mutableStateOf(
@@ -340,6 +341,7 @@ fun MathBlockDialog(
                             cursor = newCursor
                         },
                         onShowSource = { switchMode(MathEditorMode.LATEX) },
+                        onPlot = onPlot,
                         onConfirm = ::submit,
                         onDelete = onDelete,
                         onDismiss = onDismiss,
@@ -394,6 +396,7 @@ fun MathBlockDialog(
                             cursor = newCursor
                         },
                         onShowSource = { switchMode(MathEditorMode.LATEX) },
+                        onPlot = onPlot,
                         onConfirm = ::submit,
                         onDelete = onDelete,
                         onDismiss = onDismiss,
@@ -443,6 +446,7 @@ private fun MathEditorPanel(
     onConfirm: () -> Unit,
     onDelete: (() -> Unit)?,
     onDismiss: () -> Unit,
+    onPlot: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val shape = if (landscape) {
@@ -536,7 +540,8 @@ private fun MathEditorPanel(
                 latex = latex,
                 onConfirm = onConfirm,
                 onDelete = onDelete,
-                onDismiss = onDismiss
+                onDismiss = onDismiss,
+                onPlot = onPlot
             )
         }
     }
@@ -591,7 +596,8 @@ private fun MathEditorActions(
     latex: String,
     onConfirm: () -> Unit,
     onDelete: (() -> Unit)?,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    onPlot: (() -> Unit)? = null
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -603,6 +609,15 @@ private fun MathEditorActions(
                 enabled = !exporting
             ) {
                 Text(stringResource(R.string.math_delete))
+            }
+        }
+        if (onPlot != null) {
+            TextButton(
+                onClick = onPlot,
+                enabled = !exporting,
+                modifier = Modifier.testTag("math-plot")
+            ) {
+                Text(stringResource(R.string.math_plot_action))
             }
         }
         Spacer(modifier = Modifier.weight(1f))

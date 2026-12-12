@@ -78,7 +78,8 @@ internal fun MathBlockHost(
     initialMode: MathEditorMode,
     recognitionService: MathRecognitionService,
     viewModel: EditorViewModel,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    onPlot: (MathBlock) -> Unit = {}
 ) {
     if (!show || page == null) return
     MathBlockDialog(
@@ -100,7 +101,8 @@ internal fun MathBlockHost(
                 onDismiss()
             }
         },
-        onDismiss = onDismiss
+        onDismiss = onDismiss,
+        onPlot = editing?.let { block -> { onPlot(block) } }
     )
 }
 

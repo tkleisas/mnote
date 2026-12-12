@@ -122,6 +122,7 @@
     <string name="image_resize">Αλλαγή μεγέθους εικόνας</string>
     <string name="image_rotate">Περιστροφή εικόνας</string>
     <string name="image_reset_rotation">Μηδενισμός περιστροφής εικόνας</string>
+    <string name="math_plot_action">Γράφημα</string>
     <string name="math_delete">Διαγραφή μαθηματικού μπλοκ</string>
     <string name="math_render_error">Δεν ήταν δυνατή η απόδοση του τύπου. Ελέγξτε το LaTeX και δοκιμάστε ξανά.</string>
     <string name="math_editor_visual">Οπτικός</string>

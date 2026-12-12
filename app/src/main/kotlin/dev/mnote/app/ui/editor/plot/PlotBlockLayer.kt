@@ -69,6 +69,7 @@ internal fun PlotBlockLayer(
     interactive: Boolean,
     interaction: PlotBlockInteraction = PlotBlockInteraction.EDIT,
     drawContent: Boolean = true,
+    stalePlotIds: Set<ItemId> = emptySet(),
     onPreviewIdChanged: (ItemId?) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
@@ -82,6 +83,7 @@ internal fun PlotBlockLayer(
                 interactive = interactive,
                 interaction = interaction,
                 drawContent = drawContent,
+                stale = plot.id in stalePlotIds,
                 selected = plot.id == selectedId,
                 onSelect = { selectedId = plot.id },
                 onPreviewIdChanged = onPreviewIdChanged
@@ -119,6 +121,7 @@ private fun PlotBlockBox(
     interactive: Boolean,
     interaction: PlotBlockInteraction,
     drawContent: Boolean,
+    stale: Boolean,
     selected: Boolean,
     onSelect: () -> Unit,
     onPreviewIdChanged: (ItemId?) -> Unit
@@ -228,7 +231,8 @@ private fun PlotBlockBox(
                             height = displayHeight,
                             rotationDegrees = displayRotation
                         ),
-                        scale = pageScale
+                        scale = pageScale,
+                        stale = stale
                     )
                 }
             }

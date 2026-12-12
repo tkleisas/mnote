@@ -44,6 +44,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.mnote.app.R
 import dev.mnote.app.export.NotebookPdfExporter
 import dev.mnote.app.export.PagePngExporter
+import dev.mnote.app.plot.LatexPlotNormalizer
 import dev.mnote.app.recognition.MathRecognitionService
 import dev.mnote.app.recognition.RecognitionSampleRecorder
 import dev.mnote.app.settings.ChromePreferences
@@ -125,6 +126,9 @@ private fun EditorScreenContent(
     var showNotes by rememberSaveable { mutableStateOf(false) }
     var showMath by rememberSaveable { mutableStateOf(false) }
     var showPlot by rememberSaveable { mutableStateOf(false) }
+    var plotInitialExpression by rememberSaveable { mutableStateOf<String?>(null) }
+    var plotSourceMathId by rememberSaveable { mutableStateOf<String?>(null) }
+    var plotSourceRevision by rememberSaveable { mutableStateOf<String?>(null) }
     var editingPlotId by rememberSaveable { mutableStateOf<String?>(null) }
     var editingMathId by rememberSaveable { mutableStateOf<String?>(null) }
     val editingMath = editingMathId?.let { id ->
@@ -172,7 +176,12 @@ private fun EditorScreenContent(
                     editingMathId = null
                     showMath = true
                 },
-                onPlot = { showPlot = true },
+                onPlot = {
+                    plotInitialExpression = null
+                    plotSourceMathId = null
+                    plotSourceRevision = null
+                    showPlot = true
+                },
                 onPresent = { showPresentation = true },
                 onExport = { exportLauncher.launch(suggestedPdfName(state.notebookTitle)) },
                 onExportPng = { pngLauncher.launch(suggestedPngName(state.notebookTitle)) },
@@ -248,6 +257,16 @@ private fun EditorScreenContent(
         onDismiss = {
             showMath = false
             editingMathId = null
+        },
+        onPlot = { block ->
+            plotInitialExpression = runCatching {
+                LatexPlotNormalizer.normalize(block.latex)
+            }.getOrElse { block.latex }
+            plotSourceMathId = block.id.value
+            plotSourceRevision = block.latex
+            showMath = false
+            editingMathId = null
+            showPlot = true
         }
     )
 
@@ -274,8 +293,19 @@ private fun EditorScreenContent(
                 onConfirm = {
                     viewModel.insertPlot(it)
                     showPlot = false
+                    plotInitialExpression = null
+                    plotSourceMathId = null
+                    plotSourceRevision = null
                 },
-                onDismiss = { showPlot = false }
+                onDismiss = {
+                    showPlot = false
+                    plotInitialExpression = null
+                    plotSourceMathId = null
+                    plotSourceRevision = null
+                },
+                initialExpression = plotInitialExpression,
+                sourceMathId = plotSourceMathId?.let { dev.mnote.core.model.ItemId(it) },
+                sourceRevision = plotSourceRevision
             )
         }
     }

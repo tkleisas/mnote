@@ -38,7 +38,7 @@ object PlotRenderer {
         textAlign = Paint.Align.CENTER
     }
 
-    fun draw(canvas: Canvas, block: PlotBlock, scale: Float) {
+    fun draw(canvas: Canvas, block: PlotBlock, scale: Float, stale: Boolean = false) {
         canvas.save()
         canvas.translate(
             (block.x + block.width / 2f) * scale,
@@ -54,6 +54,9 @@ object PlotRenderer {
         when (val spec = block.spec) {
             is PlotSpec.Curve2D -> drawCurve2D(canvas, block, spec)
             is PlotSpec.Surface3D -> drawSurface3D(canvas, block, spec)
+        }
+        if (stale) {
+            drawStaleBadge(canvas, block)
         }
         canvas.restore()
     }
@@ -122,6 +125,25 @@ object PlotRenderer {
         if (block.style.showAxes) {
             drawAxisLabels(canvas, block, spec, left, top, right, bottom, safeYMin, safeYMax)
         }
+    }
+
+    private fun drawStaleBadge(canvas: Canvas, block: PlotBlock) {
+        stroke.pathEffect = DashPathEffect(floatArrayOf(6f, 5f), 0f)
+        stroke.strokeWidth = 1.5f
+        stroke.alpha = 255
+        stroke.color = STALE_COLOR
+        canvas.drawRect(1f, 1f, block.width - 1f, block.height - 1f, stroke)
+        stroke.pathEffect = null
+        val radius = 7f
+        val centerX = block.width - radius - 3f
+        val centerY = radius + 3f
+        fill.color = STALE_COLOR
+        fill.alpha = 255
+        canvas.drawCircle(centerX, centerY, radius, fill)
+        text.color = android.graphics.Color.WHITE
+        text.textSize = 9f
+        text.textAlign = Paint.Align.CENTER
+        canvas.drawText("!", centerX, centerY + 3f, text)
     }
 
     private fun drawFrame(canvas: Canvas, block: PlotBlock, left: Float, top: Float, right: Float, bottom: Float) {
@@ -304,4 +326,5 @@ object PlotRenderer {
     private data class SurfaceCell(val points: List<Triple<Float, Float, Double>>, val depth: Double)
 
     private const val GRID_STEPS = 4
+    private const val STALE_COLOR = 0xFFEF6C00.toInt()
 }
