@@ -447,7 +447,7 @@ remaining object kinds still use their own overlays.
 - [ ] Undoable math deletion in mixed lasso deletions (reveal/re-hide source).
 - [ ] Atomic repository transaction for mixed-kind transforms.
 - [ ] Extract common move/resize/rotate handles and hit-testing for all object kinds.
-- [ ] Mixed-selection resize and uniform group scaling.
+- [x] Mixed-selection resize and uniform group scaling.
 - [ ] Math and image resizing/rotation through the same pointer overlay.
 - [ ] Consistent z-order and transform behavior.
 - [ ] Accessibility and gesture-arbitration tests.

@@ -14,10 +14,12 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.drag
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -41,6 +43,7 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
@@ -70,6 +73,8 @@ private const val DASH_OFF = 8f
 private const val ROTATION_HANDLE_MARGIN_DP = 28f
 private const val ROTATION_HANDLE_RADIUS_DP = 8f
 private const val ROTATION_HANDLE_HIT_RADIUS_DP = 22f
+private const val MIN_GROUP_SCALE = 0.05f
+private const val MAX_GROUP_SCALE = 20f
 
 @Suppress("LongMethod")
 @Composable
@@ -149,6 +154,7 @@ internal fun LassoOverlay(
                     ?.mapNotNull { id -> plots.firstOrNull { it.id == id } }
                     .orEmpty(),
                 rotationDegrees = state.rotationDegrees,
+                scale = state.scale,
                 showMeasurements = showMeasurements
             )
         }
@@ -163,7 +169,7 @@ internal fun LassoOverlay(
                 tonalElevation = 4.dp,
                 shadowElevation = 8.dp
             ) {
-                Row {
+                Row(modifier = Modifier.horizontalScroll(rememberScrollState())) {
                     if (!selection.hasNonInkObjects) {
                         if (selection.indices.size == 1) {
                             TextButton(
@@ -279,6 +285,38 @@ private fun Modifier.lassoGestures(
                     actions.onTransform(active, 0f, 0f, rotation)
                 } else {
                     actions.onRotationChange(0f)
+                }
+                down.consume()
+                return@awaitEachGesture
+            }
+        }
+        if (active != null && !active.isEmpty) {
+            val center = Point(active.bounds.centerX, active.bounds.centerY)
+            val resizeHandle = Point(active.bounds.right, active.bounds.bottom)
+            if (distance(downPage, resizeHandle) <= rotationHitRadiusPage) {
+                val startDistance = kotlin.math.hypot(
+                    downPage.x - center.x,
+                    downPage.y - center.y
+                ).coerceAtLeast(0.001f)
+                var scaleValue = 1f
+                drag(down.id) { change ->
+                    val point = Point(
+                        x = change.position.x / pageScale,
+                        y = change.position.y / pageScale
+                    )
+                    val currentDistance = kotlin.math.hypot(
+                        point.x - center.x,
+                        point.y - center.y
+                    )
+                    scaleValue = (currentDistance / startDistance)
+                        .coerceIn(MIN_GROUP_SCALE, MAX_GROUP_SCALE)
+                    actions.onScaleChange(scaleValue)
+                    change.consume()
+                }
+                if (scaleValue != 1f) {
+                    actions.onScale(active, scaleValue)
+                } else {
+                    actions.onScaleChange(1f)
                 }
                 down.consume()
                 return@awaitEachGesture
@@ -442,6 +480,7 @@ private fun DrawScope.drawLassoInteraction(
     selectedShapes: List<GeometryShape>,
     selectedPlots: List<PlotBlock>,
     rotationDegrees: Float,
+    scale: Float,
     showMeasurements: Boolean
 ) {
     if (lassoPath.size > 1) {
@@ -465,6 +504,7 @@ private fun DrawScope.drawLassoInteraction(
             selectedShapes = selectedShapes,
             selectedPlots = selectedPlots,
             rotationDegrees = rotationDegrees,
+            scale = scale,
             showMeasurements = showMeasurements
         )
     }
@@ -481,23 +521,27 @@ private fun DrawScope.drawSelection(
     selectedShapes: List<GeometryShape>,
     selectedPlots: List<PlotBlock>,
     rotationDegrees: Float,
+    scale: Float,
     showMeasurements: Boolean
 ) {
     val offsetX = dragOffset.x * pageScale
     val offsetY = dragOffset.y * pageScale
-    val left = selection.bounds.left * pageScale + offsetX
-    val top = selection.bounds.top * pageScale + offsetY
-    val width = (selection.bounds.right - selection.bounds.left) * pageScale
-    val height = (selection.bounds.bottom - selection.bounds.top) * pageScale
     val center = Offset(
         x = selection.bounds.centerX * pageScale + offsetX,
         y = selection.bounds.centerY * pageScale + offsetY
     )
-    if (dragOffset != Offset.Zero || rotationDegrees != 0f) {
+    val baseWidth = (selection.bounds.right - selection.bounds.left) * pageScale
+    val baseHeight = (selection.bounds.bottom - selection.bounds.top) * pageScale
+    val width = baseWidth * scale
+    val height = baseHeight * scale
+    val left = center.x - width / 2f
+    val top = center.y - height / 2f
+    if (dragOffset != Offset.Zero || rotationDegrees != 0f || scale != 1f) {
         drawObjectPreview(
             center = center,
             dragOffset = dragOffset,
             rotationDegrees = rotationDegrees,
+            scale = scale,
             pageScale = pageScale,
             mathBlocks = selectedMath,
             images = selectedImages,
@@ -512,8 +556,10 @@ private fun DrawScope.drawSelection(
             topLeft = Offset(left, top),
             size = Size(width, height)
         )
-        selectedStrokes.forEach { stroke ->
-            drawSelectedStroke(stroke, accent, offsetX, offsetY, pageScale)
+        scale(scale, scale, center) {
+            selectedStrokes.forEach { stroke ->
+                drawSelectedStroke(stroke, accent, offsetX, offsetY, pageScale)
+            }
         }
         drawRect(
             color = accent,
@@ -529,6 +575,7 @@ private fun DrawScope.drawSelection(
         drawSelectionHandles(accent, left, top, width, height)
         if (!selection.isEmpty) {
             drawRotationHandle(accent, left, top, width)
+            drawResizeHandle(accent, Offset(left + width, top + height))
         }
     }
 }
@@ -589,6 +636,12 @@ private fun DrawScope.drawRotationHandle(accent: Color, left: Float, top: Float,
     )
 }
 
+private fun DrawScope.drawResizeHandle(accent: Color, center: Offset) {
+    val radius = 7.dp.toPx()
+    drawCircle(color = accent, radius = radius, center = center)
+    drawCircle(color = Color.White, radius = radius * 0.45f, center = center)
+}
+
 private fun DrawScope.drawSelectionHandles(accent: Color, left: Float, top: Float, width: Float, height: Float) {
     val handleRadius = 5.dp.toPx()
     listOf(
@@ -611,6 +664,7 @@ private fun DrawScope.drawObjectPreview(
     center: Offset,
     dragOffset: Offset,
     rotationDegrees: Float,
+    scale: Float,
     pageScale: Float,
     mathBlocks: List<MathBlock>,
     images: List<ImageBlock>,
@@ -621,8 +675,11 @@ private fun DrawScope.drawObjectPreview(
     if (mathBlocks.isEmpty() && images.isEmpty() && shapes.isEmpty() && plots.isEmpty()) return
     val canvas = drawContext.canvas.nativeCanvas
     canvas.save()
-    canvas.rotate(rotationDegrees, center.x, center.y)
     canvas.translate(dragOffset.x * pageScale, dragOffset.y * pageScale)
+    canvas.translate(center.x, center.y)
+    canvas.rotate(rotationDegrees)
+    canvas.scale(scale, scale)
+    canvas.translate(-center.x, -center.y)
     images.forEach { image ->
         ImageBlockRenderer.draw(canvas, listOf(image), pageScale)
     }

@@ -22,14 +22,17 @@ internal data class LassoSelection(
 internal data class LassoState(
     val selection: LassoSelection? = null,
     val dragOffset: Offset = Offset.Zero,
-    val rotationDegrees: Float = 0f
+    val rotationDegrees: Float = 0f,
+    val scale: Float = 1f
 )
 
 internal data class LassoActions(
     val onSelectionChange: (LassoSelection?) -> Unit,
     val onDragOffsetChange: (Offset) -> Unit,
     val onRotationChange: (Float) -> Unit = {},
+    val onScaleChange: (Float) -> Unit = {},
     val onTransform: (LassoSelection, Float, Float, Float) -> Unit = { _, _, _, _ -> },
+    val onScale: (LassoSelection, Float) -> Unit = { _, _ -> },
     val onDuplicate: (Set<Int>) -> Unit = {},
     val onRecognize: (Int) -> Unit = {},
     val onRecognizeFormula: (Set<Int>) -> Unit = {},

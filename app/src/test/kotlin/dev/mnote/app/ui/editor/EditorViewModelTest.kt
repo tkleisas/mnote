@@ -1,3 +1,5 @@
+@file:Suppress("LargeClass")
+
 package dev.mnote.app.ui.editor
 
 import android.graphics.Color
@@ -525,6 +527,92 @@ class EditorViewModelTest {
         assertEquals(0, viewModel.state.value.page?.plots?.first { it.id == plotId }?.z)
         viewModel.reorderPlot(plotId, toFront = false)
         assertEquals(0, viewModel.state.value.page?.plots?.first { it.id == plotId }?.z)
+    }
+
+    @Suppress("LongMethod")
+    @Test
+    fun `mixed selection uniform scaling is applied and undone`() = runTest {
+        val repository = FakeNotebookRepository()
+        val now = Instant.EPOCH
+        val notebook = Notebook(
+            id = NotebookId("scale-notebook"),
+            title = "Scale",
+            pageSpec = PageSpec.A4_PORTRAIT,
+            defaultTemplate = PageTemplate.BLANK,
+            createdAt = now,
+            updatedAt = now
+        )
+        val math = dev.mnote.core.model.MathBlock(
+            id = ItemId("scale-math"),
+            z = 0,
+            x = 40f,
+            y = 40f,
+            width = 40f,
+            height = 20f,
+            latex = "x",
+            svg = "<svg width=\"40\" height=\"20\"></svg>",
+            svgWidth = 40f,
+            svgHeight = 20f,
+            createdAt = now
+        )
+        val image = ImageBlock(
+            id = ItemId("scale-image"),
+            z = 1,
+            x = 120f,
+            y = 100f,
+            width = 40f,
+            height = 20f,
+            png = byteArrayOf(1, 2, 3),
+            createdAt = now
+        )
+        val shape = dev.mnote.core.model.GeometryShape(
+            id = ItemId("scale-shape"),
+            z = 2,
+            kind = GeometryKind.RECTANGLE,
+            points = listOf(ShapePoint(20f, 20f), ShapePoint(40f, 40f)),
+            style = GeometryStyle(strokeColorArgb = 0xFF000000.toInt(), strokeWidthPt = 2f),
+            createdAt = now
+        )
+        val page = Page(
+            id = PageId("scale-page"),
+            notebookId = notebook.id,
+            position = 0,
+            spec = PageSpec.A4_PORTRAIT,
+            background = PageTemplate.BLANK,
+            notes = "",
+            inkStrokes = emptyList(),
+            mathBlocks = listOf(math),
+            images = listOf(image),
+            shapes = listOf(shape)
+        )
+        val imported = repository.importNotebook(NotebookArchive(notebook, listOf(page)))
+        val viewModel = EditorViewModel(imported.notebook.id, repository)
+        val loaded = requireNotNull(viewModel.state.value.page)
+        val selection = LassoSelection(
+            indices = emptySet(),
+            bounds = PageBounds(0f, 0f, 200f, 200f),
+            mathIds = setOf(loaded.mathBlocks.single().id),
+            imageIds = setOf(loaded.images.single().id),
+            shapeIds = setOf(loaded.shapes.single().id)
+        )
+
+        viewModel.scaleSelection(selection, 2f)
+
+        val scaled = requireNotNull(viewModel.state.value.page)
+        assertEquals(80f, scaled.mathBlocks.single().width, 0.01f)
+        assertEquals(40f, scaled.mathBlocks.single().height, 0.01f)
+        assertEquals(80f, scaled.images.single().width, 0.01f)
+        assertEquals(40f, scaled.images.single().height, 0.01f)
+        assertEquals(-20f, scaled.mathBlocks.single().x, 0.01f)
+        assertEquals(140f, scaled.images.single().x, 0.01f)
+        assertEquals(-60f, scaled.shapes.single().points.first().x, 0.01f)
+        assertEquals(-20f, scaled.shapes.single().points.last().x, 0.01f)
+
+        viewModel.undo()
+        val restored = requireNotNull(viewModel.state.value.page)
+        assertEquals(40f, restored.mathBlocks.single().width, 0.01f)
+        assertEquals(40f, restored.images.single().width, 0.01f)
+        assertEquals(20f, restored.shapes.single().points.first().x, 0.01f)
     }
 
     @Suppress("LongMethod")

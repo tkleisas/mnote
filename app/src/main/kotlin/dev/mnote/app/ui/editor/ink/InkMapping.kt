@@ -156,7 +156,8 @@ internal fun transformEncodedInputAroundPoint(
     centerY: Float,
     degrees: Float,
     dx: Float,
-    dy: Float
+    dy: Float,
+    scale: Float = 1f
 ): ByteArray? = runCatching {
     val radians = Math.toRadians(degrees.toDouble())
     val cos = kotlin.math.cos(radians).toFloat()
@@ -165,8 +166,8 @@ internal fun transformEncodedInputAroundPoint(
     val transformed = MutableStrokeInputBatch()
     for (index in 0 until batch.size) {
         val point = batch[index]
-        val localX = point.x - centerX
-        val localY = point.y - centerY
+        val localX = (point.x - centerX) * scale
+        val localY = (point.y - centerY) * scale
         transformed.add(
             point.toolType,
             centerX + localX * cos - localY * sin + dx,
@@ -183,19 +184,27 @@ internal fun transformEncodedInputAroundPoint(
     output.toByteArray()
 }.getOrNull()
 
-internal fun Stroke.transformed(centerX: Float, centerY: Float, degrees: Float, dx: Float, dy: Float): Stroke? =
-    runCatching {
-        val transformedInput = transformEncodedInputAroundPoint(
-            encodedInput(),
-            centerX,
-            centerY,
-            degrees,
-            dx,
-            dy
-        ) ?: return null
-        val inputs = StrokeInputBatch.decode(ByteArrayInputStream(transformedInput))
-        Stroke(brush = brush, inputs = inputs)
-    }.getOrNull()
+@Suppress("LongParameterList")
+internal fun Stroke.transformed(
+    centerX: Float,
+    centerY: Float,
+    degrees: Float,
+    dx: Float,
+    dy: Float,
+    scale: Float = 1f
+): Stroke? = runCatching {
+    val transformedInput = transformEncodedInputAroundPoint(
+        encodedInput(),
+        centerX,
+        centerY,
+        degrees,
+        dx,
+        dy,
+        scale
+    ) ?: return null
+    val inputs = StrokeInputBatch.decode(ByteArrayInputStream(transformedInput))
+    Stroke(brush = brush, inputs = inputs)
+}.getOrNull()
 
 internal fun Stroke.rotated(centerX: Float, centerY: Float, degrees: Float): Stroke? = runCatching {
     val rotatedInput = rotateEncodedInput(encodedInput(), centerX, centerY, degrees)

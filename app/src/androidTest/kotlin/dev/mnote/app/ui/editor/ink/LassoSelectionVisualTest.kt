@@ -396,6 +396,74 @@ class LassoSelectionVisualTest {
     }
 
     @Test
+    fun lassoResizeHandlePreviewsAndCommitsUniformScale() {
+        val image = ImageBlock(
+            id = ItemId("scale-image"),
+            z = 0,
+            x = 20f,
+            y = 220f,
+            width = 160f,
+            height = 80f,
+            png = solidPng(),
+            createdAt = Instant.EPOCH
+        )
+        val selection = LassoSelection(
+            indices = emptySet(),
+            bounds = PageBounds(20f, 220f, 180f, 300f),
+            imageIds = setOf(image.id)
+        )
+        val state = mutableStateOf(LassoState(selection = selection))
+        var committedScale = 0f
+        composeTestRule.setContent {
+            Box(
+                modifier = Modifier
+                    .size(width = 600.dp, height = 400.dp)
+                    .background(Color.White)
+                    .testTag("lasso")
+            ) {
+                LassoOverlay(
+                    pageScale = 1f,
+                    strokes = remember { mutableStateListOf() },
+                    selectableCount = 0,
+                    images = listOf(image),
+                    state = state.value,
+                    actions = LassoActions(
+                        onSelectionChange = {},
+                        onDragOffsetChange = {},
+                        onScaleChange = { state.value = state.value.copy(scale = it) },
+                        onTransform = { _, _, _, _ -> },
+                        onDuplicate = {},
+                        onRecognize = {},
+                        onRecognizeFormula = {},
+                        onDelete = { _ -> },
+                        onScale = { _, scale ->
+                            committedScale = scale
+                            state.value = LassoState()
+                        }
+                    )
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithTag("lasso").performTouchInput {
+            down(Offset(180f, 300f))
+            moveBy(Offset(80f, 40f))
+        }
+        composeTestRule.waitForIdle()
+        assertTrue(
+            "Uniform scaling must preview while the pointer is down",
+            state.value.scale > 1f
+        )
+        composeTestRule.onNodeWithTag("lasso").performTouchInput { up() }
+        composeTestRule.runOnIdle {
+            assertTrue(
+                "Releasing the pointer must commit the uniform scale",
+                committedScale > 1f
+            )
+        }
+    }
+
+    @Test
     fun groupOverlayDrillsIntoAMemberAndClearsOnOutsideTap() {
         val image = ImageBlock(
             id = ItemId("drill-image"),

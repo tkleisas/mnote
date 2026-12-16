@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.20.0-beta7] - 2026-12-16
+
+### Added
+
+- Lasso and group selection frames now have a corner resize handle for uniform
+  scaling around the selection center with live preview.
+- Uniform scaling transforms ink, formulas and hidden source ink, images, plots,
+  and geometry as one undoable edit.
+- Selection action bars scroll horizontally instead of wrapping into tall
+  overlays that can cover the page.
+
 ## [0.20.0-beta6] - 2026-12-16
 
 ### Added

@@ -1311,18 +1311,32 @@ class EditorViewModel(
         }
     }
 
+    internal fun scaleSelection(selection: LassoSelection, scale: Float) {
+        transformSelection(selection, dx = 0f, dy = 0f, degrees = 0f, scale = scale)
+    }
+
     @Suppress("LongMethod", "CyclomaticComplexMethod", "ReturnCount", "ComplexCondition")
-    internal fun transformSelection(selection: LassoSelection, dx: Float, dy: Float, degrees: Float) {
-        if (selection.isEmpty || (dx == 0f && dy == 0f && degrees == 0f)) return
+    internal fun transformSelection(
+        selection: LassoSelection,
+        dx: Float,
+        dy: Float,
+        degrees: Float,
+        scale: Float = 1f
+    ) {
+        if (selection.isEmpty ||
+            (dx == 0f && dy == 0f && degrees == 0f && scale == 1f)
+        ) {
+            return
+        }
         val page = _state.value.page ?: return
         val centerX = selection.bounds.centerX
         val centerY = selection.bounds.centerY
-        val clampedDx = if (degrees == 0f) {
+        val clampedDx = if (degrees == 0f && scale == 1f) {
             dx.coerceIn(-selection.bounds.left, page.spec.widthPt - selection.bounds.right)
         } else {
             dx
         }
-        val clampedDy = if (degrees == 0f) {
+        val clampedDy = if (degrees == 0f && scale == 1f) {
             dy.coerceIn(-selection.bounds.top, page.spec.heightPt - selection.bounds.bottom)
         } else {
             dy
@@ -1337,7 +1351,8 @@ class EditorViewModel(
                     centerY,
                     degrees,
                     clampedDx,
-                    clampedDy
+                    clampedDy,
+                    scale
                 ) ?: stroke.input
             )
         }
@@ -1351,18 +1366,24 @@ class EditorViewModel(
                 blockCenterY,
                 centerX,
                 centerY,
-                degrees
+                degrees,
+                scale
             ) + clampedDx
             val newCenterY = rotateY(
                 blockCenterX,
                 blockCenterY,
                 centerX,
                 centerY,
-                degrees
+                degrees,
+                scale
             ) + clampedDy
+            val newWidth = block.width * scale
+            val newHeight = block.height * scale
             val after = block.copy(
-                x = newCenterX - block.width / 2f,
-                y = newCenterY - block.height / 2f,
+                x = newCenterX - newWidth / 2f,
+                y = newCenterY - newHeight / 2f,
+                width = newWidth,
+                height = newHeight,
                 rotationDegrees = normalizeDegrees(block.rotationDegrees + degrees)
             )
             val sourcesAfter = sourcesBefore.map { stroke ->
@@ -1373,7 +1394,8 @@ class EditorViewModel(
                         centerY,
                         degrees,
                         clampedDx,
-                        clampedDy
+                        clampedDy,
+                        scale
                     ) ?: stroke.input
                 )
             }
@@ -1383,11 +1405,15 @@ class EditorViewModel(
         val imagesAfter = imagesBefore.map { image ->
             val imageCenterX = image.x + image.width / 2f
             val imageCenterY = image.y + image.height / 2f
-            val newCenterX = rotateX(imageCenterX, imageCenterY, centerX, centerY, degrees) + clampedDx
-            val newCenterY = rotateY(imageCenterX, imageCenterY, centerX, centerY, degrees) + clampedDy
+            val newCenterX = rotateX(imageCenterX, imageCenterY, centerX, centerY, degrees, scale) + clampedDx
+            val newCenterY = rotateY(imageCenterX, imageCenterY, centerX, centerY, degrees, scale) + clampedDy
+            val newWidth = image.width * scale
+            val newHeight = image.height * scale
             image.copy(
-                x = newCenterX - image.width / 2f,
-                y = newCenterY - image.height / 2f,
+                x = newCenterX - newWidth / 2f,
+                y = newCenterY - newHeight / 2f,
+                width = newWidth,
+                height = newHeight,
                 rotationDegrees = normalizeDegrees(image.rotationDegrees + degrees)
             )
         }
@@ -1395,11 +1421,15 @@ class EditorViewModel(
         val plotsAfter = plotsBefore.map { plot ->
             val plotCenterX = plot.x + plot.width / 2f
             val plotCenterY = plot.y + plot.height / 2f
-            val newCenterX = rotateX(plotCenterX, plotCenterY, centerX, centerY, degrees) + clampedDx
-            val newCenterY = rotateY(plotCenterX, plotCenterY, centerX, centerY, degrees) + clampedDy
+            val newCenterX = rotateX(plotCenterX, plotCenterY, centerX, centerY, degrees, scale) + clampedDx
+            val newCenterY = rotateY(plotCenterX, plotCenterY, centerX, centerY, degrees, scale) + clampedDy
+            val newWidth = plot.width * scale
+            val newHeight = plot.height * scale
             plot.copy(
-                x = newCenterX - plot.width / 2f,
-                y = newCenterY - plot.height / 2f,
+                x = newCenterX - newWidth / 2f,
+                y = newCenterY - newHeight / 2f,
+                width = newWidth,
+                height = newHeight,
                 rotationDegrees = normalizeDegrees(plot.rotationDegrees + degrees)
             )
         }
@@ -1408,8 +1438,8 @@ class EditorViewModel(
             shape.copy(
                 points = shape.points.map { point ->
                     dev.mnote.core.model.ShapePoint(
-                        x = rotateX(point.x, point.y, centerX, centerY, degrees) + clampedDx,
-                        y = rotateY(point.x, point.y, centerX, centerY, degrees) + clampedDy
+                        x = rotateX(point.x, point.y, centerX, centerY, degrees, scale) + clampedDx,
+                        y = rotateY(point.x, point.y, centerX, centerY, degrees, scale) + clampedDy
                     )
                 }
             )
@@ -1632,17 +1662,17 @@ class EditorViewModel(
         val sourcesAfter: List<InkStroke>
     )
 
-    private fun rotateX(x: Float, y: Float, centerX: Float, centerY: Float, degrees: Float): Float {
+    private fun rotateX(x: Float, y: Float, centerX: Float, centerY: Float, degrees: Float, scale: Float = 1f): Float {
         val radians = Math.toRadians(degrees.toDouble())
-        val dx = x - centerX
-        val dy = y - centerY
+        val dx = (x - centerX) * scale
+        val dy = (y - centerY) * scale
         return centerX + (dx * kotlin.math.cos(radians) - dy * kotlin.math.sin(radians)).toFloat()
     }
 
-    private fun rotateY(x: Float, y: Float, centerX: Float, centerY: Float, degrees: Float): Float {
+    private fun rotateY(x: Float, y: Float, centerX: Float, centerY: Float, degrees: Float, scale: Float = 1f): Float {
         val radians = Math.toRadians(degrees.toDouble())
-        val dx = x - centerX
-        val dy = y - centerY
+        val dx = (x - centerX) * scale
+        val dy = (y - centerY) * scale
         return centerY + (dx * kotlin.math.sin(radians) + dy * kotlin.math.cos(radians)).toFloat()
     }
 

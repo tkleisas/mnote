@@ -11,6 +11,7 @@ internal data class InkCallbacks(
     val onMoveStrokes: (Map<ItemId, ByteArray>) -> Unit,
     val onRotateStrokes: (Map<ItemId, ByteArray>) -> Unit,
     val onTransformSelection: (LassoSelection, Float, Float, Float) -> Unit,
+    val onScaleSelection: (LassoSelection, Float) -> Unit,
     val onDeleteSelection: (LassoSelection) -> Unit,
     val onGroupSelection: (LassoSelection) -> Unit,
     val onUngroupSelection: (LassoSelection) -> Unit,

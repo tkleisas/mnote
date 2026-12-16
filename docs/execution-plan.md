@@ -36,7 +36,7 @@ Each phase is complete only when its acceptance checks and tests pass.
       select the group and drill-in clears the frame for lasso work.
 - [ ] Shared selection/context toolbar for delete, duplicate, lock, visibility,
       and opacity.
-- [ ] Mixed-selection resize and uniform group scaling.
+- [x] Mixed-selection resize and uniform group scaling through the shared lasso/group frame.
 - [ ] Extract common move/resize/rotate frame/handle code and hit-testing.
 - [ ] Atomic repository transaction for mixed-kind transforms.
 - [x] Undoable deletion of derived formulas in mixed selections

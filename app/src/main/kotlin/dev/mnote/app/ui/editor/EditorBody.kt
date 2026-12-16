@@ -103,6 +103,7 @@ internal fun EditorBody(
                     onMoveStrokes = viewModel::moveStrokes,
                     onRotateStrokes = viewModel::rotateStrokes,
                     onTransformSelection = viewModel::transformSelection,
+                    onScaleSelection = viewModel::scaleSelection,
                     onDeleteSelection = viewModel::deleteSelection,
                     onGroupSelection = viewModel::groupSelection,
                     onUngroupSelection = viewModel::ungroupSelection,

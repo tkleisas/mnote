@@ -79,7 +79,9 @@ internal fun InkPage(
     var selectedGroupId by remember(page.id) { mutableStateOf<String?>(null) }
     var drillInMemberId by remember(page.id) { mutableStateOf<ItemId?>(null) }
     val lassoPreview = lassoState.selection?.takeIf {
-        lassoState.dragOffset != Offset.Zero || lassoState.rotationDegrees != 0f
+        lassoState.dragOffset != Offset.Zero ||
+            lassoState.rotationDegrees != 0f ||
+            lassoState.scale != 1f
     }
     val lassoPreviewKey = lassoPreview?.hashCode() ?: 0
     val contentSignature = remember(
@@ -163,15 +165,19 @@ internal fun InkPage(
         lassoState = LassoState()
     }
 
-    fun transformGroup(selection: LassoSelection, dx: Float, dy: Float, degrees: Float) {
+    fun transformGroup(selection: LassoSelection, dx: Float, dy: Float, degrees: Float, scale: Float = 1f) {
         val centerX = selection.bounds.centerX
         val centerY = selection.bounds.centerY
         selection.indices.forEach { index ->
             finishedStrokes.getOrNull(index)
-                ?.transformed(centerX, centerY, degrees, dx, dy)
+                ?.transformed(centerX, centerY, degrees, dx, dy, scale)
                 ?.let { finishedStrokes[index] = it }
         }
-        callbacks.onTransformSelection(selection, dx, dy, degrees)
+        if (scale != 1f) {
+            callbacks.onScaleSelection(selection, scale)
+        } else {
+            callbacks.onTransformSelection(selection, dx, dy, degrees)
+        }
         clearGroupSelection()
     }
 
@@ -377,8 +383,17 @@ internal fun InkPage(
                             rotationDegrees = degrees
                         )
                     },
+                    onScaleChange = { scale ->
+                        lassoState = lassoState.copy(
+                            dragOffset = Offset.Zero,
+                            scale = scale
+                        )
+                    },
                     onTransform = { selection, dx, dy, degrees ->
                         transformGroup(selection, dx, dy, degrees)
+                    },
+                    onScale = { selection, scale ->
+                        transformGroup(selection, 0f, 0f, 0f, scale)
                     },
                     onDelete = ::deleteGroupSelection,
                     onUngroup = {
@@ -502,7 +517,8 @@ private fun LassoLayer(
                     state.copy(
                         selection = it,
                         dragOffset = Offset.Zero,
-                        rotationDegrees = 0f
+                        rotationDegrees = 0f,
+                        scale = 1f
                     )
                 )
             },
@@ -511,7 +527,17 @@ private fun LassoLayer(
                 onStateChange(
                     state.copy(
                         dragOffset = Offset.Zero,
-                        rotationDegrees = degrees
+                        rotationDegrees = degrees,
+                        scale = 1f
+                    )
+                )
+            },
+            onScaleChange = { scale ->
+                onStateChange(
+                    state.copy(
+                        dragOffset = Offset.Zero,
+                        rotationDegrees = 0f,
+                        scale = scale
                     )
                 )
             },
@@ -524,6 +550,17 @@ private fun LassoLayer(
                         ?.let { strokes[index] = it }
                 }
                 callbacks.onTransformSelection(selection, dx, dy, degrees)
+                onStateChange(LassoState())
+            },
+            onScale = { selection, scale ->
+                val centerX = selection.bounds.centerX
+                val centerY = selection.bounds.centerY
+                selection.indices.forEach { index ->
+                    strokes.getOrNull(index)
+                        ?.transformed(centerX, centerY, 0f, 0f, 0f, scale)
+                        ?.let { strokes[index] = it }
+                }
+                callbacks.onScaleSelection(selection, scale)
                 onStateChange(LassoState())
             },
             onDuplicate = { indices ->
@@ -583,7 +620,8 @@ internal fun PageContentCanvas(
         val nativeCanvas = drawContext.canvas.nativeCanvas
         val selected = lassoState.selection?.indices.orEmpty()
         val forceLive = lassoState.dragOffset != Offset.Zero ||
-            lassoState.rotationDegrees != 0f
+            lassoState.rotationDegrees != 0f ||
+            lassoState.scale != 1f
 
         if (cache == null || forceLive) {
             PageContentRenderer.draw(
@@ -604,6 +642,7 @@ internal fun PageContentCanvas(
                         pageScale = pageScale,
                         dragOffset = lassoState.dragOffset,
                         rotationDegrees = lassoState.rotationDegrees,
+                        scale = lassoState.scale,
                         rotationCenterX = lassoState.selection?.bounds?.centerX,
                         rotationCenterY = lassoState.selection?.bounds?.centerY
                     )
@@ -702,12 +741,16 @@ private fun matrixFor(
     pageScale: Float,
     dragOffset: Offset,
     rotationDegrees: Float,
+    scale: Float,
     rotationCenterX: Float?,
     rotationCenterY: Float?
 ): android.graphics.Matrix {
     if (index !in selected) return coordinateMatrix
-    if (dragOffset == Offset.Zero && rotationDegrees == 0f) return coordinateMatrix
+    if (dragOffset == Offset.Zero && rotationDegrees == 0f && scale == 1f) return coordinateMatrix
     return android.graphics.Matrix(coordinateMatrix).apply {
+        if (scale != 1f && rotationCenterX != null && rotationCenterY != null) {
+            postScale(scale, scale, rotationCenterX * pageScale, rotationCenterY * pageScale)
+        }
         if (rotationDegrees != 0f && rotationCenterX != null && rotationCenterY != null) {
             postRotate(
                 rotationDegrees,
