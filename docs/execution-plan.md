@@ -37,8 +37,9 @@ Each phase is complete only when its acceptance checks and tests pass.
 - [ ] Shared selection/context toolbar for delete, duplicate, lock, visibility,
       and opacity.
 - [x] Mixed-selection resize and uniform group scaling through the shared lasso/group frame.
-- [ ] Extract common move/resize/rotate frame/handle code and hit-testing.
-- [ ] Atomic repository transaction for mixed-kind transforms.
+- [x] Extract shared transform frame, rotation helpers, and rotation/resize
+      handle composables for object overlays.
+- [x] Atomic repository transaction for mixed-kind transforms.
 - [x] Undoable deletion of derived formulas in mixed selections
       (reveal/re-hide source).
 - [ ] Page-object envelope with common bounds, transform, visibility, lock,

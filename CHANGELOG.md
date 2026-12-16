@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.20.0-beta8] - 2026-12-16
+
+### Added
+
+- `PageObjectUpdates` batch repository API updates ink, source ink, math,
+  images, shapes, and plots for one page in a single transaction.
+- Mixed-selection transforms now commit atomically instead of writing each
+  object kind separately.
+
+### Changed
+
+- Extracted the shared transform frame, rotation helpers, and rotation/resize
+  handle composables used by math, image, and plot overlays.
+
 ## [0.20.0-beta7] - 2026-12-16
 
 ### Added

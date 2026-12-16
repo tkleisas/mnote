@@ -41,6 +41,7 @@ import dev.mnote.core.model.NotebookId
 import dev.mnote.core.model.NotebookRepository
 import dev.mnote.core.model.Page
 import dev.mnote.core.model.PageId
+import dev.mnote.core.model.PageObjectUpdates
 import dev.mnote.core.model.PageSummary
 import dev.mnote.core.model.PlotBlock
 import dev.mnote.present.server.PresentationPageState
@@ -1496,15 +1497,17 @@ class EditorViewModel(
 
         viewModelScope.launch {
             runCatching {
-                if (inkAfter.isNotEmpty()) {
-                    repository.updateInkStrokes(page.id, inkAfter)
-                }
-                mathTransforms.forEach {
-                    repository.updateMathBlockWithSource(page.id, it.after, it.sourcesAfter)
-                }
-                imagesAfter.forEach { repository.updateImageBlock(page.id, it) }
-                shapesAfter.forEach { repository.updateGeometryShape(page.id, it) }
-                plotsAfter.forEach { repository.updatePlotBlock(page.id, it) }
+                repository.updatePageObjects(
+                    page.id,
+                    PageObjectUpdates(
+                        inkStrokes = inkAfter,
+                        sourceStrokes = mathTransforms.flatMap { it.sourcesAfter },
+                        mathBlocks = mathTransforms.map { it.after },
+                        images = imagesAfter,
+                        shapes = shapesAfter,
+                        plots = plotsAfter
+                    )
+                )
             }.onSuccess {
                 historyMutex.withLock {
                     if (_state.value.page?.id == page.id) {

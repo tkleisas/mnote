@@ -24,6 +24,7 @@ import dev.mnote.core.model.NotebookSummary
 import dev.mnote.core.model.NotebookWithFirstPage
 import dev.mnote.core.model.Page
 import dev.mnote.core.model.PageId
+import dev.mnote.core.model.PageObjectUpdates
 import dev.mnote.core.model.PageSpec
 import dev.mnote.core.model.PageSummary
 import dev.mnote.core.model.PageTemplate
@@ -733,6 +734,76 @@ class SqlDelightNotebookRepository(
         val groupId = idGenerator.newId()
         updateItemGroups(pageId, itemIds.associateWith { groupId })
         return groupId
+    }
+
+    @Suppress("LongMethod")
+    override suspend fun updatePageObjects(pageId: PageId, updates: PageObjectUpdates) {
+        if (updates.isEmpty) return
+        write {
+            val page = queries.selectPageById(pageId.value).executeAsOneOrNull() ?: return@write
+            val now = clock.instant().toEpochMilli()
+            val imageAssets = updates.images.associate { image ->
+                image.id to storeImage(image.png, image.createdAt.toEpochMilli())
+            }
+            database.transaction {
+                (updates.inkStrokes + updates.sourceStrokes).forEach { stroke ->
+                    queries.updatePageItemPayload(
+                        InkPayloadCodec.encode(
+                            NewInkStroke(input = stroke.input, brush = stroke.brush)
+                        ),
+                        pageId.value,
+                        stroke.id.value
+                    )
+                }
+                updates.mathBlocks.forEach { block ->
+                    queries.updatePageItem(
+                        MathPayloadCodec.encode(block),
+                        block.x.toDouble(),
+                        block.y.toDouble(),
+                        (block.x + block.width).toDouble(),
+                        (block.y + block.height).toDouble(),
+                        pageId.value,
+                        block.id.value
+                    )
+                }
+                updates.images.forEach { image ->
+                    queries.updatePageItem(
+                        ImagePayloadCodec.encode(image, imageAssets.getValue(image.id)),
+                        image.x.toDouble(),
+                        image.y.toDouble(),
+                        (image.x + image.width).toDouble(),
+                        (image.y + image.height).toDouble(),
+                        pageId.value,
+                        image.id.value
+                    )
+                }
+                updates.shapes.forEach { shape ->
+                    val bounds = GeometryMath.bounds(shape)
+                    queries.updatePageItem(
+                        GeometryPayloadCodec.encode(shape),
+                        bounds.left.toDouble(),
+                        bounds.top.toDouble(),
+                        bounds.right.toDouble(),
+                        bounds.bottom.toDouble(),
+                        pageId.value,
+                        shape.id.value
+                    )
+                }
+                updates.plots.forEach { plot ->
+                    queries.updatePageItem(
+                        PlotPayloadCodec.encode(plot),
+                        plot.x.toDouble(),
+                        plot.y.toDouble(),
+                        (plot.x + plot.width).toDouble(),
+                        (plot.y + plot.height).toDouble(),
+                        pageId.value,
+                        plot.id.value
+                    )
+                }
+                queries.touchPage(now, pageId.value)
+                queries.touchNotebook(now, page.notebookId)
+            }
+        }
     }
 
     override suspend fun updatePageItemZ(pageId: PageId, zByItem: Map<ItemId, Int>) {

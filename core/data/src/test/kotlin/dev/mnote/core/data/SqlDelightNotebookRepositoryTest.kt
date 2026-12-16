@@ -3,6 +3,7 @@ package dev.mnote.core.data
 import dev.mnote.core.data.db.MnoteDatabase
 import dev.mnote.core.model.BrushSpec
 import dev.mnote.core.model.GeometryKind
+import dev.mnote.core.model.GeometryShape
 import dev.mnote.core.model.GeometryStyle
 import dev.mnote.core.model.IdGenerator
 import dev.mnote.core.model.ImageBlock
@@ -18,6 +19,7 @@ import dev.mnote.core.model.NotebookId
 import dev.mnote.core.model.NotebookRepository
 import dev.mnote.core.model.Page
 import dev.mnote.core.model.PageId
+import dev.mnote.core.model.PageObjectUpdates
 import dev.mnote.core.model.PageSpec
 import dev.mnote.core.model.PageTemplate
 import dev.mnote.core.model.ShapePoint
@@ -852,6 +854,132 @@ class SqlDelightNotebookRepositoryTest {
                 "archive-group",
                 requireNotNull(repository.getPage(imported.firstPage.id)).groupIds[image.id]
             )
+        }
+    }
+
+    @Suppress("LongMethod")
+    @Test
+    fun `atomic mixed page object updates commit every kind together`() = runTest {
+        inMemoryDatabase().use { testDb ->
+            val repository = repository(
+                database = testDb.database,
+                ids = SequenceIdGenerator(
+                    "notebook-1",
+                    "page-1",
+                    "ink-new",
+                    "math-new",
+                    "shape-new",
+                    "image-new",
+                    "plot-new"
+                )
+            )
+            val now = clock.instant()
+            val notebook = Notebook(
+                id = NotebookId("source-notebook"),
+                title = "Mixed",
+                pageSpec = PageSpec.A4_PORTRAIT,
+                defaultTemplate = PageTemplate.BLANK,
+                createdAt = now,
+                updatedAt = now
+            )
+            val ink = InkStroke(
+                id = ItemId("ink-1"),
+                z = 0,
+                input = byteArrayOf(1, 2, 3),
+                brush = BrushSpec(),
+                createdAt = now
+            )
+            val math = dev.mnote.core.model.MathBlock(
+                id = ItemId("math-1"),
+                z = 1,
+                x = 10f,
+                y = 20f,
+                width = 40f,
+                height = 20f,
+                latex = "x",
+                svg = "<svg width=\"40\" height=\"20\"></svg>",
+                svgWidth = 40f,
+                svgHeight = 20f,
+                createdAt = now
+            )
+            val image = ImageBlock(
+                id = ItemId("image-1"),
+                z = 2,
+                x = 30f,
+                y = 40f,
+                width = 50f,
+                height = 60f,
+                png = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47),
+                createdAt = now
+            )
+            val shape = GeometryShape(
+                id = ItemId("shape-1"),
+                z = 3,
+                kind = GeometryKind.RECTANGLE,
+                points = listOf(ShapePoint(10f, 10f), ShapePoint(30f, 30f)),
+                style = GeometryStyle(strokeColorArgb = 0xFF000000.toInt(), strokeWidthPt = 2f),
+                createdAt = now
+            )
+            val plot = dev.mnote.core.model.PlotBlock(
+                id = ItemId("plot-1"),
+                z = 4,
+                x = 50f,
+                y = 60f,
+                width = 100f,
+                height = 80f,
+                spec = dev.mnote.core.model.PlotSpec.Curve2D(
+                    expressionLatex = "x",
+                    xMin = 0.0,
+                    xMax = 1.0,
+                    series = listOf(
+                        dev.mnote.core.model.PlotCurve2D(
+                            "x",
+                            listOf(
+                                dev.mnote.core.model.PlotPoint2D(0.0, 0.0),
+                                dev.mnote.core.model.PlotPoint2D(1.0, 1.0)
+                            )
+                        )
+                    )
+                ),
+                style = dev.mnote.core.model.PlotStyle(),
+                createdAt = now
+            )
+            val page = Page(
+                id = PageId("source-page"),
+                notebookId = notebook.id,
+                position = 0,
+                spec = PageSpec.A4_PORTRAIT,
+                background = PageTemplate.BLANK,
+                notes = "",
+                inkStrokes = listOf(ink),
+                mathBlocks = listOf(math),
+                images = listOf(image),
+                shapes = listOf(shape),
+                plots = listOf(plot)
+            )
+            val imported = repository.importNotebook(NotebookArchive(notebook, listOf(page)))
+            val loaded = requireNotNull(repository.getPage(imported.firstPage.id))
+
+            repository.updatePageObjects(
+                loaded.id,
+                PageObjectUpdates(
+                    inkStrokes = loaded.inkStrokes.map { it.copy(input = byteArrayOf(9, 9)) },
+                    mathBlocks = loaded.mathBlocks.map { it.copy(latex = "x^2") },
+                    images = loaded.images.map { it.copy(x = 99f, rotationDegrees = 15f) },
+                    shapes = loaded.shapes.map {
+                        it.copy(points = listOf(ShapePoint(1f, 2f), ShapePoint(3f, 4f)))
+                    },
+                    plots = loaded.plots.map { it.copy(rotationDegrees = 30f) }
+                )
+            )
+
+            val updated = requireNotNull(repository.getPage(loaded.id))
+            assertContentEquals(byteArrayOf(9, 9), updated.inkStrokes.single().input)
+            assertEquals("x^2", updated.mathBlocks.single().latex)
+            assertEquals(99f, updated.images.single().x)
+            assertEquals(15f, updated.images.single().rotationDegrees)
+            assertEquals(3f, updated.shapes.single().points.last().x)
+            assertEquals(30f, updated.plots.single().rotationDegrees)
         }
     }
 

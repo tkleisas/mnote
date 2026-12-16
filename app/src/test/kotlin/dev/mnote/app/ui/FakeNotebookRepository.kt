@@ -383,6 +383,30 @@ class FakeNotebookRepository : NotebookRepository {
         return groupId
     }
 
+    override suspend fun updatePageObjects(pageId: PageId, updates: dev.mnote.core.model.PageObjectUpdates) {
+        updateInkStrokes(pageId, updates.inkStrokes)
+        updates.mathBlocks.forEach { block ->
+            val list = mathBlocks[pageId] ?: return@forEach
+            val index = list.indexOfFirst { it.id == block.id }
+            if (index >= 0) list[index] = block
+        }
+        updates.images.forEach { image ->
+            val list = images[pageId] ?: return@forEach
+            val index = list.indexOfFirst { it.id == image.id }
+            if (index >= 0) list[index] = image
+        }
+        updates.shapes.forEach { shape ->
+            val list = shapes[pageId] ?: return@forEach
+            val index = list.indexOfFirst { it.id == shape.id }
+            if (index >= 0) list[index] = shape
+        }
+        updates.plots.forEach { plot ->
+            val list = plots[pageId] ?: return@forEach
+            val index = list.indexOfFirst { it.id == plot.id }
+            if (index >= 0) list[index] = plot
+        }
+    }
+
     override suspend fun updatePageItemZ(pageId: PageId, zByItem: Map<ItemId, Int>) {
         val page = pages[pageId] ?: return
         fun update(stroke: InkStroke) = stroke.copy(z = zByItem[stroke.id] ?: stroke.z)

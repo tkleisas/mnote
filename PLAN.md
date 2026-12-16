@@ -445,8 +445,9 @@ remaining object kinds still use their own overlays.
 - [x] Group rotation keeps formula source ink aligned.
 - [ ] Shared selection model and context toolbar (delete, duplicate, lock, visibility).
 - [ ] Undoable math deletion in mixed lasso deletions (reveal/re-hide source).
-- [ ] Atomic repository transaction for mixed-kind transforms.
-- [ ] Extract common move/resize/rotate handles and hit-testing for all object kinds.
+- [x] Atomic repository transaction for mixed-kind transforms.
+- [x] Shared transform frame, rotation helpers, and rotation/resize handles for
+  math, image, and plot overlays (lasso frame remains specialized).
 - [x] Mixed-selection resize and uniform group scaling.
 - [ ] Math and image resizing/rotation through the same pointer overlay.
 - [ ] Consistent z-order and transform behavior.
