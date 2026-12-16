@@ -40,6 +40,7 @@ import androidx.ink.brush.StockBrushes
 import androidx.ink.rendering.android.canvas.CanvasStrokeRenderer
 import androidx.ink.strokes.Stroke
 import dev.mnote.app.R
+import dev.mnote.app.kernel.staleMathResultIds
 import dev.mnote.app.plot.stalePlotIds
 import dev.mnote.app.render.PageContentRenderer
 import dev.mnote.app.ui.editor.BRUSH_EPSILON_PT
@@ -359,6 +360,7 @@ internal fun InkPage(
             blocks = visibleMath,
             pageScale = pageScale,
             actions = options.mathActions,
+            staleIds = page.staleMathResultIds(),
             interactive = !options.laserActive &&
                 (
                     toolConfig.tool == DrawingTool.SELECT ||

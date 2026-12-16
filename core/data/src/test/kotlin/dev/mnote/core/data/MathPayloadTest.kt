@@ -15,7 +15,10 @@ class MathPayloadTest {
             latex = "\\frac{a}{b}",
             svg = "<svg width=\"200\" height=\"80\"></svg>",
             svgWidth = 200f,
-            svgHeight = 80f
+            svgHeight = 80f,
+            sourceMathId = dev.mnote.core.model.ItemId("source-math"),
+            sourceRevision = "x^2",
+            kernelOperation = "SIMPLIFY"
         )
 
         val decoded = MathPayloadCodec.decode(MathPayloadCodec.encode(block)).block
@@ -24,5 +27,8 @@ class MathPayloadTest {
         assertEquals(block.svg, decoded.svg)
         assertEquals(block.x, decoded.x)
         assertEquals(block.width, decoded.width)
+        assertEquals(block.sourceMathId, decoded.sourceMathId)
+        assertEquals(block.sourceRevision, decoded.sourceRevision)
+        assertEquals(block.kernelOperation, decoded.kernelOperation)
     }
 }

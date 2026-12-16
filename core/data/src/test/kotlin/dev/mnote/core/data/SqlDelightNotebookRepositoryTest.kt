@@ -538,6 +538,87 @@ class SqlDelightNotebookRepositoryTest {
         }
     }
 
+    @Suppress("LongMethod")
+    @Test
+    fun `math kernel results persist provenance and remap source ids on import`() = runTest {
+        inMemoryDatabase().use { testDb ->
+            val repository = repository(
+                database = testDb.database,
+                ids = SequenceIdGenerator(
+                    "notebook-1",
+                    "page-1",
+                    "math-1",
+                    "math-2",
+                    "import-notebook",
+                    "import-page",
+                    "import-math-1",
+                    "import-math-2"
+                )
+            )
+            val created = repository.createNotebook(
+                title = "Kernel results",
+                spec = PageSpec.A4_PORTRAIT,
+                template = PageTemplate.BLANK
+            )
+            val source = repository.appendMathBlock(
+                created.firstPage.id,
+                NewMathBlock(10f, 20f, 100f, 30f, "x^2", "<svg/>", 100f, 30f)
+            )
+            val result = repository.appendMathBlock(
+                created.firstPage.id,
+                NewMathBlock(
+                    x = 10f,
+                    y = 70f,
+                    width = 100f,
+                    height = 30f,
+                    latex = "2x",
+                    svg = "<svg/>",
+                    svgWidth = 100f,
+                    svgHeight = 30f,
+                    sourceMathId = source.id,
+                    sourceRevision = source.latex,
+                    kernelOperation = "DIFFERENTIATE"
+                )
+            )
+            assertEquals(source.id, result.sourceMathId)
+            val loaded = requireNotNull(repository.getPage(created.firstPage.id))
+            val loadedResult = loaded.mathBlocks.first { it.id == result.id }
+            assertEquals(source.id, loadedResult.sourceMathId)
+            assertEquals("x^2", loadedResult.sourceRevision)
+            assertEquals("DIFFERENTIATE", loadedResult.kernelOperation)
+
+            val updated = loadedResult.copy(latex = "2*x", sourceRevision = "x^3")
+            repository.updateMathBlock(created.firstPage.id, updated)
+            val reloaded = requireNotNull(repository.getPage(created.firstPage.id))
+                .mathBlocks.first { it.id == result.id }
+            assertEquals("2*x", reloaded.latex)
+            assertEquals("x^3", reloaded.sourceRevision)
+
+            val importNotebook = Notebook(
+                id = NotebookId("import-notebook"),
+                title = "Import",
+                pageSpec = PageSpec.A4_PORTRAIT,
+                defaultTemplate = PageTemplate.BLANK,
+                createdAt = clock.instant(),
+                updatedAt = clock.instant()
+            )
+            val importPage = loaded.copy(
+                id = PageId("import-source"),
+                notebookId = importNotebook.id,
+                mathBlocks = listOf(source, updated)
+            )
+            val imported = repository.importNotebook(
+                NotebookArchive(importNotebook, listOf(importPage))
+            )
+            val importedPage = requireNotNull(repository.getPage(imported.firstPage.id))
+            val importedSource = importedPage.mathBlocks.single { it.latex == "x^2" }
+            val importedResult = importedPage.mathBlocks.single { it.latex == "2*x" }
+            assertEquals(importedSource.id, importedResult.sourceMathId)
+            assertEquals("x^3", importedResult.sourceRevision)
+            assertEquals("DIFFERENTIATE", importedResult.kernelOperation)
+        }
+    }
+
     @Test
     fun `geometry shapes can be deleted in a batch`() = runTest {
         inMemoryDatabase().use { testDb ->

@@ -14,6 +14,7 @@ import androidx.ink.strokes.MutableStrokeInputBatch
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.mnote.app.recognition.MathRecognitionService
 import dev.mnote.app.settings.MathEditorMode
+import dev.mnote.core.kernel.KernelOperation
 import dev.mnote.core.model.BrushFamilyId
 import dev.mnote.core.model.BrushSpec
 import dev.mnote.core.model.InkStroke
@@ -149,6 +150,48 @@ class MathBlockDialogTest {
         }
 
         composeTestRule.onNodeWithTag("math-re-recognize").assertDoesNotExist()
+    }
+
+    @Test
+    fun kernelOperationButtonsInvokeSelectedOperation() {
+        var selected: KernelOperation? = null
+        composeTestRule.setContent {
+            MathBlockDialog(
+                initialLatex = "x^2",
+                editing = true,
+                initialMode = MathEditorMode.VISUAL,
+                recognitionService = FakeRecognitionService,
+                onConfirm = {},
+                onDelete = {},
+                onDismiss = {},
+                kernelOperations = listOf(KernelOperation.SIMPLIFY, KernelOperation.SOLVE),
+                onKernelOperation = { selected = it }
+            )
+        }
+
+        composeTestRule.onNodeWithTag("math-kernel-simplify").performClick()
+        composeTestRule.runOnIdle { assertEquals(KernelOperation.SIMPLIFY, selected) }
+    }
+
+    @Test
+    fun staleKernelResultShowsRecomputeAction() {
+        var recomputed = false
+        composeTestRule.setContent {
+            MathBlockDialog(
+                initialLatex = "2x",
+                editing = true,
+                initialMode = MathEditorMode.VISUAL,
+                recognitionService = FakeRecognitionService,
+                onConfirm = {},
+                onDelete = {},
+                onDismiss = {},
+                isKernelResultStale = true,
+                onRecomputeResult = { recomputed = true }
+            )
+        }
+
+        composeTestRule.onNodeWithTag("math-recompute-result").performClick()
+        composeTestRule.runOnIdle { assert(recomputed) }
     }
 
     @Test

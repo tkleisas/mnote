@@ -394,7 +394,10 @@ class MnoteArchiveCodecTest {
         val math = page.mathBlocks.single().copy(
             id = ItemId("derived-math"),
             sourceIds = setOf(hidden.id),
-            rotationDegrees = 30f
+            rotationDegrees = 30f,
+            sourceMathId = ItemId("source-math"),
+            sourceRevision = "x^2-1",
+            kernelOperation = "FACTOR"
         )
         val withSource = source.copy(
             pages = listOf(
@@ -417,6 +420,9 @@ class MnoteArchiveCodecTest {
         assertEquals(emptyList(), importedPage.inkStrokes)
         assertEquals(setOf(hidden.id), importedPage.mathBlocks.single().sourceIds)
         assertEquals(30f, importedPage.mathBlocks.single().rotationDegrees)
+        assertEquals(ItemId("source-math"), importedPage.mathBlocks.single().sourceMathId)
+        assertEquals("x^2-1", importedPage.mathBlocks.single().sourceRevision)
+        assertEquals("FACTOR", importedPage.mathBlocks.single().kernelOperation)
     }
 
     @Test

@@ -70,8 +70,12 @@ Each phase is complete only when its acceptance checks and tests pass.
 - [x] Decide whether to ship Symja or move to Giac/Qalculate: select Symja as
       the optional on-device kernel; retain Giac as fallback and Qalculate as a
       secondary numeric/units option.
-- [ ] Kernel settings, consent, diagnostics, and offline behavior.
-- [ ] Symbolic operations and derived result blocks with revision/stale rules.
+- [x] Kernel settings, consent, diagnostics, and offline behavior: opt-in
+      default-off DataStore settings, explicit consent dialog, lazy on-device
+      service, diagnostic report, and unavailable/no-construction checks.
+- [x] Symbolic operations and derived result blocks with revision/stale rules:
+      simplify/expand/factor/solve/differentiate/integrate/evaluate actions,
+      persisted source provenance, stale badges/recompute, and undo/redo.
 
 ## Phase 5 — release readiness
 

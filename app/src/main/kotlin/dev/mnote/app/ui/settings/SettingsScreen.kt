@@ -36,12 +36,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.pm.PackageInfoCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.mnote.app.R
+import dev.mnote.app.kernel.KernelService
 import dev.mnote.app.perf.InkPageBenchmark
 import dev.mnote.app.recognition.MathRecognitionService
 import dev.mnote.app.recognition.RecognitionSampleRecorder
@@ -59,9 +61,14 @@ import kotlinx.coroutines.withContext
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(repository: SettingsRepository, mathRecognitionService: MathRecognitionService, onBack: () -> Unit) {
+fun SettingsScreen(
+    repository: SettingsRepository,
+    mathRecognitionService: MathRecognitionService,
+    kernelService: KernelService = KernelService(),
+    onBack: () -> Unit
+) {
     val viewModel: SettingsViewModel = viewModel(
-        factory = SettingsViewModel.factory(repository, mathRecognitionService)
+        factory = SettingsViewModel.factory(repository, mathRecognitionService, kernelService)
     )
     val state by viewModel.state.collectAsStateWithLifecycle()
 
@@ -101,6 +108,10 @@ private fun SettingsContent(state: SettingsUiState, viewModel: SettingsViewModel
         HorizontalDivider()
         Spacer(modifier = Modifier.height(24.dp))
         MathEditorSettings(state = state, viewModel = viewModel)
+        Spacer(modifier = Modifier.height(24.dp))
+        HorizontalDivider()
+        Spacer(modifier = Modifier.height(24.dp))
+        KernelSettings(state = state, viewModel = viewModel)
         Spacer(modifier = Modifier.height(24.dp))
         HorizontalDivider()
         Spacer(modifier = Modifier.height(24.dp))
@@ -184,6 +195,133 @@ private fun MathEditorSettings(state: SettingsUiState, viewModel: SettingsViewMo
                 onClick = { viewModel.setMathEditorMode(mode) }
             )
         }
+    }
+}
+
+@Suppress("CyclomaticComplexMethod", "LongMethod")
+@Composable
+private fun KernelSettings(state: SettingsUiState, viewModel: SettingsViewModel) {
+    var showConsent by remember { mutableStateOf(false) }
+    SettingsSection(title = stringResource(R.string.settings_kernel_title)) {
+        Text(
+            text = stringResource(R.string.settings_kernel_body),
+            style = MaterialTheme.typography.bodyMedium
+        )
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(
+            text = stringResource(R.string.settings_kernel_offline),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable {
+                    if (state.kernel.active) viewModel.disableKernel() else showConsent = true
+                }
+                .padding(vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = stringResource(R.string.settings_kernel_toggle),
+                style = MaterialTheme.typography.bodyLarge,
+                modifier = Modifier.weight(1f)
+            )
+            Switch(
+                checked = state.kernel.active,
+                onCheckedChange = { checked ->
+                    if (checked) showConsent = true else viewModel.disableKernel()
+                },
+                modifier = Modifier.testTag("kernel-enabled-switch")
+            )
+        }
+        Text(
+            text = stringResource(
+                if (state.kernel.active) {
+                    R.string.settings_kernel_enabled
+                } else {
+                    R.string.settings_kernel_disabled
+                }
+            ),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        if (state.kernel.active) {
+            Spacer(modifier = Modifier.height(12.dp))
+            Button(
+                onClick = viewModel::runKernelDiagnostic,
+                enabled = !state.kernelDiagnosticRunning,
+                modifier = Modifier.testTag("kernel-diagnostic-button")
+            ) {
+                Text(
+                    stringResource(
+                        if (state.kernelDiagnosticRunning) {
+                            R.string.settings_kernel_diagnostic_running
+                        } else {
+                            R.string.settings_kernel_diagnostic
+                        }
+                    )
+                )
+            }
+            state.kernelDiagnostic?.let { report ->
+                Spacer(modifier = Modifier.height(8.dp))
+                val success = report.available && report.errorKind == null
+                val text = if (success) {
+                    stringResource(
+                        R.string.settings_kernel_diagnostic_success,
+                        report.adapterId ?: "?",
+                        report.latencyMillis ?: 0L,
+                        report.operations.size
+                    )
+                } else {
+                    stringResource(
+                        R.string.settings_kernel_diagnostic_failure,
+                        report.message ?: report.errorKind?.name ?: "unavailable"
+                    )
+                }
+                Text(
+                    text = text,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = if (success) {
+                        MaterialTheme.colorScheme.onSurface
+                    } else {
+                        MaterialTheme.colorScheme.error
+                    },
+                    modifier = Modifier.testTag("kernel-diagnostic-result")
+                )
+                report.resultLatex?.takeIf { success }?.let { latex ->
+                    Text(
+                        text = stringResource(R.string.settings_kernel_diagnostic_result, latex),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+    }
+    if (showConsent) {
+        AlertDialog(
+            onDismissRequest = { showConsent = false },
+            title = { Text(stringResource(R.string.settings_kernel_consent_title)) },
+            text = { Text(stringResource(R.string.settings_kernel_consent_body)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showConsent = false
+                        viewModel.enableKernelWithConsent()
+                    },
+                    modifier = Modifier.testTag("kernel-consent-confirm")
+                ) {
+                    Text(stringResource(R.string.settings_kernel_consent_confirm))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showConsent = false }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            }
+        )
     }
 }
 

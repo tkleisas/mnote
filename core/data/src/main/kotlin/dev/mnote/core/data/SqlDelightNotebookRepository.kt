@@ -374,7 +374,12 @@ class SqlDelightNotebookRepository(
             svg = block.svg,
             svgWidth = block.svgWidth,
             svgHeight = block.svgHeight,
-            createdAt = now
+            createdAt = now,
+            sourceIds = block.sourceIds,
+            rotationDegrees = block.rotationDegrees,
+            sourceMathId = block.sourceMathId,
+            sourceRevision = block.sourceRevision,
+            kernelOperation = block.kernelOperation
         )
     }
 
@@ -575,7 +580,11 @@ class SqlDelightNotebookRepository(
             svgWidth = block.svgWidth,
             svgHeight = block.svgHeight,
             createdAt = now,
-            sourceIds = strokeIds
+            sourceIds = strokeIds,
+            rotationDegrees = block.rotationDegrees,
+            sourceMathId = block.sourceMathId,
+            sourceRevision = block.sourceRevision,
+            kernelOperation = block.kernelOperation
         )
     }
 
@@ -1209,9 +1218,10 @@ class SqlDelightNotebookRepository(
         val hiddenInk = importHiddenInk(pageId, sourcePage)
         val sourceMap = visibleInk + hiddenInk
         val importedMath = importMath(pageId, sourcePage, sourceMap)
+        val mathIdMap = sourcePage.mathBlocks.zip(importedMath).associate { (old, new) -> old.id to new.id }
         val importedShapes = importShapes(pageId, sourcePage)
         val importedImages = importImages(pageId, sourcePage)
-        val importedPlots = importPlots(pageId, sourcePage)
+        val importedPlots = importPlots(pageId, sourcePage, mathIdMap)
         val groupMap = buildMap {
             sourcePage.inkStrokes.forEach { source ->
                 visibleInk[source.id]?.let { put(source.id, it.id) }
@@ -1314,11 +1324,13 @@ class SqlDelightNotebookRepository(
             stroke.id to imported
         }
 
-    private fun importMath(pageId: PageId, sourcePage: Page, sourceMap: Map<ItemId, InkStroke>): List<MathBlock> =
-        sourcePage.mathBlocks.map { block ->
+    private fun importMath(pageId: PageId, sourcePage: Page, sourceMap: Map<ItemId, InkStroke>): List<MathBlock> {
+        val mathIdMap = sourcePage.mathBlocks.associate { it.id to ItemId(idGenerator.newId()) }
+        return sourcePage.mathBlocks.map { block ->
             val imported = block.copy(
-                id = ItemId(idGenerator.newId()),
-                sourceIds = block.sourceIds.mapNotNull { sourceMap[it]?.id }.toSet()
+                id = mathIdMap.getValue(block.id),
+                sourceIds = block.sourceIds.mapNotNull { sourceMap[it]?.id }.toSet(),
+                sourceMathId = block.sourceMathId?.let { mathIdMap[it] }
             )
             queries.insertPageItem(
                 imported.id.value,
@@ -1341,23 +1353,28 @@ class SqlDelightNotebookRepository(
             }
             imported
         }
-
-    private fun importPlots(pageId: PageId, sourcePage: Page): List<PlotBlock> = sourcePage.plots.map { plot ->
-        val imported = plot.copy(id = ItemId(idGenerator.newId()))
-        queries.insertPageItem(
-            imported.id.value,
-            pageId.value,
-            imported.z.toLong(),
-            PLOT_ITEM_KIND,
-            PlotPayloadCodec.encode(imported),
-            imported.x.toDouble(),
-            imported.y.toDouble(),
-            (imported.x + imported.width).toDouble(),
-            (imported.y + imported.height).toDouble(),
-            imported.createdAt.toEpochMilli()
-        )
-        imported
     }
+
+    private fun importPlots(pageId: PageId, sourcePage: Page, mathIdMap: Map<ItemId, ItemId>): List<PlotBlock> =
+        sourcePage.plots.map { plot ->
+            val imported = plot.copy(
+                id = ItemId(idGenerator.newId()),
+                sourceMathId = plot.sourceMathId?.let { mathIdMap[it] }
+            )
+            queries.insertPageItem(
+                imported.id.value,
+                pageId.value,
+                imported.z.toLong(),
+                PLOT_ITEM_KIND,
+                PlotPayloadCodec.encode(imported),
+                imported.x.toDouble(),
+                imported.y.toDouble(),
+                (imported.x + imported.width).toDouble(),
+                (imported.y + imported.height).toDouble(),
+                imported.createdAt.toEpochMilli()
+            )
+            imported
+        }
 
     private fun importShapes(pageId: PageId, sourcePage: Page): List<GeometryShape> = sourcePage.shapes.map { shape ->
         val imported = shape.copy(id = ItemId(idGenerator.newId()))

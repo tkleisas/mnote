@@ -54,6 +54,50 @@ class DataStoreSettingsRepositoryTest {
     }
 
     @Test
+    fun `kernel settings default off require consent and reset when consent is revoked`() = runTest {
+        val file = File(tempFolder.root, "kernel.preferences_pb")
+        val scope = CoroutineScope(UnconfinedTestDispatcher(testScheduler))
+        val dataStore = PreferenceDataStoreFactory.create(
+            scope = scope,
+            produceFile = { file }
+        )
+        try {
+            val repository = DataStoreSettingsRepository(dataStore)
+
+            assertEquals(KernelSettings(), repository.currentKernelSettings())
+
+            repository.setKernelEnabled(true)
+            assertEquals(
+                KernelSettings(enabled = false, consentGranted = false),
+                repository.currentKernelSettings()
+            )
+
+            repository.setKernelConsent(true)
+            assertEquals(
+                KernelSettings(enabled = true, consentGranted = true),
+                repository.currentKernelSettings()
+            )
+
+            repository.setKernelConsent(false)
+            assertEquals(KernelSettings(), repository.currentKernelSettings())
+
+            repository.setKernelConsent(true)
+            repository.setKernelEnabled(true)
+            assertEquals(
+                KernelSettings(enabled = true, consentGranted = true),
+                repository.currentKernelSettings()
+            )
+            repository.setKernelEnabled(false)
+            assertEquals(
+                KernelSettings(enabled = false, consentGranted = true),
+                repository.currentKernelSettings()
+            )
+        } finally {
+            scope.cancel()
+        }
+    }
+
+    @Test
     fun `chrome preferences are persisted and reset`() = runTest {
         val file = File(tempFolder.root, "chrome.preferences_pb")
         val scope = CoroutineScope(UnconfinedTestDispatcher(testScheduler))

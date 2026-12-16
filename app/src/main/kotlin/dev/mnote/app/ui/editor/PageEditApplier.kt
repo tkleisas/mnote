@@ -466,5 +466,8 @@ private fun dev.mnote.core.model.MathBlock.toNewMathBlock(): NewMathBlock = NewM
     svg = svg,
     svgWidth = svgWidth,
     svgHeight = svgHeight,
-    rotationDegrees = rotationDegrees
+    rotationDegrees = rotationDegrees,
+    sourceMathId = sourceMathId,
+    sourceRevision = sourceRevision,
+    kernelOperation = kernelOperation
 )

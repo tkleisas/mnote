@@ -1,4 +1,4 @@
-@file:Suppress("LongMethod", "LongParameterList")
+@file:Suppress("CyclomaticComplexMethod", "LongMethod", "LongParameterList")
 
 package dev.mnote.app.ui.editor
 
@@ -154,6 +154,8 @@ internal fun EditorBody(
             EditorError.NOTES_FAILED -> R.string.error_notes
             EditorError.HISTORY_FAILED -> R.string.error_history
             EditorError.RECOGNITION_FAILED -> R.string.error_recognition
+            EditorError.KERNEL_UNAVAILABLE -> R.string.error_kernel_unavailable
+            EditorError.KERNEL_FAILED -> R.string.error_kernel_failed
             else -> null
         }
         if (page != null && errorRes != null) {

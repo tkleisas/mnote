@@ -8,7 +8,7 @@ import kotlin.math.sin
 
 enum class PageObjectKind { INK, MATH, IMAGE, SHAPE, PLOT }
 
-enum class PageObjectDerivation { NONE, FORMULA_RECOGNITION, PLOT_FROM_FORMULA }
+enum class PageObjectDerivation { NONE, FORMULA_RECOGNITION, PLOT_FROM_FORMULA, KERNEL_RESULT }
 
 data class PageObjectBounds(val left: Float, val top: Float, val right: Float, val bottom: Float) {
     init {
@@ -350,10 +350,16 @@ object PageObjectAdapters {
                 block.rotationDegrees
             ),
             metadata = metadata,
-            provenance = if (block.sourceIds.isEmpty()) {
-                PageObjectProvenance(revision = block.latex)
-            } else {
-                PageObjectProvenance(
+            provenance = when {
+                block.sourceMathId != null -> PageObjectProvenance(
+                    sourceIds = setOf(block.sourceMathId),
+                    derivation = PageObjectDerivation.KERNEL_RESULT,
+                    revision = block.sourceRevision
+                )
+
+                block.sourceIds.isEmpty() -> PageObjectProvenance(revision = block.latex)
+
+                else -> PageObjectProvenance(
                     sourceIds = block.sourceIds,
                     derivation = PageObjectDerivation.FORMULA_RECOGNITION,
                     revision = block.latex

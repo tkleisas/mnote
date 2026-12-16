@@ -264,7 +264,10 @@ class FakeNotebookRepository : NotebookRepository {
             svgHeight = block.svgHeight,
             createdAt = Instant.parse("2026-12-08T10:02:00Z"),
             sourceIds = block.sourceIds,
-            rotationDegrees = block.rotationDegrees
+            rotationDegrees = block.rotationDegrees,
+            sourceMathId = block.sourceMathId,
+            sourceRevision = block.sourceRevision,
+            kernelOperation = block.kernelOperation
         )
         mathBlocks.getOrPut(page.id) { mutableListOf() } += saved
         return saved
@@ -612,10 +615,12 @@ class FakeNotebookRepository : NotebookRepository {
             }
             val sourceMap = source.inkStrokes.zip(importedVisible).associate { (old, new) -> old.id to new.id } +
                 source.hiddenInkStrokes.zip(importedHidden).associate { (old, new) -> old.id to new.id }
+            val sourceMathIds = source.mathBlocks.associate { it.id to ItemId(id("math")) }
             val importedMath = source.mathBlocks.map { block ->
                 block.copy(
-                    id = ItemId(id("math")),
-                    sourceIds = block.sourceIds.mapNotNull { sourceMap[it] }.toSet()
+                    id = sourceMathIds.getValue(block.id),
+                    sourceIds = block.sourceIds.mapNotNull { sourceMap[it] }.toSet(),
+                    sourceMathId = block.sourceMathId?.let { sourceMathIds[it] }
                 )
             }
             val mathMap = source.mathBlocks.zip(importedMath).associate { (old, new) -> old.id to new.id }

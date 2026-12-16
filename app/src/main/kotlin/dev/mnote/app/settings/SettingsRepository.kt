@@ -12,6 +12,7 @@ interface SettingsRepository {
     val pageTemplate: Flow<PageTemplate>
     val chromePreferences: Flow<ChromePreferences>
     val mathEditorMode: Flow<MathEditorMode>
+    val kernelSettings: Flow<KernelSettings>
 
     suspend fun currentPageSetup(): PageSetup
 
@@ -21,6 +22,8 @@ interface SettingsRepository {
 
     suspend fun currentMathEditorMode(): MathEditorMode
 
+    suspend fun currentKernelSettings(): KernelSettings
+
     suspend fun setPageFormat(format: PageFormat)
 
     suspend fun setOrientation(orientation: PageOrientation)
@@ -28,6 +31,10 @@ interface SettingsRepository {
     suspend fun setPageTemplate(template: PageTemplate)
 
     suspend fun setMathEditorMode(mode: MathEditorMode)
+
+    suspend fun setKernelEnabled(enabled: Boolean)
+
+    suspend fun setKernelConsent(granted: Boolean)
 
     suspend fun setPaletteMode(mode: PaletteMode)
 

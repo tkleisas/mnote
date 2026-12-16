@@ -36,8 +36,8 @@ android {
         applicationId = "dev.mnote.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 46
-        versionName = "0.20.0-beta11"
+        versionCode = 47
+        versionName = "0.20.0-beta12"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -109,6 +109,8 @@ dependencies {
     implementation(project(":core:model"))
     implementation(project(":core:data"))
     implementation(project(":present:server"))
+    implementation(project(":core:kernel"))
+    implementation(project(":core:kernel-symja"))
 
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.ui)

@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.20.0-beta12] - 2026-12-16
+
+### Added
+
+- Opt-in math kernel settings with default-off storage, explicit consent dialog,
+  offline-only messaging, lazy on-device `KernelService`, and diagnostic report
+  (adapter, operations, latency, sample result, errors). Disabled or
+  unconsented kernel calls fail with `UNAVAILABLE` without constructing Symja.
+- Derived symbolic result blocks: simplify, expand, factor, solve,
+  differentiate, integrate, and evaluate actions on math blocks create linked
+  results with `sourceMathId`, `sourceRevision`, and `kernelOperation`.
+- Math payload v2 and archive persistence for result provenance, import ID
+  remapping, stale-result detection/recompute, stale badge, and undoable result
+  insertion/recompute.
+
+## [0.20.0-beta11] - 2026-12-16
+
 ### Added
 
 - Tablet benchmark and selection decision for Symja (`docs/math-kernel-benchmark.md`):

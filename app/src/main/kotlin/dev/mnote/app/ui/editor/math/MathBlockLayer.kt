@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -68,6 +69,7 @@ internal fun MathBlockLayer(
     onPreviewIdChanged: (ItemId?) -> Unit = {},
     groupIds: Map<ItemId, String> = emptyMap(),
     lockedIds: Set<ItemId> = emptySet(),
+    staleIds: Set<ItemId> = emptySet(),
     onGroupTap: (String) -> Unit = {},
     externalSelectedId: ItemId? = null,
     onExternalSelectionConsumed: () -> Unit = {},
@@ -93,6 +95,7 @@ internal fun MathBlockLayer(
                 selected = block.id == selectedId,
                 groupId = groupIds[block.id],
                 locked = block.id in lockedIds,
+                stale = block.id in staleIds,
                 onSelect = { selectedId = block.id },
                 onGroupTap = onGroupTap,
                 onPreviewIdChanged = onPreviewIdChanged
@@ -115,6 +118,7 @@ private fun MathBlockBox(
     selected: Boolean,
     groupId: String?,
     locked: Boolean,
+    stale: Boolean,
     onSelect: () -> Unit,
     onGroupTap: (String) -> Unit,
     onPreviewIdChanged: (ItemId?) -> Unit
@@ -134,6 +138,7 @@ private fun MathBlockBox(
     val resizeLabel = stringResource(R.string.math_resize)
     val rotateLabel = stringResource(R.string.math_rotate)
     val resetRotationLabel = stringResource(R.string.math_reset_rotation)
+    val staleLabel = stringResource(R.string.math_kernel_result_stale)
     val density = LocalDensity.current
     val width = with(density) { (displayWidth * pageScale).toDp() }
     val height = with(density) { (displayHeight * pageScale).toDp() }
@@ -227,6 +232,24 @@ private fun MathBlockBox(
                             rotationDegrees = displayRotation
                         ),
                         scale = pageScale
+                    )
+                }
+            }
+            if (stale) {
+                Surface(
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .padding(2.dp)
+                        .testTag("math-stale-${block.id.value}")
+                        .semantics { contentDescription = staleLabel },
+                    shape = RoundedCornerShape(4.dp),
+                    color = MaterialTheme.colorScheme.errorContainer,
+                    tonalElevation = 2.dp
+                ) {
+                    Text(
+                        text = "!",
+                        color = MaterialTheme.colorScheme.onErrorContainer,
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                     )
                 }
             }

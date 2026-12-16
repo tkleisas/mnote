@@ -11,6 +11,7 @@ import dev.mnote.app.export.AndroidNotebookPdfExporter
 import dev.mnote.app.export.AndroidPagePngExporter
 import dev.mnote.app.export.NotebookPdfExporter
 import dev.mnote.app.export.PagePngExporter
+import dev.mnote.app.kernel.KernelService
 import dev.mnote.app.recognition.MathRecognitionService
 import dev.mnote.app.recognition.Pix2TextMathRecognitionService
 import dev.mnote.app.recognition.RecognitionSampleRecorder
@@ -79,6 +80,8 @@ class AppContainer(context: Context) {
 
     val recognitionSampleRecorder: RecognitionSampleRecorder =
         RecognitionSampleRecorder(context.applicationContext)
+
+    val kernelService: KernelService = KernelService()
 
     private companion object {
         const val DATABASE_NAME = "mnote.db"

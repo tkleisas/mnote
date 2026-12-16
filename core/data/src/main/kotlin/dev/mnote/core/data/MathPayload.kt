@@ -1,5 +1,6 @@
 package dev.mnote.core.data
 
+import dev.mnote.core.model.ItemId
 import dev.mnote.core.model.MathBlock
 import dev.mnote.core.model.NewMathBlock
 import kotlinx.serialization.ExperimentalSerializationApi
@@ -21,14 +22,18 @@ private data class MathPayload(
     val x: Float,
     val y: Float,
     val width: Float,
-    val height: Float
+    val height: Float,
+    val sourceMathId: String? = null,
+    val sourceRevision: String? = null,
+    val kernelOperation: String? = null
 )
 
 internal data class DecodedMath(val block: NewMathBlock)
 
 @OptIn(ExperimentalSerializationApi::class)
 internal object MathPayloadCodec {
-    private const val CURRENT_VERSION = 1
+    private const val CURRENT_VERSION = 2
+    private const val MIN_SUPPORTED_VERSION = 1
     private val cbor = Cbor {
         ignoreUnknownKeys = true
         encodeDefaults = true
@@ -45,7 +50,10 @@ internal object MathPayloadCodec {
             x = block.x,
             y = block.y,
             width = block.width,
-            height = block.height
+            height = block.height,
+            sourceMathId = block.sourceMathId?.value,
+            sourceRevision = block.sourceRevision,
+            kernelOperation = block.kernelOperation
         )
     )
 
@@ -60,13 +68,16 @@ internal object MathPayloadCodec {
             x = block.x,
             y = block.y,
             width = block.width,
-            height = block.height
+            height = block.height,
+            sourceMathId = block.sourceMathId?.value,
+            sourceRevision = block.sourceRevision,
+            kernelOperation = block.kernelOperation
         )
     )
 
     fun decode(payload: ByteArray): DecodedMath {
         val decoded = cbor.decodeFromByteArray<MathPayload>(payload)
-        require(decoded.version == CURRENT_VERSION) {
+        require(decoded.version in MIN_SUPPORTED_VERSION..CURRENT_VERSION) {
             "Unsupported math payload version ${decoded.version}"
         }
         return DecodedMath(
@@ -79,7 +90,10 @@ internal object MathPayloadCodec {
                 svg = decoded.svg,
                 svgWidth = decoded.svgWidth,
                 svgHeight = decoded.svgHeight,
-                rotationDegrees = decoded.rotationDegrees
+                rotationDegrees = decoded.rotationDegrees,
+                sourceMathId = decoded.sourceMathId?.let(::ItemId),
+                sourceRevision = decoded.sourceRevision,
+                kernelOperation = decoded.kernelOperation
             )
         )
     }

@@ -4,13 +4,17 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import dev.mnote.app.kernel.KernelDiagnosticReport
+import dev.mnote.app.kernel.KernelService
 import dev.mnote.app.recognition.MathRecognitionService
 import dev.mnote.app.settings.ChromePreferences
+import dev.mnote.app.settings.KernelSettings
 import dev.mnote.app.settings.MathEditorMode
 import dev.mnote.app.settings.NotebookChipMode
 import dev.mnote.app.settings.PaletteMode
 import dev.mnote.app.settings.PaletteSide
 import dev.mnote.app.settings.SettingsRepository
+import dev.mnote.core.kernel.KernelErrorKind
 import dev.mnote.core.model.PageFormat
 import dev.mnote.core.model.PageOrientation
 import dev.mnote.core.model.PageSetup
@@ -27,6 +31,9 @@ data class SettingsUiState(
     val pageTemplate: PageTemplate = PageTemplate.DOTTED,
     val chrome: ChromePreferences = ChromePreferences(),
     val mathEditorMode: MathEditorMode = MathEditorMode.VISUAL,
+    val kernel: KernelSettings = KernelSettings(),
+    val kernelDiagnostic: KernelDiagnosticReport? = null,
+    val kernelDiagnosticRunning: Boolean = false,
     val isLoading: Boolean = true,
     val recognitionModelInstalled: Boolean = false,
     val recognitionModelBusy: Boolean = false,
@@ -35,7 +42,8 @@ data class SettingsUiState(
 
 class SettingsViewModel(
     private val repository: SettingsRepository,
-    private val recognitionService: MathRecognitionService? = null
+    private val recognitionService: MathRecognitionService? = null,
+    private val kernelService: KernelService? = null
 ) : ViewModel() {
     private val _state = MutableStateFlow(
         SettingsUiState(
@@ -50,13 +58,15 @@ class SettingsViewModel(
                 repository.pageSetup,
                 repository.pageTemplate,
                 repository.chromePreferences,
-                repository.mathEditorMode
-            ) { setup, template, chrome, mathEditorMode ->
+                repository.mathEditorMode,
+                repository.kernelSettings
+            ) { setup, template, chrome, mathEditorMode, kernel ->
                 SettingsUiState(
                     pageSetup = setup,
                     pageTemplate = template,
                     chrome = chrome,
                     mathEditorMode = mathEditorMode,
+                    kernel = kernel,
                     isLoading = false
                 )
             }.collect { settings ->
@@ -64,7 +74,9 @@ class SettingsViewModel(
                     settings.copy(
                         recognitionModelInstalled = current.recognitionModelInstalled,
                         recognitionModelBusy = current.recognitionModelBusy,
-                        recognitionModelError = current.recognitionModelError
+                        recognitionModelError = current.recognitionModelError,
+                        kernelDiagnostic = current.kernelDiagnostic,
+                        kernelDiagnosticRunning = current.kernelDiagnosticRunning
                     )
                 }
             }
@@ -125,6 +137,53 @@ class SettingsViewModel(
         }
     }
 
+    fun enableKernelWithConsent() {
+        viewModelScope.launch {
+            repository.setKernelConsent(true)
+            repository.setKernelEnabled(true)
+            _state.update { it.copy(kernelDiagnostic = null) }
+        }
+    }
+
+    fun disableKernel() {
+        viewModelScope.launch {
+            repository.setKernelEnabled(false)
+            repository.setKernelConsent(false)
+            kernelService?.reset()
+            _state.update {
+                it.copy(
+                    kernelDiagnostic = null,
+                    kernelDiagnosticRunning = false
+                )
+            }
+        }
+    }
+
+    fun runKernelDiagnostic() {
+        val settings = _state.value.kernel
+        val service = kernelService
+        viewModelScope.launch {
+            _state.update {
+                it.copy(kernelDiagnosticRunning = true, kernelDiagnostic = null)
+            }
+            val report = if (service != null) {
+                service.diagnostics(settings)
+            } else {
+                KernelDiagnosticReport(
+                    available = false,
+                    errorKind = KernelErrorKind.UNAVAILABLE,
+                    message = "Math kernel is disabled"
+                )
+            }
+            _state.update {
+                it.copy(
+                    kernelDiagnostic = report,
+                    kernelDiagnosticRunning = false
+                )
+            }
+        }
+    }
+
     fun deleteRecognitionModel() {
         val service = recognitionService ?: return
         viewModelScope.launch {
@@ -149,9 +208,12 @@ class SettingsViewModel(
     }
 
     companion object {
-        fun factory(repository: SettingsRepository, recognitionService: MathRecognitionService? = null) =
-            viewModelFactory {
-                initializer { SettingsViewModel(repository, recognitionService) }
-            }
+        fun factory(
+            repository: SettingsRepository,
+            recognitionService: MathRecognitionService? = null,
+            kernelService: KernelService? = null
+        ) = viewModelFactory {
+            initializer { SettingsViewModel(repository, recognitionService, kernelService) }
+        }
     }
 }

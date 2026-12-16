@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
+@Suppress("TooManyFunctions")
 class DataStoreSettingsRepository(private val dataStore: DataStore<Preferences>) : SettingsRepository {
     private val safeData = dataStore.data.catch { error ->
         if (error is IOException) {
@@ -38,6 +39,9 @@ class DataStoreSettingsRepository(private val dataStore: DataStore<Preferences>)
     override val mathEditorMode: Flow<MathEditorMode> = safeData
         .map { preferences -> preferences.toMathEditorMode() }
 
+    override val kernelSettings: Flow<KernelSettings> = safeData
+        .map { preferences -> preferences.toKernelSettings() }
+
     override suspend fun currentPageSetup(): PageSetup = pageSetup.first()
 
     override suspend fun currentPageTemplate(): PageTemplate = pageTemplate.first()
@@ -45,6 +49,8 @@ class DataStoreSettingsRepository(private val dataStore: DataStore<Preferences>)
     override suspend fun currentChromePreferences(): ChromePreferences = chromePreferences.first()
 
     override suspend fun currentMathEditorMode(): MathEditorMode = mathEditorMode.first()
+
+    override suspend fun currentKernelSettings(): KernelSettings = kernelSettings.first()
 
     override suspend fun setPageFormat(format: PageFormat) {
         dataStore.edit { preferences ->
@@ -67,6 +73,21 @@ class DataStoreSettingsRepository(private val dataStore: DataStore<Preferences>)
     override suspend fun setMathEditorMode(mode: MathEditorMode) {
         dataStore.edit { preferences ->
             preferences[MATH_EDITOR_MODE_KEY] = mode.name
+        }
+    }
+
+    override suspend fun setKernelEnabled(enabled: Boolean) {
+        dataStore.edit { preferences ->
+            preferences[KERNEL_ENABLED_KEY] = enabled
+        }
+    }
+
+    override suspend fun setKernelConsent(granted: Boolean) {
+        dataStore.edit { preferences ->
+            preferences[KERNEL_CONSENT_KEY] = granted
+            if (!granted) {
+                preferences[KERNEL_ENABLED_KEY] = false
+            }
         }
     }
 
@@ -132,6 +153,14 @@ class DataStoreSettingsRepository(private val dataStore: DataStore<Preferences>)
         ?.let { stored -> MathEditorMode.entries.firstOrNull { it.name == stored } }
         ?: MathEditorMode.VISUAL
 
+    private fun Preferences.toKernelSettings(): KernelSettings {
+        val consent = this[KERNEL_CONSENT_KEY] ?: false
+        return KernelSettings(
+            enabled = (this[KERNEL_ENABLED_KEY] ?: false) && consent,
+            consentGranted = consent
+        )
+    }
+
     private fun Preferences.toChromePreferences(): ChromePreferences = ChromePreferences(
         paletteMode = this[PALETTE_MODE_KEY]
             ?.let { stored -> PaletteMode.entries.firstOrNull { it.name == stored } }
@@ -153,6 +182,8 @@ class DataStoreSettingsRepository(private val dataStore: DataStore<Preferences>)
         val ORIENTATION_KEY = stringPreferencesKey("page_orientation")
         val TEMPLATE_KEY = stringPreferencesKey("page_template")
         val MATH_EDITOR_MODE_KEY = stringPreferencesKey("math_editor_mode")
+        val KERNEL_ENABLED_KEY = booleanPreferencesKey("kernel_enabled")
+        val KERNEL_CONSENT_KEY = booleanPreferencesKey("kernel_consent")
         val PALETTE_MODE_KEY = stringPreferencesKey("chrome_palette_mode")
         val PALETTE_SIDE_KEY = stringPreferencesKey("chrome_palette_side")
         val CHIP_MODE_KEY = stringPreferencesKey("chrome_chip_mode")

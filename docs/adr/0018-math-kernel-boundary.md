@@ -1,6 +1,6 @@
 # ADR 0018 — Math kernel boundary and derived results
 
-- Status: Proposed; contract implemented, runtime not selected
+- Status: Accepted; contract and optional on-device Symja runtime implemented
 - Date: 2026-12-11
 
 ## Context

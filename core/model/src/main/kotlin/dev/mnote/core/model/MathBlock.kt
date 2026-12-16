@@ -20,7 +20,10 @@ data class MathBlock(
     val svgHeight: Float,
     val createdAt: Instant,
     val sourceIds: Set<ItemId> = emptySet(),
-    val rotationDegrees: Float = 0f
+    val rotationDegrees: Float = 0f,
+    val sourceMathId: ItemId? = null,
+    val sourceRevision: String? = null,
+    val kernelOperation: String? = null
 ) {
     init {
         require(latex.isNotBlank()) { "Math LaTeX must not be blank" }
@@ -28,6 +31,7 @@ data class MathBlock(
         require(width > 0f && height > 0f) { "Math size must be positive" }
         require(svgWidth > 0f && svgHeight > 0f) { "Math SVG viewport must be positive" }
         require(rotationDegrees.isFinite()) { "Math rotation must be finite" }
+        validateMathDerivation(sourceMathId, sourceRevision, kernelOperation)
     }
 }
 
@@ -41,7 +45,10 @@ data class NewMathBlock(
     val svgWidth: Float,
     val svgHeight: Float,
     val sourceIds: Set<ItemId> = emptySet(),
-    val rotationDegrees: Float = 0f
+    val rotationDegrees: Float = 0f,
+    val sourceMathId: ItemId? = null,
+    val sourceRevision: String? = null,
+    val kernelOperation: String? = null
 ) {
     init {
         require(latex.isNotBlank()) { "Math LaTeX must not be blank" }
@@ -49,5 +56,18 @@ data class NewMathBlock(
         require(width > 0f && height > 0f) { "Math size must be positive" }
         require(svgWidth > 0f && svgHeight > 0f) { "Math SVG viewport must be positive" }
         require(rotationDegrees.isFinite()) { "Math rotation must be finite" }
+        validateMathDerivation(sourceMathId, sourceRevision, kernelOperation)
+    }
+}
+
+private fun validateMathDerivation(sourceMathId: ItemId?, sourceRevision: String?, kernelOperation: String?) {
+    require(sourceMathId != null || sourceRevision == null) {
+        "A derived math result must keep its source math id"
+    }
+    require(sourceMathId == null || !sourceRevision.isNullOrBlank()) {
+        "A derived math result must keep its source revision"
+    }
+    require(kernelOperation == null || kernelOperation.isNotBlank()) {
+        "Kernel operation must not be blank"
     }
 }

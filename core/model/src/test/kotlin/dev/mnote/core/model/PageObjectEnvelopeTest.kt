@@ -172,6 +172,17 @@ class PageObjectEnvelopeTest {
         assertEquals(PageObjectDerivation.NONE, plainMath.provenance.derivation)
         assertTrue(plainMath.provenance.sourceIds.isEmpty())
 
+        val kernelResult = PageObjectAdapters.envelope(
+            sample.math.copy(
+                sourceMathId = sample.math.id,
+                sourceRevision = "x^2",
+                kernelOperation = "SIMPLIFY"
+            )
+        )
+        assertEquals(PageObjectDerivation.KERNEL_RESULT, kernelResult.provenance.derivation)
+        assertEquals(setOf(sample.math.id), kernelResult.provenance.sourceIds)
+        assertEquals("x^2", kernelResult.provenance.revision)
+
         val image = PageObjectAdapters.envelope(sample.image, metadata)
         assertEquals(PageObjectKind.IMAGE, image.kind)
         assertEquals(30f, image.placement.centerX)

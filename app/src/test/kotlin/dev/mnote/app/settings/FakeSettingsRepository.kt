@@ -13,7 +13,8 @@ class FakeSettingsRepository(
     initial: PageSetup = PageSetup(),
     initialTemplate: PageTemplate = PageTemplate.DOTTED,
     initialChrome: ChromePreferences = ChromePreferences(),
-    initialMathEditorMode: MathEditorMode = MathEditorMode.VISUAL
+    initialMathEditorMode: MathEditorMode = MathEditorMode.VISUAL,
+    initialKernel: KernelSettings = KernelSettings()
 ) : SettingsRepository {
     private val _pageSetup = MutableStateFlow(initial)
     override val pageSetup: StateFlow<PageSetup> = _pageSetup.asStateFlow()
@@ -27,6 +28,9 @@ class FakeSettingsRepository(
     private val _mathEditorMode = MutableStateFlow(initialMathEditorMode)
     override val mathEditorMode: StateFlow<MathEditorMode> = _mathEditorMode.asStateFlow()
 
+    private val _kernelSettings = MutableStateFlow(initialKernel)
+    override val kernelSettings: StateFlow<KernelSettings> = _kernelSettings.asStateFlow()
+
     override suspend fun currentPageSetup(): PageSetup = _pageSetup.value
 
     override suspend fun currentPageTemplate(): PageTemplate = _pageTemplate.value
@@ -34,6 +38,8 @@ class FakeSettingsRepository(
     override suspend fun currentChromePreferences(): ChromePreferences = _chromePreferences.value
 
     override suspend fun currentMathEditorMode(): MathEditorMode = _mathEditorMode.value
+
+    override suspend fun currentKernelSettings(): KernelSettings = _kernelSettings.value
 
     override suspend fun setPageFormat(format: PageFormat) {
         _pageSetup.update { it.copy(format = format) }
@@ -49,6 +55,24 @@ class FakeSettingsRepository(
 
     override suspend fun setMathEditorMode(mode: MathEditorMode) {
         _mathEditorMode.value = mode
+    }
+
+    override suspend fun setKernelEnabled(enabled: Boolean) {
+        _kernelSettings.update { current ->
+            KernelSettings(
+                enabled = enabled && current.consentGranted,
+                consentGranted = current.consentGranted
+            )
+        }
+    }
+
+    override suspend fun setKernelConsent(granted: Boolean) {
+        _kernelSettings.update { current ->
+            KernelSettings(
+                enabled = if (granted) current.enabled else false,
+                consentGranted = granted
+            )
+        }
     }
 
     override suspend fun setPaletteMode(mode: PaletteMode) {

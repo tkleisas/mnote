@@ -69,6 +69,7 @@ import dev.mnote.app.recognition.MathImageLoader
 import dev.mnote.app.recognition.MathRecognitionService
 import dev.mnote.app.settings.MathEditorMode
 import dev.mnote.app.ui.editor.formula.FormulaCandidateRasterizer
+import dev.mnote.core.kernel.KernelOperation
 import dev.mnote.core.model.InkStroke
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -94,7 +95,11 @@ fun MathBlockDialog(
     onPlot: (() -> Unit)? = null,
     onDeleteWithSource: (() -> Unit)? = null,
     sourceStrokes: List<InkStroke> = emptyList(),
-    onConfirmReRecognized: ((MathBlockDraft) -> Unit)? = null
+    onConfirmReRecognized: ((MathBlockDraft) -> Unit)? = null,
+    kernelOperations: List<KernelOperation> = emptyList(),
+    onKernelOperation: ((KernelOperation) -> Unit)? = null,
+    isKernelResultStale: Boolean = false,
+    onRecomputeResult: (() -> Unit)? = null
 ) {
     var mode by rememberSaveable(initialMode) {
         mutableStateOf(
@@ -412,6 +417,10 @@ fun MathBlockDialog(
                         } else {
                             null
                         },
+                        kernelOperations = kernelOperations,
+                        onKernelOperation = onKernelOperation,
+                        isKernelResultStale = isKernelResultStale,
+                        onRecomputeResult = onRecomputeResult,
                         onConfirm = ::submit,
                         onDelete = onDelete,
                         onDismiss = onDismiss,
@@ -473,6 +482,10 @@ fun MathBlockDialog(
                         } else {
                             null
                         },
+                        kernelOperations = kernelOperations,
+                        onKernelOperation = onKernelOperation,
+                        isKernelResultStale = isKernelResultStale,
+                        onRecomputeResult = onRecomputeResult,
                         onConfirm = ::submit,
                         onDelete = onDelete,
                         onDismiss = onDismiss,
@@ -525,6 +538,10 @@ private fun MathEditorPanel(
     onPlot: (() -> Unit)? = null,
     onDeleteWithSource: (() -> Unit)? = null,
     onReRecognize: (() -> Unit)? = null,
+    kernelOperations: List<KernelOperation> = emptyList(),
+    onKernelOperation: ((KernelOperation) -> Unit)? = null,
+    isKernelResultStale: Boolean = false,
+    onRecomputeResult: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val shape = if (landscape) {
@@ -556,6 +573,50 @@ private fun MathEditorPanel(
                 noticeRes = recognitionNotice,
                 error = recognitionError
             )
+
+            if (isKernelResultStale) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = stringResource(R.string.math_kernel_result_stale),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.weight(1f)
+                    )
+                    if (onRecomputeResult != null) {
+                        TextButton(
+                            onClick = onRecomputeResult,
+                            enabled = !exporting,
+                            modifier = Modifier.testTag("math-recompute-result")
+                        ) {
+                            Text(stringResource(R.string.math_kernel_result_recompute))
+                        }
+                    }
+                }
+            }
+
+            if (kernelOperations.isNotEmpty() && onKernelOperation != null) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    kernelOperations.forEach { operation ->
+                        TextButton(
+                            onClick = { onKernelOperation(operation) },
+                            enabled = !exporting && !recognizing,
+                            modifier = Modifier.testTag(
+                                "math-kernel-${operation.name.lowercase()}"
+                            )
+                        ) {
+                            Text(stringResource(operation.labelRes()))
+                        }
+                    }
+                }
+            }
 
             if (mode == MathEditorMode.VISUAL) {
                 MathVisualEditor(
@@ -767,3 +828,15 @@ private fun MathEditorActions(
 }
 
 private enum class ModelAction { IMAGE, RECOGNIZE_SOURCE }
+
+private fun KernelOperation.labelRes(): Int = when (this) {
+    KernelOperation.SIMPLIFY -> R.string.kernel_op_simplify
+    KernelOperation.EXPAND -> R.string.kernel_op_expand
+    KernelOperation.FACTOR -> R.string.kernel_op_factor
+    KernelOperation.SOLVE -> R.string.kernel_op_solve
+    KernelOperation.DIFFERENTIATE -> R.string.kernel_op_differentiate
+    KernelOperation.INTEGRATE -> R.string.kernel_op_integrate
+    KernelOperation.EVALUATE -> R.string.kernel_op_evaluate
+    KernelOperation.PLOT_2D -> R.string.kernel_op_plot_2d
+    KernelOperation.PLOT_3D -> R.string.kernel_op_plot_3d
+}

@@ -25,6 +25,7 @@ fun MnoteApp() {
         showSettings -> SettingsScreen(
             repository = settingsRepository,
             mathRecognitionService = application.container.mathRecognitionService,
+            kernelService = application.container.kernelService,
             onBack = { showSettings = false }
         )
 
@@ -45,6 +46,7 @@ fun MnoteApp() {
             settingsRepository = settingsRepository,
             mathRecognitionService = application.container.mathRecognitionService,
             recognitionSampleRecorder = application.container.recognitionSampleRecorder,
+            kernelService = application.container.kernelService,
             onBack = { openNotebookId = null }
         )
     }

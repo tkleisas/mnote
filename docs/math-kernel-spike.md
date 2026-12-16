@@ -1,8 +1,8 @@
 # Math kernel contract and Symja spike
 
-Status: foundation implemented; Symja selected as the first optional on-device
-kernel after tablet measurement (`docs/math-kernel-benchmark.md`); no runtime is
-shipped in the app yet.
+Status: optional Symja runtime integrated behind default-off settings and
+explicit consent (`docs/math-kernel-benchmark.md`); derived symbolic result
+blocks and stale/recompute handling are implemented.
 
 ## Modules
 
@@ -72,9 +72,8 @@ across 65 repeated samples, and ~28 MB additional PSS; all 46 corpus cases
 passed. Symja is selected as the first optional on-device kernel, while keeping
 Giac as fallback. See [math-kernel-benchmark.md](math-kernel-benchmark.md).
 
-## Next evaluation steps
+## Next steps
 
-1. Add editor-facing kernel settings/consent/diagnostics and derived-result
-   actions before any kernel is included as an app dependency.
-2. Complete the licence/notices audit for the exact Symja transitive modules.
+1. Complete the licence/notices audit for the exact Symja transitive modules.
+2. Add optional step-by-step results and kernel-result plot actions if needed.
 3. Keep Giac as the fallback if Symja misses the algebra or plotting bar.

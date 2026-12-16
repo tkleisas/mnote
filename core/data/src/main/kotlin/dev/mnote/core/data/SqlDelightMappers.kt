@@ -114,7 +114,11 @@ internal fun PageItemRow.toMathBlock(): MathBlock {
             .split(',')
             .filter { it.isNotBlank() }
             .map(::ItemId)
-            .toSet()
+            .toSet(),
+        rotationDegrees = decoded.rotationDegrees,
+        sourceMathId = decoded.sourceMathId,
+        sourceRevision = decoded.sourceRevision,
+        kernelOperation = decoded.kernelOperation
     )
 }
 

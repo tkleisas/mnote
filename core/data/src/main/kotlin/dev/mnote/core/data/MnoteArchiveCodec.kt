@@ -591,7 +591,10 @@ object MnoteArchiveCodec {
         svgHeight = svgHeight,
         createdAt = createdAt.toString(),
         sourceIds = sourceIds.map { it.value },
-        rotationDegrees = rotationDegrees
+        rotationDegrees = rotationDegrees,
+        sourceMathId = sourceMathId?.value,
+        sourceRevision = sourceRevision,
+        kernelOperation = kernelOperation
     )
 
     private fun MathDto.toDomain() = MathBlock(
@@ -607,7 +610,10 @@ object MnoteArchiveCodec {
         svgHeight = svgHeight,
         createdAt = Instant.parse(createdAt),
         sourceIds = sourceIds.map(::ItemId).toSet(),
-        rotationDegrees = rotationDegrees
+        rotationDegrees = rotationDegrees,
+        sourceMathId = sourceMathId?.let(::ItemId),
+        sourceRevision = sourceRevision,
+        kernelOperation = kernelOperation
     )
 
     private fun GeometryShape.toDto() = ShapeDto(
@@ -894,7 +900,10 @@ object MnoteArchiveCodec {
         val svgHeight: Float,
         val createdAt: String,
         val sourceIds: List<String> = emptyList(),
-        val rotationDegrees: Float = 0f
+        val rotationDegrees: Float = 0f,
+        val sourceMathId: String? = null,
+        val sourceRevision: String? = null,
+        val kernelOperation: String? = null
     )
 
     @Serializable

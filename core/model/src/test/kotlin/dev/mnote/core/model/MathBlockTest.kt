@@ -57,6 +57,32 @@ class MathBlockTest {
     }
 
     @Test
+    fun `derived math provenance requires a source and revision`() {
+        val sourceId = ItemId("source-math")
+        val result = block().copy(
+            sourceMathId = sourceId,
+            sourceRevision = "x^2",
+            kernelOperation = "SIMPLIFY"
+        )
+        assertEquals(sourceId, result.sourceMathId)
+        assertEquals("x^2", result.sourceRevision)
+        assertEquals("SIMPLIFY", result.kernelOperation)
+
+        shouldThrow<IllegalArgumentException> {
+            block().copy(sourceRevision = "x^2")
+        }
+        shouldThrow<IllegalArgumentException> {
+            block().copy(sourceMathId = sourceId, sourceRevision = " ")
+        }
+        shouldThrow<IllegalArgumentException> {
+            block().copy(kernelOperation = " ")
+        }
+        shouldThrow<IllegalArgumentException> {
+            newBlock().copy(sourceMathId = sourceId)
+        }
+    }
+
+    @Test
     fun `stored math blocks reject blank or non-positive data`() {
         shouldThrow<IllegalArgumentException> {
             block().copy(latex = " ")

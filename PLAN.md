@@ -496,12 +496,12 @@ In progress. See [ADR 0018](docs/adr/0018-math-kernel-boundary.md),
 - [x] Decide whether to ship Symja or fall back to Giac/Qalculate: ship Symja
   as an optional local kernel; retain Giac fallback and Qalculate secondary.
 - [x] Expression/AST round-trip layer with explicit unsupported-syntax errors.
-- [ ] Kernel settings, consent, and diagnostics; app remains fully offline-capable.
+- [x] Kernel settings, consent, and diagnostics; app remains fully offline-capable.
 
 ### 0.19.0 — symbolic operations
 
-- [ ] Simplify, expand, factor, solve, differentiate, integrate, evaluate.
-- [ ] Derived math result blocks linked to source revisions; stale-result handling.
+- [x] Simplify, expand, factor, solve, differentiate, integrate, evaluate.
+- [x] Derived math result blocks linked to source revisions; stale-result handling.
 - [ ] Optional step-by-step results and copy/export actions.
 - [ ] Golden tests and a labelled expression corpus.
 

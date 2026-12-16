@@ -44,6 +44,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.mnote.app.R
 import dev.mnote.app.export.NotebookPdfExporter
 import dev.mnote.app.export.PagePngExporter
+import dev.mnote.app.kernel.isStaleKernelResult
 import dev.mnote.app.recognition.MathRecognitionService
 import dev.mnote.app.settings.ChromePreferences
 import dev.mnote.app.settings.MathEditorMode
@@ -59,6 +60,7 @@ import dev.mnote.app.ui.editor.ink.PageInkSurface
 import dev.mnote.app.ui.editor.ink.PageSurfaceOptions
 import dev.mnote.app.ui.editor.math.MathBlockActions
 import dev.mnote.app.ui.editor.math.MathBlockDialog
+import dev.mnote.core.kernel.KernelOperation
 import dev.mnote.core.model.GeometryShape
 import dev.mnote.core.model.MathBlock
 import dev.mnote.core.model.NotebookId
@@ -71,6 +73,7 @@ import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
+@Suppress("CyclomaticComplexMethod")
 @Composable
 internal fun MathBlockHost(
     show: Boolean,
@@ -80,7 +83,10 @@ internal fun MathBlockHost(
     recognitionService: MathRecognitionService,
     viewModel: EditorViewModel,
     onDismiss: () -> Unit,
-    onPlot: (MathBlock) -> Unit = {}
+    onPlot: (MathBlock) -> Unit = {},
+    kernelEnabled: Boolean = false,
+    onKernelOperation: (MathBlock, KernelOperation) -> Unit = { _, _ -> },
+    onRecomputeResult: (MathBlock) -> Unit = {}
 ) {
     if (!show || page == null) return
     val sourceStrokes = editing
@@ -120,7 +126,30 @@ internal fun MathBlockHost(
                 viewModel.updateReRecognizedMathBlock(block, draft)
                 onDismiss()
             }
-        }
+        },
+        kernelOperations = if (editing != null && kernelEnabled) {
+            KERNEL_DIALOG_OPERATIONS
+        } else {
+            emptyList()
+        },
+        onKernelOperation = editing
+            ?.takeIf { kernelEnabled }
+            ?.let { block ->
+                { operation ->
+                    onKernelOperation(block, operation)
+                    onDismiss()
+                }
+            },
+        isKernelResultStale = editing
+            ?.let { block -> block.sourceMathId != null && block.isStaleKernelResult(page) } == true,
+        onRecomputeResult = editing
+            ?.takeIf { block -> block.sourceMathId != null && block.isStaleKernelResult(page) }
+            ?.let { block ->
+                {
+                    onRecomputeResult(block)
+                    onDismiss()
+                }
+            }
     )
 }
 
@@ -206,3 +235,13 @@ internal fun EditorDialogs(
         )
     }
 }
+
+private val KERNEL_DIALOG_OPERATIONS = listOf(
+    KernelOperation.SIMPLIFY,
+    KernelOperation.EXPAND,
+    KernelOperation.FACTOR,
+    KernelOperation.SOLVE,
+    KernelOperation.DIFFERENTIATE,
+    KernelOperation.INTEGRATE,
+    KernelOperation.EVALUATE
+)

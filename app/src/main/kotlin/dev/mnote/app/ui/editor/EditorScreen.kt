@@ -44,10 +44,12 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.mnote.app.R
 import dev.mnote.app.export.NotebookPdfExporter
 import dev.mnote.app.export.PagePngExporter
+import dev.mnote.app.kernel.KernelService
 import dev.mnote.app.plot.LatexPlotNormalizer
 import dev.mnote.app.recognition.MathRecognitionService
 import dev.mnote.app.recognition.RecognitionSampleRecorder
 import dev.mnote.app.settings.ChromePreferences
+import dev.mnote.app.settings.KernelSettings
 import dev.mnote.app.settings.MathEditorMode
 import dev.mnote.app.settings.PaletteMode
 import dev.mnote.app.settings.PaletteSide
@@ -60,6 +62,7 @@ import dev.mnote.app.ui.editor.image.ImageBlockActions
 import dev.mnote.app.ui.editor.ink.InkCallbacks
 import dev.mnote.app.ui.editor.ink.PageInkSurface
 import dev.mnote.app.ui.editor.ink.PageSurfaceOptions
+import dev.mnote.app.ui.editor.kernel.KernelResultHost
 import dev.mnote.app.ui.editor.math.MathBlockActions
 import dev.mnote.app.ui.editor.math.MathBlockDialog
 import dev.mnote.app.ui.editor.plot.PlotBlockActions
@@ -86,6 +89,7 @@ fun EditorScreen(
     settingsRepository: SettingsRepository,
     mathRecognitionService: MathRecognitionService,
     recognitionSampleRecorder: RecognitionSampleRecorder,
+    kernelService: KernelService,
     onBack: () -> Unit
 ) {
     val viewModel: EditorViewModel = viewModel(
@@ -96,7 +100,9 @@ fun EditorScreen(
             pdfExporter = pdfExporter,
             pngExporter = pngExporter,
             mathRecognitionService = mathRecognitionService,
-            sampleRecorder = recognitionSampleRecorder
+            sampleRecorder = recognitionSampleRecorder,
+            settingsRepository = settingsRepository,
+            kernelService = kernelService
         )
     )
     EditorScreenContent(
@@ -121,6 +127,9 @@ private fun EditorScreenContent(
     )
     val mathEditorMode by settingsRepository.mathEditorMode.collectAsStateWithLifecycle(
         initialValue = MathEditorMode.VISUAL
+    )
+    val kernelSettings by settingsRepository.kernelSettings.collectAsStateWithLifecycle(
+        initialValue = KernelSettings()
     )
     var showPages by rememberSaveable { mutableStateOf(false) }
     var showNotes by rememberSaveable { mutableStateOf(false) }
@@ -254,6 +263,8 @@ private fun EditorScreenContent(
         viewModel = viewModel
     )
 
+    KernelResultHost(state = state, viewModel = viewModel)
+
     MathBlockHost(
         show = showMath,
         page = state.page,
@@ -274,7 +285,10 @@ private fun EditorScreenContent(
             showMath = false
             editingMathId = null
             showPlot = true
-        }
+        },
+        kernelEnabled = kernelSettings.active,
+        onKernelOperation = viewModel::requestKernelOperation,
+        onRecomputeResult = viewModel::recomputeKernelResult
     )
 
     val editingPlot = editingPlotId?.let { id ->

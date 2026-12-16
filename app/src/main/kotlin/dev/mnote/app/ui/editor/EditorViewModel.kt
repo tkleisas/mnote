@@ -7,11 +7,17 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import dev.mnote.app.export.NotebookPdfExporter
 import dev.mnote.app.export.PagePngExporter
+import dev.mnote.app.kernel.KernelService
+import dev.mnote.app.kernel.PendingKernelResult
+import dev.mnote.app.kernel.detectKernelVariable
+import dev.mnote.app.kernel.kernelOperationFromName
 import dev.mnote.app.logging.AndroidAppLogger
 import dev.mnote.app.logging.AppLogger
 import dev.mnote.app.presentation.PageSnapshotRenderer
 import dev.mnote.app.recognition.MathRecognitionService
 import dev.mnote.app.recognition.RecognitionSampleRecorder
+import dev.mnote.app.settings.KernelSettings
+import dev.mnote.app.settings.SettingsRepository
 import dev.mnote.app.ui.editor.formula.FormulaAssistNotice
 import dev.mnote.app.ui.editor.formula.FormulaAssistStatus
 import dev.mnote.app.ui.editor.formula.FormulaAssistUiState
@@ -29,6 +35,11 @@ import dev.mnote.app.ui.editor.ink.transformEncodedInputAroundPoint
 import dev.mnote.app.ui.editor.ink.transformEncodedInputAroundRotatedCenter
 import dev.mnote.app.ui.editor.ink.translateEncodedInput
 import dev.mnote.app.ui.editor.math.MathBlockDraft
+import dev.mnote.core.kernel.KernelError
+import dev.mnote.core.kernel.KernelErrorKind
+import dev.mnote.core.kernel.KernelOperation
+import dev.mnote.core.kernel.KernelRequest
+import dev.mnote.core.kernel.KernelResult
 import dev.mnote.core.model.BrushFamilyId
 import dev.mnote.core.model.GeometryShape
 import dev.mnote.core.model.ImageBlock
@@ -98,7 +109,9 @@ data class EditorUiState(
     val showGuides: Boolean = false,
     val pageView: PageViewState = PageViewState(),
     val pageThumbnails: Map<PageId, ByteArray> = emptyMap(),
-    val formulaAssist: FormulaAssistUiState = FormulaAssistUiState()
+    val formulaAssist: FormulaAssistUiState = FormulaAssistUiState(),
+    val kernelOperationRunning: Boolean = false,
+    val pendingKernelResult: PendingKernelResult? = null
 ) {
     val toolConfig: InkToolConfig
         get() = InkToolConfig(tool, inkColorArgb, inkSizePt)
@@ -125,7 +138,9 @@ enum class EditorError {
     ERASE_FAILED,
     NOTES_FAILED,
     HISTORY_FAILED,
-    RECOGNITION_FAILED
+    RECOGNITION_FAILED,
+    KERNEL_UNAVAILABLE,
+    KERNEL_FAILED
 }
 
 @Suppress("LargeClass", "LongParameterList", "TooManyFunctions")
@@ -137,7 +152,9 @@ class EditorViewModel(
     private val logger: AppLogger = AppLogger.None,
     private val snapshotRenderer: PageSnapshotRenderer = PageSnapshotRenderer(),
     private val recognitionService: MathRecognitionService? = null,
-    private val sampleRecorder: RecognitionSampleRecorder? = null
+    private val sampleRecorder: RecognitionSampleRecorder? = null,
+    private val settingsRepository: SettingsRepository? = null,
+    private val kernelService: KernelService? = null
 ) : ViewModel() {
     private val _state = MutableStateFlow(EditorUiState())
     val state: StateFlow<EditorUiState> = _state.asStateFlow()
@@ -154,6 +171,7 @@ class EditorViewModel(
     private var formulaSession: FormulaSession? = null
     private var formulaIdleJob: Job? = null
     private var formulaCandidateCounter = 0L
+    private var kernelRequestCounter = 0L
     private var pendingFormulaCandidateId: Long? = null
     private val previewRenderer = PageSnapshotRenderer(scale = PREVIEW_SCALE)
     private val thumbnailRenderer = PageSnapshotRenderer(scale = THUMBNAIL_SCALE)
@@ -1294,6 +1312,248 @@ class EditorViewModel(
                 _state.update { it.copy(error = EditorError.SAVE_FAILED) }
             }
         }
+    }
+
+    fun requestKernelOperation(block: MathBlock, operation: KernelOperation) {
+        requestKernelOperation(block, operation, targetResultId = null)
+    }
+
+    @Suppress("ReturnCount")
+    fun recomputeKernelResult(block: MathBlock) {
+        val sourceId = block.sourceMathId ?: return
+        val operation = kernelOperationFromName(block.kernelOperation) ?: return
+        val page = _state.value.page ?: return
+        val source = page.mathBlocks.firstOrNull { it.id == sourceId }
+        if (source == null) {
+            _state.update { it.copy(error = EditorError.KERNEL_FAILED) }
+            return
+        }
+        requestKernelOperation(source, operation, targetResultId = block.id)
+    }
+
+    @Suppress("LongMethod", "ReturnCount")
+    private fun requestKernelOperation(source: MathBlock, operation: KernelOperation, targetResultId: ItemId?) {
+        val page = _state.value.page ?: return
+        if (_state.value.kernelOperationRunning) return
+        val service = kernelService
+        viewModelScope.launch {
+            _state.update { it.copy(kernelOperationRunning = true, error = null) }
+            val settings = runCatching { settingsRepository?.currentKernelSettings() }
+                .getOrNull() ?: KernelSettings()
+            if (service == null || !settings.active) {
+                _state.update {
+                    it.copy(
+                        kernelOperationRunning = false,
+                        error = EditorError.KERNEL_UNAVAILABLE
+                    )
+                }
+                return@launch
+            }
+            val requestId = "kernel-${operation.name.lowercase()}-${++kernelRequestCounter}"
+            val result = runCatching {
+                service.execute(
+                    KernelRequest(
+                        id = requestId,
+                        operation = operation,
+                        latex = source.latex,
+                        variable = detectKernelVariable(source.latex)
+                    ),
+                    settings
+                )
+            }.getOrElse { error ->
+                KernelResult.Failure(
+                    requestId,
+                    KernelError(
+                        KernelErrorKind.INTERNAL,
+                        error.message ?: "Kernel execution failed"
+                    )
+                )
+            }
+            if (_state.value.page?.id != page.id) {
+                _state.update { it.copy(kernelOperationRunning = false) }
+                return@launch
+            }
+            when (result) {
+                is KernelResult.Success -> {
+                    val latex = result.latex?.takeIf { it.isNotBlank() }
+                        ?: result.numeric?.toString()
+                    if (latex.isNullOrBlank()) {
+                        _state.update {
+                            it.copy(
+                                kernelOperationRunning = false,
+                                error = EditorError.KERNEL_FAILED
+                            )
+                        }
+                    } else {
+                        _state.update { current ->
+                            if (current.page?.id != page.id) return@update current
+                            current.copy(
+                                kernelOperationRunning = false,
+                                pendingKernelResult = PendingKernelResult(
+                                    id = ++kernelRequestCounter,
+                                    pageId = page.id,
+                                    sourceMathId = source.id,
+                                    sourceRevision = source.latex,
+                                    operation = operation,
+                                    latex = latex,
+                                    targetResultId = targetResultId
+                                ),
+                                error = null
+                            )
+                        }
+                    }
+                }
+
+                is KernelResult.Failure -> _state.update {
+                    it.copy(
+                        kernelOperationRunning = false,
+                        error = EditorError.KERNEL_FAILED
+                    )
+                }
+            }
+        }
+    }
+
+    fun failKernelResult(pending: PendingKernelResult) {
+        if (_state.value.pendingKernelResult?.id != pending.id) return
+        _state.update {
+            it.copy(
+                pendingKernelResult = null,
+                kernelOperationRunning = false,
+                error = EditorError.KERNEL_FAILED
+            )
+        }
+    }
+
+    @Suppress("LongMethod", "ReturnCount")
+    fun applyKernelResult(pending: PendingKernelResult, draft: MathBlockDraft) {
+        val page = _state.value.page ?: return
+        if (pending.pageId != page.id || _state.value.pendingKernelResult?.id != pending.id) return
+        val source = page.mathBlocks.firstOrNull { it.id == pending.sourceMathId }
+        if (source == null) {
+            _state.update {
+                it.copy(
+                    pendingKernelResult = null,
+                    kernelOperationRunning = false,
+                    error = EditorError.KERNEL_FAILED
+                )
+            }
+            return
+        }
+        val targetId = pending.targetResultId
+        if (targetId != null) {
+            val target = page.mathBlocks.firstOrNull { it.id == targetId }
+            if (target == null) {
+                _state.update {
+                    it.copy(
+                        pendingKernelResult = null,
+                        kernelOperationRunning = false,
+                        error = EditorError.KERNEL_FAILED
+                    )
+                }
+                return
+            }
+            val updated = fitKernelResultInside(target, draft, source, page)
+            if (updated == null) {
+                _state.update {
+                    it.copy(
+                        pendingKernelResult = null,
+                        kernelOperationRunning = false,
+                        error = EditorError.KERNEL_FAILED
+                    )
+                }
+                return
+            }
+            _state.update { it.copy(pendingKernelResult = null, error = null) }
+            persistMathUpdate(page, target, updated)
+            return
+        }
+        if (!draft.hasUsableViewport()) return
+        val (width, height) = fittedMathSize(draft, page) ?: return
+        val x = source.x.coerceIn(0f, (page.spec.widthPt - width).coerceAtLeast(0f))
+        var y = source.y + source.height + KERNEL_RESULT_GAP_PT
+        if (y + height > page.spec.heightPt) {
+            y = (source.y - height - KERNEL_RESULT_GAP_PT)
+                .takeIf { it >= 0f }
+                ?: source.y.coerceIn(0f, (page.spec.heightPt - height).coerceAtLeast(0f))
+        }
+        val newBlock = NewMathBlock(
+            x = x,
+            y = y.coerceIn(0f, (page.spec.heightPt - height).coerceAtLeast(0f)),
+            width = width,
+            height = height,
+            latex = draft.latex,
+            svg = draft.svg,
+            svgWidth = draft.svgWidth,
+            svgHeight = draft.svgHeight,
+            sourceMathId = source.id,
+            sourceRevision = source.latex,
+            kernelOperation = pending.operation.name
+        )
+        _state.update { it.copy(pendingKernelResult = null, error = null) }
+        viewModelScope.launch {
+            runCatching { repository.appendMathBlock(page.id, newBlock) }
+                .onSuccess { saved ->
+                    _state.update { current ->
+                        if (current.page?.id != page.id) return@update current
+                        current.copy(
+                            page = current.page.copy(
+                                mathBlocks = (current.page.mathBlocks + saved).sortedBy { it.z }
+                            ),
+                            inkHistoryRevision = current.inkHistoryRevision + 1,
+                            error = null
+                        )
+                    }
+                    historyMutex.withLock {
+                        if (_state.value.page?.id == page.id) {
+                            history.record(PageEdit.MathAdded(saved))
+                            syncHistoryState()
+                        }
+                    }
+                    invalidateThumbnail(page.id)
+                    presentation.notifyContentChanged()
+                }
+                .onFailure { error ->
+                    logger.error("Failed to insert kernel result", error)
+                    _state.update { it.copy(error = EditorError.SAVE_FAILED) }
+                }
+        }
+    }
+
+    @Suppress("ReturnCount")
+    private fun fitKernelResultInside(
+        block: MathBlock,
+        draft: MathBlockDraft,
+        source: MathBlock,
+        page: Page
+    ): MathBlock? {
+        if (!draft.hasUsableViewport()) return null
+        val scale = minOf(
+            block.width / draft.svgWidth,
+            block.height / draft.svgHeight
+        )
+        if (!scale.isFinite() || scale <= 0f) return null
+        val width = draft.svgWidth * scale
+        val height = draft.svgHeight * scale
+        val centerX = block.x + block.width / 2f
+        val centerY = block.y + block.height / 2f
+        val x = (centerX - width / 2f)
+            .coerceIn(0f, (page.spec.widthPt - width).coerceAtLeast(0f))
+        val y = (centerY - height / 2f)
+            .coerceIn(0f, (page.spec.heightPt - height).coerceAtLeast(0f))
+        return block.copy(
+            x = x,
+            y = y,
+            width = width,
+            height = height,
+            latex = draft.latex,
+            svg = draft.svg,
+            svgWidth = draft.svgWidth,
+            svgHeight = draft.svgHeight,
+            sourceMathId = source.id,
+            sourceRevision = source.latex,
+            kernelOperation = block.kernelOperation
+        )
     }
 
     fun moveImageBlock(imageId: ItemId, x: Float, y: Float) {
@@ -2490,6 +2750,7 @@ class EditorViewModel(
         private const val PLOT_MIN_HEIGHT_PT = 32f
         private const val PLOT_DUPLICATE_OFFSET_PT = 12f
         private const val OBJECT_DUPLICATE_OFFSET_PT = 12f
+        private const val KERNEL_RESULT_GAP_PT = 12f
         private const val FULL_ROTATION_DEGREES = 360f
         private const val FORMULA_IDLE_MS = 900L
         private const val FORMULA_MERGE_MARGIN_PT = 16f
@@ -2506,6 +2767,8 @@ class EditorViewModel(
             pngExporter: PagePngExporter?,
             mathRecognitionService: MathRecognitionService? = null,
             sampleRecorder: RecognitionSampleRecorder? = null,
+            settingsRepository: SettingsRepository? = null,
+            kernelService: KernelService? = null,
             logger: AppLogger = AndroidAppLogger
         ) = viewModelFactory {
             initializer {
@@ -2516,7 +2779,9 @@ class EditorViewModel(
                     pngExporter = pngExporter,
                     logger = logger,
                     recognitionService = mathRecognitionService,
-                    sampleRecorder = sampleRecorder
+                    sampleRecorder = sampleRecorder,
+                    settingsRepository = settingsRepository,
+                    kernelService = kernelService
                 )
             }
         }
