@@ -60,11 +60,11 @@ import dev.mnote.app.geometry.GeometryRenderer
 import dev.mnote.app.math.MathBlockRenderer
 import dev.mnote.app.plot.PlotRenderer
 import dev.mnote.app.render.ImageBlockRenderer
-import dev.mnote.core.model.GeometryMath
 import dev.mnote.core.model.GeometryShape
 import dev.mnote.core.model.ImageBlock
 import dev.mnote.core.model.ItemId
 import dev.mnote.core.model.MathBlock
+import dev.mnote.core.model.PageObjectAdapters
 import dev.mnote.core.model.PlotBlock
 import dev.mnote.core.model.Point
 import kotlin.math.atan2
@@ -776,22 +776,13 @@ private fun DrawScope.drawObjectPreview(
     canvas.restore()
 }
 
-private fun MathBlock.selectionPoints(): List<Point> = rotatedRectanglePoints(x, y, width, height, rotationDegrees)
+private fun MathBlock.selectionPoints(): List<Point> = PageObjectAdapters.envelope(this).placement.selectionPoints()
 
-private fun ImageBlock.selectionPoints(): List<Point> = rotatedRectanglePoints(x, y, width, height, rotationDegrees)
+private fun ImageBlock.selectionPoints(): List<Point> = PageObjectAdapters.envelope(this).placement.selectionPoints()
 
-private fun PlotBlock.selectionPoints(): List<Point> = rotatedRectanglePoints(x, y, width, height, rotationDegrees)
+private fun PlotBlock.selectionPoints(): List<Point> = PageObjectAdapters.envelope(this).placement.selectionPoints()
 
-private fun GeometryShape.selectionPoints(): List<Point> {
-    val bounds = GeometryMath.bounds(this)
-    return rotatedRectanglePoints(
-        bounds.left,
-        bounds.top,
-        bounds.right - bounds.left,
-        bounds.bottom - bounds.top,
-        rotationDegrees
-    )
-}
+private fun GeometryShape.selectionPoints(): List<Point> = PageObjectAdapters.envelope(this).placement.selectionPoints()
 
 private fun hitTestMember(
     point: Point,

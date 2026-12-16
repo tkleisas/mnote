@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.20.0-beta10] - 2026-12-16
+
+### Added
+
+- Shared page-object envelope in `core:model` with common bounds, placement,
+  canonical transform, metadata, provenance, capabilities, and adapters for
+  ink, math, images, geometry, and plots.
+- Selection corners for lasso/group selection are projected through the shared
+  placement adapter, removing duplicated rotated-rectangle math.
+
+### Changed
+
+- Mixed-selection move/rotate/scale uses one `PageObjectTransform` payload for
+  math, image, plot, geometry, and formula-source ink transforms.
+- Rotated rectangle/ellipse geometry transforms now preserve local geometry
+  orientation and update `rotationDegrees` consistently instead of rotating
+  raw corner pairs.
+
 ## [0.20.0-beta9] - 2026-12-16
 
 ### Added

@@ -691,7 +691,8 @@ class EditorViewModelTest {
         assertEquals(90f, transformed.images.single().rotationDegrees)
         assertEquals(150f, transformed.images.single().x, 0.01f)
         assertEquals(130f, transformed.images.single().y, 0.01f)
-        assertEquals(190f, transformed.shapes.single().points.first().x, 0.01f)
+        assertEquals(90f, transformed.shapes.single().rotationDegrees, 0.01f)
+        assertEquals(160f, transformed.shapes.single().points.first().x, 0.01f)
         assertEquals(10f, transformed.shapes.single().points.first().y, 0.01f)
 
         viewModel.undo()
@@ -701,6 +702,7 @@ class EditorViewModelTest {
         assertEquals(20f, restored.mathBlocks.single().x, 0.01f)
         assertEquals(0f, restored.images.single().rotationDegrees)
         assertEquals(130f, restored.images.single().x, 0.01f)
+        assertEquals(0f, restored.shapes.single().rotationDegrees, 0.01f)
         assertEquals(10f, restored.shapes.single().points.first().x, 0.01f)
     }
 

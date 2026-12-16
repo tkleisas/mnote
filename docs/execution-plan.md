@@ -44,7 +44,8 @@ Each phase is complete only when its acceptance checks and tests pass.
       (reveal/re-hide source).
 - [x] Persistent common object metadata for lock, visibility, and opacity,
       with archive v6 round-trip and tablet schema v4 migration.
-- [ ] Page-object envelope adapters for common bounds/transform payloads.
+- [x] Page-object envelope adapters for common bounds/transform payloads,
+      selection corners, capabilities, provenance, and canonical mixed transforms.
 
 ## Phase 3 — non-destructive formula actions
 

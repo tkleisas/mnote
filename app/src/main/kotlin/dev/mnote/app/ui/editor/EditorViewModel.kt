@@ -43,7 +43,10 @@ import dev.mnote.core.model.NotebookId
 import dev.mnote.core.model.NotebookRepository
 import dev.mnote.core.model.Page
 import dev.mnote.core.model.PageId
+import dev.mnote.core.model.PageObjectAdapters
 import dev.mnote.core.model.PageObjectMetadata
+import dev.mnote.core.model.PageObjectPayload
+import dev.mnote.core.model.PageObjectTransform
 import dev.mnote.core.model.PageObjectUpdates
 import dev.mnote.core.model.PageSummary
 import dev.mnote.core.model.PlotBlock
@@ -1593,6 +1596,8 @@ class EditorViewModel(
         } else {
             dy
         }
+        val transform = PageObjectTransform(clampedDx, clampedDy, degrees, scale)
+        val pivot = ShapePoint(centerX, centerY)
 
         val inkBefore = selection.indices.mapNotNull { page.inkStrokes.getOrNull(it) }
             .filter { it.id !in page.lockedIds }
@@ -1614,33 +1619,9 @@ class EditorViewModel(
         }
         val mathTransforms = mathBefore.map { block ->
             val sourcesBefore = formulaSources(page, block)
-            val blockCenterX = block.x + block.width / 2f
-            val blockCenterY = block.y + block.height / 2f
-            val newCenterX = rotateX(
-                blockCenterX,
-                blockCenterY,
-                centerX,
-                centerY,
-                degrees,
-                scale
-            ) + clampedDx
-            val newCenterY = rotateY(
-                blockCenterX,
-                blockCenterY,
-                centerX,
-                centerY,
-                degrees,
-                scale
-            ) + clampedDy
-            val newWidth = block.width * scale
-            val newHeight = block.height * scale
-            val after = block.copy(
-                x = newCenterX - newWidth / 2f,
-                y = newCenterY - newHeight / 2f,
-                width = newWidth,
-                height = newHeight,
-                rotationDegrees = normalizeDegrees(block.rotationDegrees + degrees)
-            )
+            val after = PageObjectAdapters.envelope(block)
+                .transformed(transform, pivot)
+                .mathPayload()
             val sourcesAfter = sourcesBefore.map { stroke ->
                 stroke.copy(
                     input = transformEncodedInputAroundPoint(
@@ -1660,50 +1641,23 @@ class EditorViewModel(
             it.id in selection.imageIds && it.id !in page.lockedIds
         }
         val imagesAfter = imagesBefore.map { image ->
-            val imageCenterX = image.x + image.width / 2f
-            val imageCenterY = image.y + image.height / 2f
-            val newCenterX = rotateX(imageCenterX, imageCenterY, centerX, centerY, degrees, scale) + clampedDx
-            val newCenterY = rotateY(imageCenterX, imageCenterY, centerX, centerY, degrees, scale) + clampedDy
-            val newWidth = image.width * scale
-            val newHeight = image.height * scale
-            image.copy(
-                x = newCenterX - newWidth / 2f,
-                y = newCenterY - newHeight / 2f,
-                width = newWidth,
-                height = newHeight,
-                rotationDegrees = normalizeDegrees(image.rotationDegrees + degrees)
-            )
+            PageObjectAdapters.envelope(image)
+                .transformed(transform, pivot)
+                .imagePayload()
         }
         val plotsBefore = page.plots.filter {
             it.id in selection.plotIds && it.id !in page.lockedIds
         }
         val plotsAfter = plotsBefore.map { plot ->
-            val plotCenterX = plot.x + plot.width / 2f
-            val plotCenterY = plot.y + plot.height / 2f
-            val newCenterX = rotateX(plotCenterX, plotCenterY, centerX, centerY, degrees, scale) + clampedDx
-            val newCenterY = rotateY(plotCenterX, plotCenterY, centerX, centerY, degrees, scale) + clampedDy
-            val newWidth = plot.width * scale
-            val newHeight = plot.height * scale
-            plot.copy(
-                x = newCenterX - newWidth / 2f,
-                y = newCenterY - newHeight / 2f,
-                width = newWidth,
-                height = newHeight,
-                rotationDegrees = normalizeDegrees(plot.rotationDegrees + degrees)
-            )
+            PageObjectAdapters.envelope(plot)
+                .transformed(transform, pivot)
+                .plotPayload()
         }
         val shapesBefore = page.shapes.filter {
             it.id in selection.shapeIds && it.id !in page.lockedIds
         }
         val shapesAfter = shapesBefore.map { shape ->
-            shape.copy(
-                points = shape.points.map { point ->
-                    dev.mnote.core.model.ShapePoint(
-                        x = rotateX(point.x, point.y, centerX, centerY, degrees, scale) + clampedDx,
-                        y = rotateY(point.x, point.y, centerX, centerY, degrees, scale) + clampedDy
-                    )
-                }
-            )
+            PageObjectAdapters.transformShape(shape, transform, pivot)
         }
 
         if (inkBefore.isEmpty() && mathBefore.isEmpty() && imagesBefore.isEmpty() &&
@@ -1947,25 +1901,14 @@ class EditorViewModel(
         val sourcesAfter: List<InkStroke>
     )
 
-    private fun rotateX(x: Float, y: Float, centerX: Float, centerY: Float, degrees: Float, scale: Float = 1f): Float {
-        val radians = Math.toRadians(degrees.toDouble())
-        val dx = (x - centerX) * scale
-        val dy = (y - centerY) * scale
-        return centerX + (dx * kotlin.math.cos(radians) - dy * kotlin.math.sin(radians)).toFloat()
-    }
+    private fun dev.mnote.core.model.PageObjectEnvelope.mathPayload(): MathBlock =
+        (payload as PageObjectPayload.Math).block
 
-    private fun rotateY(x: Float, y: Float, centerX: Float, centerY: Float, degrees: Float, scale: Float = 1f): Float {
-        val radians = Math.toRadians(degrees.toDouble())
-        val dx = (x - centerX) * scale
-        val dy = (y - centerY) * scale
-        return centerY + (dx * kotlin.math.sin(radians) + dy * kotlin.math.cos(radians)).toFloat()
-    }
+    private fun dev.mnote.core.model.PageObjectEnvelope.imagePayload(): ImageBlock =
+        (payload as PageObjectPayload.Image).block
 
-    private fun normalizeDegrees(degrees: Float): Float {
-        var value = degrees % FULL_ROTATION_DEGREES
-        if (value < 0f) value += FULL_ROTATION_DEGREES
-        return value
-    }
+    private fun dev.mnote.core.model.PageObjectEnvelope.plotPayload(): PlotBlock =
+        (payload as PageObjectPayload.Plot).block
 
     fun insertPlot(plot: NewPlotBlock) {
         val page = _state.value.page ?: return

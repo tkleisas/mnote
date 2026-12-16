@@ -12,6 +12,8 @@ import dev.mnote.core.model.BrushFamilyId
 import dev.mnote.core.model.BrushSpec
 import dev.mnote.core.model.InkStroke
 import dev.mnote.core.model.NewInkStroke
+import dev.mnote.core.model.PageObjectTransform
+import dev.mnote.core.model.ShapePoint
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 
@@ -159,19 +161,17 @@ internal fun transformEncodedInputAroundPoint(
     dy: Float,
     scale: Float = 1f
 ): ByteArray? = runCatching {
-    val radians = Math.toRadians(degrees.toDouble())
-    val cos = kotlin.math.cos(radians).toFloat()
-    val sin = kotlin.math.sin(radians).toFloat()
+    val transform = PageObjectTransform(dx, dy, degrees, scale)
+    val pivot = ShapePoint(centerX, centerY)
     val batch = StrokeInputBatch.decode(ByteArrayInputStream(input))
     val transformed = MutableStrokeInputBatch()
     for (index in 0 until batch.size) {
         val point = batch[index]
-        val localX = (point.x - centerX) * scale
-        val localY = (point.y - centerY) * scale
+        val moved = transform.apply(ShapePoint(point.x, point.y), pivot)
         transformed.add(
             point.toolType,
-            centerX + localX * cos - localY * sin + dx,
-            centerY + localX * sin + localY * cos + dy,
+            moved.x,
+            moved.y,
             point.elapsedTimeMillis,
             point.strokeUnitLengthCm,
             point.pressure,

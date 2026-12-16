@@ -443,8 +443,8 @@ remaining object kinds still use their own overlays.
 - [x] Lasso selection across ink, math, images, and geometry with rotated bounds.
 - [x] Ephemeral mixed-selection move/rotate with live preview and one undoable edit.
 - [x] Group rotation keeps formula source ink aligned.
-- [ ] Shared selection model and context toolbar (delete, duplicate, lock, visibility).
-- [ ] Undoable math deletion in mixed lasso deletions (reveal/re-hide source).
+- [x] Shared selection model and context toolbar (delete, duplicate, lock, visibility).
+- [x] Undoable math deletion in mixed lasso deletions (reveal/re-hide source).
 - [x] Atomic repository transaction for mixed-kind transforms.
 - [x] Shared transform frame, rotation helpers, and rotation/resize handles for
   math, image, and plot overlays (lasso frame remains specialized).
@@ -452,7 +452,7 @@ remaining object kinds still use their own overlays.
 - [x] Persistent object metadata (lock, hidden, opacity) with schema v4 migration
   and archive v6 metadata round-trip.
 - [x] Mixed-selection resize and uniform group scaling.
-- [ ] Math and image resizing/rotation through the same pointer overlay.
+- [x] Math and image resizing/rotation through the same pointer overlay.
 - [ ] Consistent z-order and transform behavior.
 - [ ] Accessibility and gesture-arbitration tests.
 
@@ -473,7 +473,8 @@ edit.
   select individually; ink members clear the frame for lasso work).
 - [ ] Group duplicate, delete, and z-order actions.
 - [ ] Uniform group resize.
-- [ ] Page-object envelope with common bounds, visibility, lock, opacity, provenance.
+- [x] Page-object envelope with common bounds, transform, visibility, lock,
+  opacity, provenance, and per-kind capabilities.
 - [x] Tablet schema v3 migration and archive group round-trip coverage.
 - [ ] Nested groups deferred.
 
