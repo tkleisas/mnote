@@ -396,6 +396,69 @@ class LassoSelectionVisualTest {
     }
 
     @Test
+    fun groupOverlayDrillsIntoAMemberAndClearsOnOutsideTap() {
+        val image = ImageBlock(
+            id = ItemId("drill-image"),
+            z = 0,
+            x = 20f,
+            y = 220f,
+            width = 80f,
+            height = 80f,
+            png = solidPng(),
+            createdAt = Instant.EPOCH
+        )
+        val selection = LassoSelection(
+            indices = emptySet(),
+            bounds = PageBounds(20f, 220f, 100f, 300f),
+            imageIds = setOf(image.id)
+        )
+        var drilled: ItemId? = null
+        var cleared = false
+        composeTestRule.setContent {
+            Box(
+                modifier = Modifier
+                    .size(300.dp)
+                    .background(Color.White)
+                    .testTag("lasso")
+            ) {
+                LassoOverlay(
+                    pageScale = 1f,
+                    strokes = remember { mutableStateListOf() },
+                    selectableCount = 0,
+                    images = listOf(image),
+                    groupIds = mapOf(image.id to "group-1"),
+                    state = LassoState(selection = selection),
+                    allowLasso = false,
+                    allowSelectionTap = true,
+                    actions = LassoActions(
+                        onSelectionChange = {},
+                        onDragOffsetChange = {},
+                        onTransform = { _, _, _, _ -> },
+                        onDuplicate = {},
+                        onRecognize = {},
+                        onRecognizeFormula = {},
+                        onDelete = { _ -> },
+                        onDrillIn = { drilled = it },
+                        onClearSelection = { cleared = true }
+                    )
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithTag("lasso").performTouchInput {
+            down(Offset(60f, 250f))
+            up()
+        }
+        composeTestRule.runOnIdle { assertEquals(image.id, drilled) }
+
+        composeTestRule.onNodeWithTag("lasso").performTouchInput {
+            down(Offset(500f, 500f))
+            up()
+        }
+        composeTestRule.runOnIdle { assertTrue(cleared) }
+    }
+
+    @Test
     fun lassoGroupActionPassesTheSelection() {
         var grouped: LassoSelection? = null
         val first = ImageBlock(

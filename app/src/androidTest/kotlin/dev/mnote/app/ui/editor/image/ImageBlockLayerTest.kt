@@ -136,6 +136,28 @@ class ImageBlockLayerTest {
     }
 
     @Test
+    fun tappingAGroupedImageSelectsTheGroup() {
+        var groupId: String? = null
+        composeTestRule.setContent {
+            Box(modifier = Modifier.size(300.dp)) {
+                ImageBlockLayer(
+                    images = listOf(image),
+                    pageScale = 1f,
+                    actions = ImageBlockActions(),
+                    interactive = true,
+                    groupIds = mapOf(image.id to "group-1"),
+                    onGroupTap = { groupId = it }
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithTag("image-content-image-1").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.runOnIdle { assertEquals("group-1", groupId) }
+        composeTestRule.onNodeWithTag("image-resize-image-1").assertDoesNotExist()
+    }
+
+    @Test
     fun resetControlClearsRotation() {
         var degrees = -1f
         val rotated = image.copy(rotationDegrees = 30f)

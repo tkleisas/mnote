@@ -72,9 +72,19 @@ internal fun PlotBlockLayer(
     drawContent: Boolean = true,
     stalePlotIds: Set<ItemId> = emptySet(),
     onPreviewIdChanged: (ItemId?) -> Unit = {},
+    groupIds: Map<ItemId, String> = emptyMap(),
+    onGroupTap: (String) -> Unit = {},
+    externalSelectedId: ItemId? = null,
+    onExternalSelectionConsumed: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     var selectedId by remember { mutableStateOf<ItemId?>(null) }
+    LaunchedEffect(externalSelectedId) {
+        if (externalSelectedId != null) {
+            selectedId = externalSelectedId
+            onExternalSelectionConsumed()
+        }
+    }
     Box(modifier = modifier.fillMaxSize()) {
         plots.forEach { plot ->
             PlotBlockBox(
@@ -86,7 +96,9 @@ internal fun PlotBlockLayer(
                 drawContent = drawContent,
                 stale = plot.id in stalePlotIds,
                 selected = plot.id == selectedId,
+                groupId = groupIds[plot.id],
                 onSelect = { selectedId = plot.id },
+                onGroupTap = onGroupTap,
                 onPreviewIdChanged = onPreviewIdChanged
             )
         }
@@ -124,7 +136,9 @@ private fun PlotBlockBox(
     drawContent: Boolean,
     stale: Boolean,
     selected: Boolean,
+    groupId: String?,
     onSelect: () -> Unit,
+    onGroupTap: (String) -> Unit,
     onPreviewIdChanged: (ItemId?) -> Unit
 ) {
     var dragOffset by remember(plot.id) { mutableStateOf(Offset.Zero) }
@@ -182,7 +196,7 @@ private fun PlotBlockBox(
     )
 
     val gestureModifier = if (interactive) {
-        Modifier.pointerInput(plot.id, pageScale) {
+        Modifier.pointerInput(plot.id, pageScale, groupId) {
             awaitEachGesture {
                 val down = awaitFirstDown(requireUnconsumed = false)
                 var total = Offset.Zero
@@ -193,7 +207,7 @@ private fun PlotBlockBox(
                 }
                 if (total.getDistance() < viewConfiguration.touchSlop) {
                     if (interaction == PlotBlockInteraction.EDIT && !currentSelected) {
-                        onSelect()
+                        if (groupId != null) onGroupTap(groupId) else onSelect()
                     }
                 } else {
                     actions.onMove(

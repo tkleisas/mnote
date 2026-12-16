@@ -3,7 +3,9 @@
     "CyclomaticComplexMethod",
     "LongMethod",
     "LongParameterList",
-    "MagicNumber"
+    "MagicNumber",
+    "ReturnCount",
+    "TooManyFunctions"
 )
 
 package dev.mnote.app.ui.editor.ink
@@ -84,6 +86,8 @@ internal fun LassoOverlay(
     inkIds: List<ItemId> = emptyList(),
     groupIds: Map<ItemId, String> = emptyMap(),
     showMeasurements: Boolean = true,
+    allowLasso: Boolean = true,
+    allowSelectionTap: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     var lassoPath by remember { mutableStateOf<List<Offset>>(emptyList()) }
@@ -113,6 +117,8 @@ internal fun LassoOverlay(
                     selection = state.selection,
                     rotationMarginPage = rotationMarginPage,
                     rotationHitRadiusPage = rotationHitRadiusPage,
+                    allowLasso = allowLasso,
+                    allowSelectionTap = allowSelectionTap,
                     actions = actions,
                     onPath = { lassoPath = it }
                 )
@@ -226,6 +232,8 @@ private fun Modifier.lassoGestures(
     selection: LassoSelection?,
     rotationMarginPage: Float,
     rotationHitRadiusPage: Float,
+    allowLasso: Boolean,
+    allowSelectionTap: Boolean,
     actions: LassoActions,
     onPath: (List<Offset>) -> Unit
 ): Modifier = pointerInput(
@@ -237,7 +245,9 @@ private fun Modifier.lassoGestures(
     shapes,
     plots,
     inkIds,
-    groupIds
+    groupIds,
+    allowLasso,
+    allowSelectionTap
 ) {
     awaitEachGesture {
         val down = awaitFirstDown(requireUnconsumed = false)
@@ -284,8 +294,23 @@ private fun Modifier.lassoGestures(
             }
             if (offset != Offset.Zero) {
                 actions.onTransform(active, offset.x, offset.y, 0f)
+            } else if (allowSelectionTap) {
+                hitTestMember(
+                    point = downPage,
+                    strokes = strokes,
+                    inkIds = inkIds,
+                    mathBlocks = mathBlocks,
+                    images = images,
+                    shapes = shapes,
+                    plots = plots
+                )?.let(actions.onDrillIn)
             }
             actions.onDragOffsetChange(Offset.Zero)
+            down.consume()
+            return@awaitEachGesture
+        }
+        if (!allowLasso) {
+            actions.onClearSelection()
             down.consume()
             return@awaitEachGesture
         }
@@ -628,6 +653,61 @@ private fun GeometryShape.selectionPoints(): List<Point> {
         bounds.bottom - bounds.top,
         rotationDegrees
     )
+}
+
+private fun hitTestMember(
+    point: Point,
+    strokes: List<InkStroke>,
+    inkIds: List<ItemId>,
+    mathBlocks: List<MathBlock>,
+    images: List<ImageBlock>,
+    shapes: List<GeometryShape>,
+    plots: List<PlotBlock>
+): ItemId? {
+    mathBlocks.firstOrNull { block ->
+        rotatedRectangleContains(point, block.x, block.y, block.width, block.height, block.rotationDegrees)
+    }?.let { return it.id }
+    plots.firstOrNull { plot ->
+        rotatedRectangleContains(point, plot.x, plot.y, plot.width, plot.height, plot.rotationDegrees)
+    }?.let { return it.id }
+    images.firstOrNull { image ->
+        rotatedRectangleContains(point, image.x, image.y, image.width, image.height, image.rotationDegrees)
+    }?.let { return it.id }
+    shapes.firstOrNull { shape ->
+        shape.selectionPoints().any { candidate ->
+            kotlin.math.abs(candidate.x - point.x) < 1e-3f &&
+                kotlin.math.abs(candidate.y - point.y) < 1e-3f
+        } || LassoGeometry.contains(shape.selectionPoints(), point)
+    }?.let { return it.id }
+    strokes.forEachIndexed { index, stroke ->
+        if (stroke.pagePoints().any { candidate ->
+                kotlin.math.hypot(candidate.x - point.x, candidate.y - point.y) <= 14f
+            }
+        ) {
+            return inkIds.getOrNull(index)
+        }
+    }
+    return null
+}
+
+private fun rotatedRectangleContains(
+    point: Point,
+    x: Float,
+    y: Float,
+    width: Float,
+    height: Float,
+    rotationDegrees: Float
+): Boolean {
+    val centerX = x + width / 2f
+    val centerY = y + height / 2f
+    val radians = Math.toRadians(-rotationDegrees.toDouble())
+    val cos = kotlin.math.cos(radians).toFloat()
+    val sin = kotlin.math.sin(radians).toFloat()
+    val dx = point.x - centerX
+    val dy = point.y - centerY
+    val localX = dx * cos - dy * sin
+    val localY = dx * sin + dy * cos
+    return kotlin.math.abs(localX) <= width / 2f && kotlin.math.abs(localY) <= height / 2f
 }
 
 private fun selectionObjectIds(selection: LassoSelection, inkIds: List<ItemId>): Set<ItemId> = buildSet {

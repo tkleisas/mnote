@@ -35,5 +35,7 @@ internal data class LassoActions(
     val onRecognizeFormula: (Set<Int>) -> Unit = {},
     val onDelete: (LassoSelection) -> Unit = {},
     val onGroup: (LassoSelection) -> Unit = {},
-    val onUngroup: (LassoSelection) -> Unit = {}
+    val onUngroup: (LassoSelection) -> Unit = {},
+    val onDrillIn: (ItemId) -> Unit = {},
+    val onClearSelection: () -> Unit = {}
 )

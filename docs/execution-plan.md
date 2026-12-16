@@ -30,8 +30,10 @@ Each phase is complete only when its acceptance checks and tests pass.
 
 ## Phase 2 — object and group interaction
 
-- [ ] Tap a persistent group with the select tool, show one group frame, and
-      provide a drill-in path to individual members.
+- [x] Tap a persistent group with the select tool, show one group frame, and
+      provide a drill-in path to individual members. Grouped math, image, plot,
+      and geometry members drill into individual selection; grouped ink taps
+      select the group and drill-in clears the frame for lasso work.
 - [ ] Shared selection/context toolbar for delete, duplicate, lock, visibility,
       and opacity.
 - [ ] Mixed-selection resize and uniform group scaling.

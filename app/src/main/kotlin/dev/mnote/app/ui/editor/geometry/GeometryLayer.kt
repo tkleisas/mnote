@@ -59,6 +59,9 @@ internal fun GeometryLayer(
     interactive: Boolean = true,
     drawContent: Boolean = true,
     onPreviewIdChanged: (ItemId?) -> Unit = {},
+    externalSelectedId: ItemId? = null,
+    onExternalSelectionConsumed: () -> Unit = {},
+    onGroupTap: (String) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val toolConfig = options.toolConfig
@@ -71,6 +74,12 @@ internal fun GeometryLayer(
     val draftPoints = remember(page.id) { mutableStateListOf<ShapePoint>() }
     var draftCursor by remember(page.id) { mutableStateOf<ShapePoint?>(null) }
     var selectedId by remember(page.id) { mutableStateOf<ItemId?>(null) }
+    LaunchedEffect(externalSelectedId) {
+        if (externalSelectedId != null) {
+            selectedId = externalSelectedId
+            onExternalSelectionConsumed()
+        }
+    }
     var dragPreview by remember(page.id) { mutableStateOf<GeometryShape?>(null) }
     var rotationPreviewDegrees by remember(page.id) { mutableFloatStateOf(0f) }
     LaunchedEffect(dragPreview?.id) {
@@ -290,7 +299,8 @@ internal fun GeometryLayer(
             pageScale,
             snapOptions,
             fillShapes,
-            page.shapes
+            page.shapes,
+            page.groupIds
         ) {
             awaitEachGesture {
                 val down = awaitFirstDown(requireUnconsumed = false)
@@ -322,6 +332,8 @@ internal fun GeometryLayer(
                             }
                             if (hit == null) {
                                 selectedId = null
+                            } else if (page.groupIds[hit.id] != null) {
+                                onGroupTap(page.groupIds.getValue(hit.id))
                             } else {
                                 selectedId = hit.id
                                 val mode = when {

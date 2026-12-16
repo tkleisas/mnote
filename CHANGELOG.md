@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.20.0-beta6] - 2026-12-16
+
+### Added
+
+- Select-tool tapping on a grouped object now selects the whole persistent
+  group with one transform frame.
+- Tapping a member inside the group frame drills into individual selection for
+  math, images, plots, and geometry. Tapping outside clears the group frame.
+- Grouped ink strokes participate in select-tool group taps.
+
 ## [0.20.0-beta5] - 2026-12-16
 
 ### Added

@@ -293,6 +293,28 @@ class MathBlockLayerTest {
     }
 
     @Test
+    fun tappingAGroupedBlockSelectsTheGroupInsteadOfTheBlock() {
+        var groupId: String? = null
+        composeTestRule.setContent {
+            Box(modifier = Modifier.size(300.dp)) {
+                MathBlockLayer(
+                    blocks = listOf(block),
+                    pageScale = 1f,
+                    actions = MathBlockActions(),
+                    interactive = true,
+                    groupIds = mapOf(block.id to "group-1"),
+                    onGroupTap = { groupId = it }
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithContentDescription("x^2").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.runOnIdle { assertEquals("group-1", groupId) }
+        composeTestRule.onNodeWithTag("math-resize-math-1").assertDoesNotExist()
+    }
+
+    @Test
     fun resetControlClearsRotation() {
         var degrees = -1f
         val rotated = block.copy(x = 80f, y = 100f, rotationDegrees = 30f)

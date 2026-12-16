@@ -71,9 +71,19 @@ internal fun MathBlockLayer(
     drawContent: Boolean = true,
     showDelete: Boolean = false,
     onPreviewIdChanged: (ItemId?) -> Unit = {},
+    groupIds: Map<ItemId, String> = emptyMap(),
+    onGroupTap: (String) -> Unit = {},
+    externalSelectedId: ItemId? = null,
+    onExternalSelectionConsumed: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     var selectedId by remember { mutableStateOf<ItemId?>(null) }
+    LaunchedEffect(externalSelectedId) {
+        if (externalSelectedId != null) {
+            selectedId = externalSelectedId
+            onExternalSelectionConsumed()
+        }
+    }
     Box(modifier = modifier.fillMaxSize()) {
         blocks.forEach { block ->
             MathBlockBox(
@@ -85,7 +95,9 @@ internal fun MathBlockLayer(
                 drawContent = drawContent,
                 showDelete = showDelete,
                 selected = block.id == selectedId,
+                groupId = groupIds[block.id],
                 onSelect = { selectedId = block.id },
+                onGroupTap = onGroupTap,
                 onPreviewIdChanged = onPreviewIdChanged
             )
         }
@@ -123,7 +135,9 @@ private fun MathBlockBox(
     drawContent: Boolean,
     showDelete: Boolean,
     selected: Boolean,
+    groupId: String?,
     onSelect: () -> Unit,
+    onGroupTap: (String) -> Unit,
     onPreviewIdChanged: (ItemId?) -> Unit
 ) {
     var dragOffset by remember(block.id) { mutableStateOf(Offset.Zero) }
@@ -175,7 +189,7 @@ private fun MathBlockBox(
     )
 
     val gestureModifier = if (interactive) {
-        Modifier.pointerInput(block.id, pageScale) {
+        Modifier.pointerInput(block.id, pageScale, groupId) {
             awaitEachGesture {
                 val down = awaitFirstDown(requireUnconsumed = false)
                 var total = Offset.Zero
@@ -188,6 +202,8 @@ private fun MathBlockBox(
                     if (interaction == MathBlockInteraction.EDIT) {
                         if (currentSelected) {
                             actions.onEdit(block)
+                        } else if (groupId != null) {
+                            onGroupTap(groupId)
                         } else {
                             onSelect()
                         }

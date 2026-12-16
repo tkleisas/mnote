@@ -465,7 +465,8 @@ edit.
 - [x] Hidden formula source ink follows group transforms.
 - [x] Archive group membership (v4, carried forward in v5); import remaps group and member IDs.
 - [x] Group and ungroup undo/redo.
-- [ ] Tap a group with the select tool and drill into a member.
+- [x] Tap a group with the select tool and drill into a member (object members
+  select individually; ink members clear the frame for lasso work).
 - [ ] Group duplicate, delete, and z-order actions.
 - [ ] Uniform group resize.
 - [ ] Page-object envelope with common bounds, visibility, lock, opacity, provenance.

@@ -70,9 +70,19 @@ internal fun ImageBlockLayer(
     interaction: ImageBlockInteraction = ImageBlockInteraction.EDIT,
     drawContent: Boolean = true,
     onPreviewIdChanged: (ItemId?) -> Unit = {},
+    groupIds: Map<ItemId, String> = emptyMap(),
+    onGroupTap: (String) -> Unit = {},
+    externalSelectedId: ItemId? = null,
+    onExternalSelectionConsumed: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     var selectedId by remember { mutableStateOf<ItemId?>(null) }
+    LaunchedEffect(externalSelectedId) {
+        if (externalSelectedId != null) {
+            selectedId = externalSelectedId
+            onExternalSelectionConsumed()
+        }
+    }
     Box(modifier = modifier.fillMaxSize()) {
         images.forEach { image ->
             ImageBlockBox(
@@ -83,7 +93,9 @@ internal fun ImageBlockLayer(
                 interaction = interaction,
                 drawContent = drawContent,
                 selected = image.id == selectedId,
+                groupId = groupIds[image.id],
                 onSelect = { selectedId = image.id },
+                onGroupTap = onGroupTap,
                 onPreviewIdChanged = onPreviewIdChanged
             )
         }
@@ -120,7 +132,9 @@ private fun ImageBlockBox(
     interaction: ImageBlockInteraction,
     drawContent: Boolean,
     selected: Boolean,
+    groupId: String?,
     onSelect: () -> Unit,
+    onGroupTap: (String) -> Unit,
     onPreviewIdChanged: (ItemId?) -> Unit
 ) {
     var dragOffset by remember(image.id) { mutableStateOf(Offset.Zero) }
@@ -173,7 +187,7 @@ private fun ImageBlockBox(
     )
 
     val gestureModifier = if (interactive) {
-        Modifier.pointerInput(image.id, pageScale) {
+        Modifier.pointerInput(image.id, pageScale, groupId) {
             awaitEachGesture {
                 val down = awaitFirstDown(requireUnconsumed = false)
                 var total = Offset.Zero
@@ -184,7 +198,7 @@ private fun ImageBlockBox(
                 }
                 if (total.getDistance() < viewConfiguration.touchSlop) {
                     if (interaction == ImageBlockInteraction.EDIT && !currentSelected) {
-                        onSelect()
+                        if (groupId != null) onGroupTap(groupId) else onSelect()
                     }
                 } else {
                     actions.onMove(

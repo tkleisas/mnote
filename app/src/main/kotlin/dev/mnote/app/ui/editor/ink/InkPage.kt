@@ -76,6 +76,8 @@ internal fun InkPage(
     var imagePreviewId by remember(page.id) { mutableStateOf<ItemId?>(null) }
     var plotPreviewId by remember(page.id) { mutableStateOf<ItemId?>(null) }
     var lassoState by remember(page.id) { mutableStateOf(LassoState()) }
+    var selectedGroupId by remember(page.id) { mutableStateOf<String?>(null) }
+    var drillInMemberId by remember(page.id) { mutableStateOf<ItemId?>(null) }
     val lassoPreview = lassoState.selection?.takeIf {
         lassoState.dragOffset != Offset.Zero || lassoState.rotationDegrees != 0f
     }
@@ -118,8 +120,14 @@ internal fun InkPage(
         decodedHistoryRevision = options.historyRevision
     }
     LaunchedEffect(toolConfig.tool) {
-        if (toolConfig.tool != DrawingTool.LASSO) {
+        if (toolConfig.tool != DrawingTool.LASSO &&
+            toolConfig.tool != DrawingTool.SELECT
+        ) {
             lassoState = LassoState()
+        }
+        if (toolConfig.tool != DrawingTool.SELECT) {
+            selectedGroupId = null
+            drillInMemberId = null
         }
     }
     val brush = remember(toolConfig) {
@@ -142,6 +150,50 @@ internal fun InkPage(
     } else {
         Modifier
     }
+
+    fun selectGroup(groupId: String) {
+        val selection = buildGroupSelection(page, finishedStrokes, groupId) ?: return
+        selectedGroupId = groupId
+        drillInMemberId = null
+        lassoState = LassoState(selection = selection)
+    }
+
+    fun clearGroupSelection() {
+        selectedGroupId = null
+        lassoState = LassoState()
+    }
+
+    fun transformGroup(selection: LassoSelection, dx: Float, dy: Float, degrees: Float) {
+        val centerX = selection.bounds.centerX
+        val centerY = selection.bounds.centerY
+        selection.indices.forEach { index ->
+            finishedStrokes.getOrNull(index)
+                ?.transformed(centerX, centerY, degrees, dx, dy)
+                ?.let { finishedStrokes[index] = it }
+        }
+        callbacks.onTransformSelection(selection, dx, dy, degrees)
+        clearGroupSelection()
+    }
+
+    fun deleteGroupSelection(selection: LassoSelection) {
+        selection.indices.sortedDescending().forEach { finishedStrokes.removeAt(it) }
+        callbacks.onDeleteSelection(selection)
+        clearGroupSelection()
+    }
+
+    fun drillIntoMember(memberId: ItemId) {
+        clearGroupSelection()
+        drillInMemberId = memberId
+    }
+
+    fun consumedDrillIn(memberId: ItemId) {
+        if (drillInMemberId == memberId) drillInMemberId = null
+    }
+
+    val mathDrillId = drillInMemberId?.takeIf { id -> page.mathBlocks.any { it.id == id } }
+    val imageDrillId = drillInMemberId?.takeIf { id -> page.images.any { it.id == id } }
+    val plotDrillId = drillInMemberId?.takeIf { id -> page.plots.any { it.id == id } }
+    val shapeDrillId = drillInMemberId?.takeIf { id -> page.shapes.any { it.id == id } }
 
     Box(modifier = Modifier.fillMaxSize().then(observer)) {
         PageContentCanvas(
@@ -193,6 +245,14 @@ internal fun InkPage(
                 onPan = onPan
             )
 
+            toolConfig.tool == DrawingTool.SELECT -> InkGroupTapLayer(
+                pageScale = pageScale,
+                strokes = finishedStrokes,
+                inkIds = page.inkStrokes.map { it.id },
+                groupIds = page.groupIds,
+                onGroupTap = ::selectGroup
+            )
+
             toolConfig.tool.isGeometryTool -> Unit
 
             else -> InkAuthoringLayer(
@@ -216,7 +276,10 @@ internal fun InkPage(
             ),
             drawContent = false,
             onPreviewIdChanged = { geometryPreviewId = it },
-            interactive = !options.laserActive
+            interactive = !options.laserActive,
+            externalSelectedId = shapeDrillId,
+            onExternalSelectionConsumed = { shapeDrillId?.let(::consumedDrillIn) },
+            onGroupTap = ::selectGroup
         )
 
         ImageBlockLayer(
@@ -234,7 +297,11 @@ internal fun InkPage(
                 ImageBlockInteraction.EDIT
             },
             drawContent = false,
-            onPreviewIdChanged = { imagePreviewId = it }
+            onPreviewIdChanged = { imagePreviewId = it },
+            groupIds = page.groupIds,
+            onGroupTap = ::selectGroup,
+            externalSelectedId = imageDrillId,
+            onExternalSelectionConsumed = { imageDrillId?.let(::consumedDrillIn) }
         )
 
         PlotBlockLayer(
@@ -253,7 +320,11 @@ internal fun InkPage(
             },
             drawContent = false,
             stalePlotIds = page.stalePlotIds(),
-            onPreviewIdChanged = { plotPreviewId = it }
+            onPreviewIdChanged = { plotPreviewId = it },
+            groupIds = page.groupIds,
+            onGroupTap = ::selectGroup,
+            externalSelectedId = plotDrillId,
+            onExternalSelectionConsumed = { plotDrillId?.let(::consumedDrillIn) }
         )
 
         MathBlockLayer(
@@ -272,8 +343,53 @@ internal fun InkPage(
             },
             drawContent = false,
             showDelete = options.formulaAssistEnabled,
-            onPreviewIdChanged = { mathPreviewId = it }
+            onPreviewIdChanged = { mathPreviewId = it },
+            groupIds = page.groupIds,
+            onGroupTap = ::selectGroup,
+            externalSelectedId = mathDrillId,
+            onExternalSelectionConsumed = { mathDrillId?.let(::consumedDrillIn) }
         )
+
+        if (toolConfig.tool == DrawingTool.SELECT &&
+            selectedGroupId != null &&
+            lassoState.selection != null
+        ) {
+            LassoOverlay(
+                pageScale = pageScale,
+                strokes = finishedStrokes,
+                selectableCount = minOf(finishedStrokes.size, page.inkStrokes.size),
+                state = lassoState,
+                mathBlocks = page.mathBlocks,
+                images = page.images.filterNot { it.isPageBackground(page) },
+                shapes = page.shapes,
+                plots = page.plots,
+                inkIds = page.inkStrokes.map { it.id },
+                groupIds = page.groupIds,
+                showMeasurements = options.showMeasurements,
+                allowLasso = false,
+                allowSelectionTap = true,
+                actions = LassoActions(
+                    onSelectionChange = {},
+                    onDragOffsetChange = { lassoState = lassoState.copy(dragOffset = it) },
+                    onRotationChange = { degrees ->
+                        lassoState = lassoState.copy(
+                            dragOffset = Offset.Zero,
+                            rotationDegrees = degrees
+                        )
+                    },
+                    onTransform = { selection, dx, dy, degrees ->
+                        transformGroup(selection, dx, dy, degrees)
+                    },
+                    onDelete = ::deleteGroupSelection,
+                    onUngroup = {
+                        callbacks.onUngroupSelection(it)
+                        clearGroupSelection()
+                    },
+                    onDrillIn = ::drillIntoMember,
+                    onClearSelection = ::clearGroupSelection
+                )
+            )
+        }
 
         options.formulaGhost
             ?.takeIf { it.pageId == page.id }
@@ -295,6 +411,48 @@ private fun dev.mnote.core.model.ImageBlock.isPageBackground(page: Page): Boolea
     height >= page.spec.heightPt - PAGE_BACKGROUND_TOLERANCE_PT
 
 private const val PAGE_BACKGROUND_TOLERANCE_PT = 1f
+
+@Composable
+private fun InkGroupTapLayer(
+    pageScale: Float,
+    strokes: List<Stroke>,
+    inkIds: List<ItemId>,
+    groupIds: Map<ItemId, String>,
+    onGroupTap: (String) -> Unit
+) {
+    val currentOnGroupTap by rememberUpdatedState(onGroupTap)
+    val currentStrokes by rememberUpdatedState(strokes)
+    val currentIds by rememberUpdatedState(inkIds)
+    val currentGroups by rememberUpdatedState(groupIds)
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .pointerInput(pageScale) {
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    val point = dev.mnote.core.model.Point(
+                        x = down.position.x / pageScale,
+                        y = down.position.y / pageScale
+                    )
+                    val hitId = currentStrokes.indices.firstOrNull { index ->
+                        currentStrokes[index].pagePoints().any { candidate ->
+                            kotlin.math.hypot(
+                                candidate.x - point.x,
+                                candidate.y - point.y
+                            ) <= INK_GROUP_HIT_TOLERANCE_PT / pageScale
+                        }
+                    }?.let { currentIds.getOrNull(it) }
+                    val groupId = hitId?.let { currentGroups[it] }
+                    if (groupId != null) {
+                        currentOnGroupTap(groupId)
+                        down.consume()
+                    }
+                }
+            }
+    )
+}
+
+private const val INK_GROUP_HIT_TOLERANCE_PT = 14f
 
 @Composable
 private fun PanOverlay(pageScale: Float, onPan: (Float, Float) -> Unit) {
