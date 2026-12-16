@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.20.0-beta11] - 2026-12-16
+
+### Added
+
+- **Re-recognize** action for derived formulas. It renders the hidden source ink
+  through the shared rasterizer, runs on-device recognition, prefills the math
+  editor for correction, preserves the formula center/rotation/source links when
+  applied, and is undoable as `PageEdit.MathUpdated`.
+- Formula-assist ghost **Edit** action opens the math editor before approval;
+  edited LaTeX/SVG is applied on confirmation and recorded as an undoable
+  derived-formula edit.
+
+### Changed
+
+- Image and source-ink recognition run off the main thread.
+- Regular math edits now record `PageEdit.MathUpdated` history for undo/redo.
+- Formula undo/redo preserves rotation when restoring an approved math block.
+
 ## [0.20.0-beta10] - 2026-12-16
 
 ### Added

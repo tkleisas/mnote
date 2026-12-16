@@ -12,6 +12,7 @@ import dev.mnote.app.ui.editor.ink.pagePoints
 import dev.mnote.app.ui.editor.ink.toInkStroke
 import dev.mnote.core.model.InkStroke
 import dev.mnote.core.model.ItemId
+import dev.mnote.core.model.MathBlock
 import dev.mnote.core.model.Page
 import dev.mnote.core.model.PageId
 import kotlin.math.ceil
@@ -85,14 +86,16 @@ enum class FormulaAssistNotice {
 internal data class FormulaGhostActions(
     val onApprove: () -> Unit = {},
     val onDismiss: () -> Unit = {},
-    val onResize: (Float) -> Unit = {}
+    val onResize: (Float) -> Unit = {},
+    val onEdit: () -> Unit = {}
 )
 
 data class FormulaAssistUiState(
     val enabled: Boolean = false,
     val status: FormulaAssistStatus = FormulaAssistStatus.IDLE,
     val ghost: FormulaGhost? = null,
-    val notice: FormulaAssistNotice? = null
+    val notice: FormulaAssistNotice? = null,
+    val editingGhost: Boolean = false
 )
 
 private const val MIN_GHOST_SCALE = 0.05f
@@ -107,6 +110,33 @@ internal object FormulaCandidateRasterizer {
         val strokes = page.inkStrokes.filter { it.id in candidate.strokeIds }
         if (strokes.isEmpty()) return null
         val bounds = candidate.bounds.expanded(PADDING_PT).clampedTo(page)
+        return renderStrokes(strokes, bounds)
+    }
+
+    fun renderSourceStrokes(strokes: List<InkStroke>): Bitmap? {
+        if (strokes.isEmpty()) return null
+        val bounds = boundsFor(strokes) ?: return null
+        return renderStrokes(strokes, bounds.expanded(PADDING_PT))
+    }
+
+    fun boundsFor(strokes: List<InkStroke>, page: Page): FormulaBounds? = boundsFor(strokes)?.clampedTo(page)
+
+    private fun boundsFor(strokes: List<InkStroke>): FormulaBounds? {
+        val points = strokes.flatMap { stroke ->
+            stroke.toInkStroke()?.pagePoints().orEmpty()
+        }
+        if (points.isEmpty()) return null
+        val padding = strokes.maxOf { it.brush.sizePt } / 2f + PADDING_PT
+        return FormulaBounds(
+            left = points.minOf { it.x },
+            top = points.minOf { it.y },
+            right = points.maxOf { it.x },
+            bottom = points.maxOf { it.y }
+        ).expanded(padding)
+    }
+
+    @Suppress("ReturnCount")
+    private fun renderStrokes(strokes: List<InkStroke>, bounds: FormulaBounds): Bitmap? {
         if (bounds.width <= 0f || bounds.height <= 0f) return null
         val scale = (MAX_DIMENSION_PX / max(bounds.width, bounds.height))
             .coerceIn(MIN_SCALE, MAX_SCALE)
@@ -134,20 +164,15 @@ internal object FormulaCandidateRasterizer {
         }
         return bitmap
     }
+}
 
-    fun boundsFor(strokes: List<InkStroke>, page: Page): FormulaBounds? {
-        val points = strokes.flatMap { stroke ->
-            stroke.toInkStroke()?.pagePoints().orEmpty()
-        }
-        if (points.isEmpty()) return null
-        val padding = strokes.maxOf { it.brush.sizePt } / 2f + PADDING_PT
-        return FormulaBounds(
-            left = points.minOf { it.x },
-            top = points.minOf { it.y },
-            right = points.maxOf { it.x },
-            bottom = points.maxOf { it.y }
-        ).expanded(padding).clampedTo(page)
-    }
+internal fun formulaSourceStrokes(page: Page, block: MathBlock): List<InkStroke> {
+    val sourceIds = block.sourceIds
+    if (sourceIds.isEmpty()) return emptyList()
+    return (page.hiddenInkStrokes + page.inkStrokes)
+        .filter { it.id in sourceIds }
+        .distinctBy { it.id }
+        .sortedBy { it.z }
 }
 
 internal fun fitGhost(

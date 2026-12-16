@@ -51,6 +51,7 @@ import dev.mnote.app.settings.PaletteMode
 import dev.mnote.app.settings.PaletteSide
 import dev.mnote.app.settings.SettingsRepository
 import dev.mnote.app.ui.editor.chrome.ImmersiveSystemBars
+import dev.mnote.app.ui.editor.formula.formulaSourceStrokes
 import dev.mnote.app.ui.editor.geometry.GeometryActions
 import dev.mnote.app.ui.editor.geometry.GeometryLabelDialog
 import dev.mnote.app.ui.editor.ink.InkCallbacks
@@ -82,6 +83,10 @@ internal fun MathBlockHost(
     onPlot: (MathBlock) -> Unit = {}
 ) {
     if (!show || page == null) return
+    val sourceStrokes = editing
+        ?.takeIf { it.sourceIds.isNotEmpty() }
+        ?.let { formulaSourceStrokes(page, it) }
+        .orEmpty()
     MathBlockDialog(
         initialLatex = editing?.latex.orEmpty(),
         editing = editing != null,
@@ -108,7 +113,34 @@ internal fun MathBlockHost(
                 viewModel.deleteFormulaWithSource(block)
                 onDismiss()
             }
+        },
+        sourceStrokes = sourceStrokes,
+        onConfirmReRecognized = editing?.takeIf { sourceStrokes.isNotEmpty() }?.let { block ->
+            { draft ->
+                viewModel.updateReRecognizedMathBlock(block, draft)
+                onDismiss()
+            }
         }
+    )
+}
+
+@Composable
+internal fun FormulaGhostEditHost(
+    state: EditorUiState,
+    initialMode: MathEditorMode,
+    recognitionService: MathRecognitionService,
+    viewModel: EditorViewModel
+) {
+    val ghost = state.formulaAssist.ghost
+    if (!state.formulaAssist.editingGhost || ghost == null) return
+    MathBlockDialog(
+        initialLatex = ghost.latex,
+        editing = true,
+        initialMode = initialMode,
+        recognitionService = recognitionService,
+        onConfirm = { draft -> viewModel.approveFormulaGhost(draft) },
+        onDelete = null,
+        onDismiss = viewModel::cancelFormulaGhostEdit
     )
 }
 

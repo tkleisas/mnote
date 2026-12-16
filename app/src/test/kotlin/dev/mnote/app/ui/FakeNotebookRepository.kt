@@ -28,6 +28,7 @@ class FakeNotebookRepository : NotebookRepository {
     private val notebooks = mutableListOf<Notebook>()
     private val pages = mutableMapOf<PageId, Page>()
     private val strokes = mutableMapOf<PageId, MutableList<InkStroke>>()
+    private val hiddenStrokes = mutableMapOf<PageId, MutableList<InkStroke>>()
     private val mathBlocks = mutableMapOf<PageId, MutableList<MathBlock>>()
     private val shapes = mutableMapOf<PageId, MutableList<GeometryShape>>()
     private val images = mutableMapOf<PageId, MutableList<ImageBlock>>()
@@ -156,6 +157,9 @@ class FakeNotebookRepository : NotebookRepository {
         strokes[duplicate.id] = strokes[pageId].orEmpty().map { stroke ->
             stroke.copy(id = ItemId(id("stroke")))
         }.toMutableList()
+        hiddenStrokes[duplicate.id] = hiddenStrokes[pageId].orEmpty().map { stroke ->
+            stroke.copy(id = ItemId(id("stroke")))
+        }.toMutableList()
         mathBlocks[duplicate.id] = mathBlocks[pageId].orEmpty().map { block ->
             block.copy(id = ItemId(id("math")))
         }.toMutableList()
@@ -182,6 +186,7 @@ class FakeNotebookRepository : NotebookRepository {
         check(ordered.size > 1) { "Cannot delete the last page of a notebook" }
         pages.remove(pageId)
         strokes.remove(pageId)
+        hiddenStrokes.remove(pageId)
         mathBlocks.remove(pageId)
         shapes.remove(pageId)
         images.remove(pageId)
@@ -257,7 +262,9 @@ class FakeNotebookRepository : NotebookRepository {
             svg = block.svg,
             svgWidth = block.svgWidth,
             svgHeight = block.svgHeight,
-            createdAt = Instant.parse("2026-12-08T10:02:00Z")
+            createdAt = Instant.parse("2026-12-08T10:02:00Z"),
+            sourceIds = block.sourceIds,
+            rotationDegrees = block.rotationDegrees
         )
         mathBlocks.getOrPut(page.id) { mutableListOf() } += saved
         return saved
@@ -271,8 +278,23 @@ class FakeNotebookRepository : NotebookRepository {
         }
     }
 
+    override suspend fun updateMathBlockWithSource(pageId: PageId, block: MathBlock, sourceStrokes: List<InkStroke>) {
+        updateMathBlock(pageId, block)
+        val sources = sourceStrokes.associateBy { it.id }
+        listOf(
+            strokes[pageId],
+            hiddenStrokes[pageId]
+        ).forEach { list ->
+            list?.replaceAll { stroke -> sources[stroke.id] ?: stroke }
+        }
+    }
+
     override suspend fun deleteMathBlock(pageId: PageId, blockId: ItemId) {
+        val block = mathBlocks[pageId]?.firstOrNull { it.id == blockId }
         mathBlocks[pageId]?.removeAll { it.id == blockId }
+        if (block != null && block.sourceIds.isNotEmpty()) {
+            revealSources(pageId, block.sourceIds)
+        }
     }
 
     override suspend fun restoreDerivedMathBlock(
@@ -285,19 +307,70 @@ class FakeNotebookRepository : NotebookRepository {
         list.removeAll { it.id == block.id }
         list += block
         list.sortBy { it.z }
-        if (insertSources) {
-            val pageStrokes = strokes.getOrPut(pageId) { mutableListOf() }
-            sourceStrokes.forEach { source ->
-                pageStrokes.removeAll { it.id == source.id }
-                pageStrokes += source
-            }
-            pageStrokes.sortBy { it.z }
+        if (insertSources || sourceStrokes.isNotEmpty()) {
+            hideSources(pageId, sourceStrokes)
         }
     }
 
     override suspend fun deleteDerivedMathWithSource(pageId: PageId, blockId: ItemId, sourceIds: Set<ItemId>) {
         mathBlocks[pageId]?.removeAll { it.id == blockId }
         strokes[pageId]?.removeAll { it.id in sourceIds }
+        hiddenStrokes[pageId]?.removeAll { it.id in sourceIds }
+    }
+
+    override suspend fun replaceInkStrokesWithMath(
+        pageId: PageId,
+        strokeIds: Set<ItemId>,
+        block: NewMathBlock
+    ): MathBlock {
+        val page = pages[pageId] ?: error("Page $pageId does not exist")
+        val visible = strokes.getOrPut(pageId) { mutableListOf() }
+        val sources = visible.filter { it.id in strokeIds }
+        visible.removeAll { it.id in strokeIds }
+        hideSources(pageId, sources)
+        val saved = MathBlock(
+            id = ItemId(id("math")),
+            z = sources.maxOfOrNull { it.z } ?: 0,
+            x = block.x,
+            y = block.y,
+            width = block.width,
+            height = block.height,
+            latex = block.latex,
+            svg = block.svg,
+            svgWidth = block.svgWidth,
+            svgHeight = block.svgHeight,
+            createdAt = Instant.parse("2026-12-08T10:02:00Z"),
+            sourceIds = strokeIds
+        )
+        mathBlocks.getOrPut(page.id) { mutableListOf() } += saved
+        return saved
+    }
+
+    override suspend fun replaceMathBlockWithInk(pageId: PageId, blockId: ItemId, strokes: List<InkStroke>) {
+        mathBlocks[pageId]?.removeAll { it.id == blockId }
+        revealSources(pageId, strokes.map { it.id }.toSet())
+    }
+
+    private fun hideSources(pageId: PageId, sources: List<InkStroke>) {
+        if (sources.isEmpty()) return
+        val visible = strokes.getOrPut(pageId) { mutableListOf() }
+        val hidden = hiddenStrokes.getOrPut(pageId) { mutableListOf() }
+        val ids = sources.map { it.id }.toSet()
+        visible.removeAll { it.id in ids }
+        hidden.removeAll { it.id in ids }
+        hidden += sources
+        hidden.sortBy { it.z }
+    }
+
+    private fun revealSources(pageId: PageId, sourceIds: Set<ItemId>) {
+        if (sourceIds.isEmpty()) return
+        val hidden = hiddenStrokes[pageId] ?: return
+        val revealed = hidden.filter { it.id in sourceIds }
+        hidden.removeAll { it.id in sourceIds }
+        val visible = strokes.getOrPut(pageId) { mutableListOf() }
+        visible.removeAll { it.id in sourceIds }
+        visible += revealed
+        visible.sortBy { it.z }
     }
 
     override suspend fun appendGeometryShape(pageId: PageId, shape: NewGeometryShape): GeometryShape {
@@ -531,13 +604,25 @@ class FakeNotebookRepository : NotebookRepository {
                 notebookId = notebook.id,
                 position = index
             )
-            pages[page.id] = page
-            strokes[page.id] = source.inkStrokes.map { stroke ->
+            val importedVisible = source.inkStrokes.map { stroke ->
                 stroke.copy(id = ItemId(id("stroke")))
-            }.toMutableList()
-            mathBlocks[page.id] = source.mathBlocks.map { block ->
-                block.copy(id = ItemId(id("math")))
-            }.toMutableList()
+            }
+            val importedHidden = source.hiddenInkStrokes.map { stroke ->
+                stroke.copy(id = ItemId(id("stroke")))
+            }
+            val sourceMap = source.inkStrokes.zip(importedVisible).associate { (old, new) -> old.id to new.id } +
+                source.hiddenInkStrokes.zip(importedHidden).associate { (old, new) -> old.id to new.id }
+            val importedMath = source.mathBlocks.map { block ->
+                block.copy(
+                    id = ItemId(id("math")),
+                    sourceIds = block.sourceIds.mapNotNull { sourceMap[it] }.toSet()
+                )
+            }
+            val mathMap = source.mathBlocks.zip(importedMath).associate { (old, new) -> old.id to new.id }
+            pages[page.id] = page.copy(inkStrokes = emptyList(), hiddenInkStrokes = emptyList())
+            strokes[page.id] = importedVisible.toMutableList()
+            hiddenStrokes[page.id] = importedHidden.toMutableList()
+            mathBlocks[page.id] = importedMath.toMutableList()
             shapes[page.id] = source.shapes.map { shape ->
                 shape.copy(id = ItemId(id("shape")))
             }.toMutableList()
@@ -545,7 +630,10 @@ class FakeNotebookRepository : NotebookRepository {
                 image.copy(id = ItemId(id("image")))
             }.toMutableList()
             plots[page.id] = source.plots.map { plot ->
-                plot.copy(id = ItemId(id("plot")))
+                plot.copy(
+                    id = ItemId(id("plot")),
+                    sourceMathId = plot.sourceMathId?.let { mathMap[it] }
+                )
             }.toMutableList()
             groupIds[page.id] = mutableMapOf()
             lockedIds[page.id] = mutableSetOf()
@@ -572,6 +660,7 @@ class FakeNotebookRepository : NotebookRepository {
             .forEach {
                 pages.remove(it.id)
                 strokes.remove(it.id)
+                hiddenStrokes.remove(it.id)
                 mathBlocks.remove(it.id)
                 shapes.remove(it.id)
                 images.remove(it.id)
@@ -590,6 +679,7 @@ class FakeNotebookRepository : NotebookRepository {
 
     private fun Page.withItems(): Page = copy(
         inkStrokes = strokes[id].orEmpty().toList(),
+        hiddenInkStrokes = hiddenStrokes[id].orEmpty().toList(),
         mathBlocks = this@FakeNotebookRepository.mathBlocks[id].orEmpty().toList(),
         shapes = this@FakeNotebookRepository.shapes[id].orEmpty().toList(),
         images = this@FakeNotebookRepository.images[id].orEmpty().toList(),

@@ -25,6 +25,8 @@ internal sealed interface PageEdit {
 
     data class MathAdded(val block: MathBlock) : PageEdit
 
+    data class MathUpdated(val before: MathBlock, val after: MathBlock) : PageEdit
+
     data class MetadataChanged(
         val before: Map<ItemId, PageObjectMetadata>,
         val after: Map<ItemId, PageObjectMetadata>

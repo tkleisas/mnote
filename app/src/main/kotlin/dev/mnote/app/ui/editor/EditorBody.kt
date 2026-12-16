@@ -139,7 +139,8 @@ internal fun EditorBody(
                     formulaGhostActions = FormulaGhostActions(
                         onApprove = viewModel::approveFormulaGhost,
                         onDismiss = viewModel::dismissFormulaGhost,
-                        onResize = viewModel::resizeFormulaGhost
+                        onResize = viewModel::resizeFormulaGhost,
+                        onEdit = viewModel::editFormulaGhost
                     )
                 ),
                 modifier = Modifier.fillMaxSize()

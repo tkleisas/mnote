@@ -122,6 +122,9 @@
     <string name="image_resize">Αλλαγή μεγέθους εικόνας</string>
     <string name="image_rotate">Περιστροφή εικόνας</string>
     <string name="image_reset_rotation">Μηδενισμός περιστροφής εικόνας</string>
+    <string name="math_re_recognize">Επαναναγνώριση</string>
+    <string name="math_re_recognize_success">Αναγνωρίστηκε από τη μελάνι πηγής. Ελέγξτε το πριν την ενημέρωση.</string>
+    <string name="math_re_recognize_failed">Δεν ήταν δυνατή η αναγνώριση της μελάνης πηγής. Επεξεργαστείτε το LaTeX ή δοκιμάστε ξανά.</string>
     <string name="math_plot_action">Γράφημα</string>
     <string name="math_reveal_source">Εμφάνιση πηγής</string>
     <string name="math_delete_with_source">Διαγραφή με πηγή</string>
@@ -239,6 +242,7 @@
     <string name="tool_label">Ετικέτα</string>
     <string name="formula_assist_toggle">Βοήθεια τύπων</string>
     <string name="formula_assist_title">Τύπος;</string>
+    <string name="formula_assist_edit">Επεξεργασία τύπου</string>
     <string name="formula_assist_approve">Έγκριση τύπου</string>
     <string name="formula_assist_dismiss">Απόρριψη τύπου</string>
     <string name="formula_assist_resize">Αλλαγή μεγέθους τύπου</string>

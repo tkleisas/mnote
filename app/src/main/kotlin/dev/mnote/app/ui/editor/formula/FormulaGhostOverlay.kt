@@ -29,6 +29,7 @@ import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -77,6 +78,7 @@ internal fun FormulaGhostOverlay(
     val currentWidth by rememberUpdatedState(ghost.width)
     val approveLabel = stringResource(R.string.formula_assist_approve)
     val dismissLabel = stringResource(R.string.formula_assist_dismiss)
+    val editLabel = stringResource(R.string.formula_assist_edit)
     val resizeLabel = stringResource(R.string.formula_assist_resize)
 
     Box(modifier = modifier.fillMaxSize()) {
@@ -145,6 +147,14 @@ internal fun FormulaGhostOverlay(
                     modifier = Modifier.padding(start = 10.dp),
                     style = MaterialTheme.typography.labelMedium
                 )
+                TextButton(
+                    onClick = actions.onEdit,
+                    modifier = Modifier
+                        .testTag("formula-ghost-edit")
+                        .semantics { contentDescription = editLabel }
+                ) {
+                    Text("✎", color = MaterialTheme.colorScheme.primary)
+                }
                 TextButton(
                     onClick = actions.onApprove,
                     modifier = Modifier.semantics { contentDescription = approveLabel }

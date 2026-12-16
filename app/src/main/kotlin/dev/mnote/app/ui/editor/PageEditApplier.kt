@@ -107,6 +107,11 @@ internal class PageEditApplier(private val repository: NotebookRepository) {
                 )
             }
 
+            is PageEdit.MathUpdated -> repository.updateMathBlock(
+                pageId,
+                if (undo) edit.before else edit.after
+            )
+
             is PageEdit.MetadataChanged -> repository.updatePageObjectMetadata(
                 pageId,
                 if (undo) edit.before else edit.after
@@ -265,6 +270,15 @@ internal class PageEditApplier(private val repository: NotebookRepository) {
             )
         }
 
+        is PageEdit.MathUpdated -> {
+            val target = if (undo) edit.before else edit.after
+            page.copy(
+                mathBlocks = page.mathBlocks.map {
+                    if (it.id == target.id) target else it
+                }.sortedBy { it.z }
+            )
+        }
+
         is PageEdit.MetadataChanged -> {
             val metadata = if (undo) edit.before else edit.after
             val locked = page.lockedIds.toMutableSet()
@@ -409,6 +423,7 @@ internal class PageEditApplier(private val repository: NotebookRepository) {
             is PageEdit.ImageRemoved,
             is PageEdit.ImageUpdated,
             is PageEdit.MathAdded,
+            is PageEdit.MathUpdated,
             is PageEdit.MetadataChanged,
             is PageEdit.PlotAdded,
             is PageEdit.PlotRemoved,
@@ -450,5 +465,6 @@ private fun dev.mnote.core.model.MathBlock.toNewMathBlock(): NewMathBlock = NewM
     latex = latex,
     svg = svg,
     svgWidth = svgWidth,
-    svgHeight = svgHeight
+    svgHeight = svgHeight,
+    rotationDegrees = rotationDegrees
 )

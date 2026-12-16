@@ -20,6 +20,7 @@ import dev.mnote.app.ui.editor.formula.FormulaCandidate
 import dev.mnote.app.ui.editor.formula.FormulaCandidateRasterizer
 import dev.mnote.app.ui.editor.formula.FormulaGhost
 import dev.mnote.app.ui.editor.formula.fitGhost
+import dev.mnote.app.ui.editor.formula.formulaSourceStrokes
 import dev.mnote.app.ui.editor.ink.LassoSelection
 import dev.mnote.app.ui.editor.ink.pagePoints
 import dev.mnote.app.ui.editor.ink.rotateEncodedInput
@@ -463,9 +464,29 @@ class EditorViewModel(
                 formulaAssist = it.formulaAssist.copy(
                     status = FormulaAssistStatus.IDLE,
                     ghost = null,
-                    notice = null
+                    notice = null,
+                    editingGhost = false
                 )
             )
+        }
+    }
+
+    fun editFormulaGhost() {
+        val current = _state.value
+        val ghost = current.formulaAssist.ghost ?: return
+        if (ghost.pageId != current.page?.id) return
+        _state.update {
+            it.copy(formulaAssist = it.formulaAssist.copy(editingGhost = true))
+        }
+    }
+
+    fun cancelFormulaGhostEdit() {
+        _state.update {
+            if (!it.formulaAssist.editingGhost) {
+                it
+            } else {
+                it.copy(formulaAssist = it.formulaAssist.copy(editingGhost = false))
+            }
         }
     }
 
@@ -496,20 +517,33 @@ class EditorViewModel(
         }
     }
 
+    fun approveFormulaGhost() = approveFormulaGhostInternal(null)
+
+    fun approveFormulaGhost(draft: MathBlockDraft) = approveFormulaGhostInternal(draft)
+
     @Suppress("LongMethod", "ReturnCount")
-    fun approveFormulaGhost() {
+    private fun approveFormulaGhostInternal(draft: MathBlockDraft?) {
         val page = _state.value.page ?: return
         val ghost = _state.value.formulaAssist.ghost ?: return
         if (ghost.pageId != page.id) return
+        val finalLatex = draft?.latex ?: ghost.latex
+        val finalSvg = draft?.svg ?: ghost.svg
+        val finalSvgWidth = draft?.svgWidth ?: ghost.svgWidth
+        val finalSvgHeight = draft?.svgHeight ?: ghost.svgHeight
+        val placement = if (draft == null) {
+            GhostPlacement(ghost.x, ghost.y, ghost.width, ghost.height)
+        } else {
+            fitDraftInsideGhost(draft, ghost, page) ?: return
+        }
         val block = NewMathBlock(
-            x = ghost.x,
-            y = ghost.y,
-            width = ghost.width,
-            height = ghost.height,
-            latex = ghost.latex,
-            svg = ghost.svg,
-            svgWidth = ghost.svgWidth,
-            svgHeight = ghost.svgHeight
+            x = placement.x,
+            y = placement.y,
+            width = placement.width,
+            height = placement.height,
+            latex = finalLatex,
+            svg = finalSvg,
+            svgWidth = finalSvgWidth,
+            svgHeight = finalSvgHeight
         )
         viewModelScope.launch {
             runCatching {
@@ -533,7 +567,8 @@ class EditorViewModel(
                         formulaAssist = current.formulaAssist.copy(
                             status = FormulaAssistStatus.IDLE,
                             ghost = null,
-                            notice = null
+                            notice = null,
+                            editingGhost = false
                         ),
                         error = null
                     )
@@ -547,7 +582,7 @@ class EditorViewModel(
                 sampleRecorder?.recordDecision(
                     ghost.sampleId,
                     approved = true,
-                    latex = ghost.latex
+                    latex = finalLatex
                 )
                 formulaSession = null
                 pendingFormulaCandidateId = null
@@ -592,7 +627,8 @@ class EditorViewModel(
                 formulaAssist = it.formulaAssist.copy(
                     status = FormulaAssistStatus.GHOST,
                     ghost = ghost,
-                    notice = null
+                    notice = null,
+                    editingGhost = false
                 )
             )
         }
@@ -607,7 +643,8 @@ class EditorViewModel(
                 formulaAssist = it.formulaAssist.copy(
                     status = FormulaAssistStatus.IDLE,
                     ghost = null,
-                    notice = notice
+                    notice = notice,
+                    editingGhost = false
                 )
             )
         }
@@ -929,35 +966,83 @@ class EditorViewModel(
         val (width, height) = fittedMathSize(draft, page) ?: return
         val x = block.x.coerceIn(0f, (page.spec.widthPt - width).coerceAtLeast(0f))
         val y = block.y.coerceIn(0f, (page.spec.heightPt - height).coerceAtLeast(0f))
-        val updated = block.copy(
-            x = x,
-            y = y,
-            width = width,
-            height = height,
-            latex = draft.latex,
-            svg = draft.svg,
-            svgWidth = draft.svgWidth,
-            svgHeight = draft.svgHeight
+        persistMathUpdate(
+            page = page,
+            before = block,
+            after = block.copy(
+                x = x,
+                y = y,
+                width = width,
+                height = height,
+                latex = draft.latex,
+                svg = draft.svg,
+                svgWidth = draft.svgWidth,
+                svgHeight = draft.svgHeight
+            )
         )
+    }
 
+    @Suppress("ReturnCount")
+    fun updateReRecognizedMathBlock(block: MathBlock, draft: MathBlockDraft) {
+        val page = _state.value.page ?: return
+        if (!draft.hasUsableViewport()) return
+        val scale = minOf(
+            block.width / draft.svgWidth,
+            block.height / draft.svgHeight
+        )
+        if (!scale.isFinite() || scale <= 0f) return
+        val width = draft.svgWidth * scale
+        val height = draft.svgHeight * scale
+        val centerX = block.x + block.width / 2f
+        val centerY = block.y + block.height / 2f
+        val x = (centerX - width / 2f)
+            .coerceIn(0f, (page.spec.widthPt - width).coerceAtLeast(0f))
+        val y = (centerY - height / 2f)
+            .coerceIn(0f, (page.spec.heightPt - height).coerceAtLeast(0f))
+        persistMathUpdate(
+            page = page,
+            before = block,
+            after = block.copy(
+                x = x,
+                y = y,
+                width = width,
+                height = height,
+                latex = draft.latex,
+                svg = draft.svg,
+                svgWidth = draft.svgWidth,
+                svgHeight = draft.svgHeight
+            )
+        )
+    }
+
+    private fun persistMathUpdate(page: Page, before: MathBlock, after: MathBlock) {
+        if (before == after) return
         viewModelScope.launch {
-            runCatching { repository.updateMathBlock(page.id, updated) }
+            runCatching { repository.updateMathBlock(page.id, after) }
                 .onSuccess {
                     _state.update { current ->
                         if (current.page?.id != page.id) return@update current
                         current.copy(
                             page = current.page.copy(
                                 mathBlocks = current.page.mathBlocks.map {
-                                    if (it.id == updated.id) updated else it
+                                    if (it.id == after.id) after else it
                                 }
                             ),
+                            inkHistoryRevision = current.inkHistoryRevision + 1,
                             error = null
                         )
+                    }
+                    historyMutex.withLock {
+                        if (_state.value.page?.id == page.id) {
+                            history.record(PageEdit.MathUpdated(before, after))
+                            syncHistoryState()
+                        }
                     }
                     invalidateThumbnail(page.id)
                     presentation.notifyContentChanged()
                 }
-                .onFailure {
+                .onFailure { error ->
+                    logger.error("Failed to update formula", error)
                     _state.update { it.copy(error = EditorError.SAVE_FAILED) }
                 }
         }
@@ -970,7 +1055,7 @@ class EditorViewModel(
             x = x.coerceIn(0f, (page.spec.widthPt - block.width).coerceAtLeast(0f)),
             y = y.coerceIn(0f, (page.spec.heightPt - block.height).coerceAtLeast(0f))
         )
-        val sources = formulaSources(page, block)
+        val sources = formulaSourceStrokes(page, block)
         val transformed = sources.map { stroke ->
             stroke.copy(
                 input = translateEncodedInput(
@@ -1020,7 +1105,7 @@ class EditorViewModel(
         val oldCenterY = block.y + block.height / 2f
         val newCenterX = resized.x + resized.width / 2f
         val newCenterY = resized.y + resized.height / 2f
-        val sources = formulaSources(page, block)
+        val sources = formulaSourceStrokes(page, block)
         val transformed = sources.map { stroke ->
             stroke.copy(
                 input = transformEncodedInputAroundRotatedCenter(
@@ -1068,7 +1153,7 @@ class EditorViewModel(
         val rotated = block.copy(rotationDegrees = normalized)
         val centerX = block.x + block.width / 2f
         val centerY = block.y + block.height / 2f
-        val sources = formulaSources(page, block)
+        val sources = formulaSourceStrokes(page, block)
         val transformed = sources.map { stroke ->
             stroke.copy(
                 input = rotateEncodedInput(
@@ -1101,10 +1186,6 @@ class EditorViewModel(
             }
         }
     }
-
-    private fun formulaSources(page: Page, block: MathBlock): List<InkStroke> =
-        page.hiddenInkStrokes.filter { it.id in block.sourceIds } +
-            page.inkStrokes.filter { it.id in block.sourceIds }
 
     private fun applyFormulaTransform(
         page: Page,
@@ -1142,7 +1223,7 @@ class EditorViewModel(
     @Suppress("LongMethod")
     fun deleteMathBlock(block: MathBlock) {
         val page = _state.value.page ?: return
-        val sources = formulaSources(page, block)
+        val sources = formulaSourceStrokes(page, block)
         viewModelScope.launch {
             runCatching { repository.deleteMathBlock(page.id, block.id) }
                 .onSuccess {
@@ -1176,7 +1257,7 @@ class EditorViewModel(
 
     fun deleteFormulaWithSource(block: MathBlock) {
         val page = _state.value.page ?: return
-        val sources = formulaSources(page, block)
+        val sources = formulaSourceStrokes(page, block)
         val sourceIds = sources.map { it.id }.toSet()
         viewModelScope.launch {
             runCatching {
@@ -1618,7 +1699,7 @@ class EditorViewModel(
             it.id in selection.mathIds && it.id !in page.lockedIds
         }
         val mathTransforms = mathBefore.map { block ->
-            val sourcesBefore = formulaSources(page, block)
+            val sourcesBefore = formulaSourceStrokes(page, block)
             val after = PageObjectAdapters.envelope(block)
                 .transformed(transform, pivot)
                 .mathPayload()
@@ -1791,7 +1872,7 @@ class EditorViewModel(
                 }
                 val edits = buildList<PageEdit> {
                     if (ink.isNotEmpty()) add(PageEdit.Ink(StrokeEdit.Removed(ink)))
-                    math.forEach { add(PageEdit.FormulaRemoved(it, formulaSources(page, it))) }
+                    math.forEach { add(PageEdit.FormulaRemoved(it, formulaSourceStrokes(page, it))) }
                     images.forEach { add(PageEdit.ImageRemoved(it)) }
                     shapes.forEach { add(PageEdit.ShapeRemoved(it)) }
                     plots.forEach { add(PageEdit.PlotRemoved(it)) }
@@ -1884,6 +1965,29 @@ class EditorViewModel(
         addAll(selection.imageIds)
         addAll(selection.shapeIds)
         addAll(selection.plotIds)
+    }
+
+    private data class GhostPlacement(val x: Float, val y: Float, val width: Float, val height: Float)
+
+    @Suppress("ReturnCount")
+    private fun fitDraftInsideGhost(
+        draft: MathBlockDraft,
+        ghost: dev.mnote.app.ui.editor.formula.FormulaGhost,
+        page: Page
+    ): GhostPlacement? {
+        if (!draft.hasUsableViewport()) return null
+        val scale = minOf(
+            ghost.width / draft.svgWidth,
+            ghost.height / draft.svgHeight
+        )
+        if (!scale.isFinite() || scale <= 0f) return null
+        val width = draft.svgWidth * scale
+        val height = draft.svgHeight * scale
+        val x = (ghost.x + ghost.width / 2f - width / 2f)
+            .coerceIn(0f, (page.spec.widthPt - width).coerceAtLeast(0f))
+        val y = (ghost.y + ghost.height / 2f - height / 2f)
+            .coerceIn(0f, (page.spec.heightPt - height).coerceAtLeast(0f))
+        return GhostPlacement(x, y, width, height)
     }
 
     private data class DuplicatedObjects(

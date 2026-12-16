@@ -247,6 +247,13 @@ private fun EditorScreenContent(
         onDismiss = { showNotes = false }
     )
 
+    FormulaGhostEditHost(
+        state = state,
+        initialMode = mathEditorMode,
+        recognitionService = mathRecognitionService,
+        viewModel = viewModel
+    )
+
     MathBlockHost(
         show = showMath,
         page = state.page,

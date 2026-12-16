@@ -122,6 +122,9 @@
     <string name="image_resize">Resize image</string>
     <string name="image_rotate">Rotate image</string>
     <string name="image_reset_rotation">Reset image rotation</string>
+    <string name="math_re_recognize">Re-recognize</string>
+    <string name="math_re_recognize_success">Recognized from source ink. Check it before updating.</string>
+    <string name="math_re_recognize_failed">Could not recognize the source ink. Edit the LaTeX manually or try again.</string>
     <string name="math_plot_action">Plot</string>
     <string name="math_reveal_source">Reveal source</string>
     <string name="math_delete_with_source">Delete with source</string>
@@ -239,6 +242,7 @@
     <string name="tool_label">Label</string>
     <string name="formula_assist_toggle">Formula assist</string>
     <string name="formula_assist_title">Formula?</string>
+    <string name="formula_assist_edit">Edit formula</string>
     <string name="formula_assist_approve">Approve formula</string>
     <string name="formula_assist_dismiss">Dismiss formula</string>
     <string name="formula_assist_resize">Resize formula preview</string>

@@ -50,8 +50,13 @@ Each phase is complete only when its acceptance checks and tests pass.
 ## Phase 3 — non-destructive formula actions
 
 - [x] Reveal-source action and explicit delete-with-source action for derived formulas.
-- [ ] Re-recognize context action.
-- [ ] Finish formula-assist tuning and edit-before-approve flow.
+- [x] Re-recognize context action for derived formulas; recognizes transformed
+      hidden source ink, opens the result for correction, preserves placement,
+      and is undoable via `PageEdit.MathUpdated`.
+- [x] Edit-before-approve flow for formula-assist ghosts with edited draft
+      approval and undo/redo; recognition work runs off the UI thread.
+- [ ] Device tuning from real handwriting samples (requires opt-in sample
+      capture on the tablet).
 
 ## Phase 4 — math kernel and symbolic operations
 

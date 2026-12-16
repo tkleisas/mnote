@@ -7,9 +7,20 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.ink.brush.InputToolType
+import androidx.ink.storage.encode
+import androidx.ink.strokes.MutableStrokeInputBatch
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.mnote.app.recognition.MathRecognitionService
 import dev.mnote.app.settings.MathEditorMode
+import dev.mnote.core.model.BrushFamilyId
+import dev.mnote.core.model.BrushSpec
+import dev.mnote.core.model.InkStroke
+import dev.mnote.core.model.ItemId
+import java.io.ByteArrayOutputStream
+import java.time.Instant
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -55,7 +66,7 @@ class MathBlockDialogTest {
             )
         }
 
-        composeTestRule.onNodeWithTag("math-plot").performClick()
+        composeTestRule.onNodeWithTag("math-plot").performScrollTo().performClick()
         composeTestRule.runOnIdle { assert(plotted) }
     }
 
@@ -75,8 +86,69 @@ class MathBlockDialogTest {
             )
         }
 
-        composeTestRule.onNodeWithTag("math-delete-with-source").performClick()
+        composeTestRule.onNodeWithTag("math-delete-with-source").performScrollTo().performClick()
         composeTestRule.runOnIdle { assert(deletedWithSource) }
+    }
+
+    @Test
+    fun reRecognizeActionRecognizesSourceInkAndConfirmsEditedDraft() {
+        var recognized = 0
+        var captured: MathBlockDraft? = null
+        var regularConfirm = false
+        val service = object : MathRecognitionService {
+            override fun isModelInstalled(): Boolean = true
+
+            override suspend fun downloadModel(onProgress: (downloadedBytes: Long, totalBytes: Long) -> Unit) = Unit
+
+            override suspend fun recognize(bitmap: Bitmap): String {
+                recognized++
+                return "y+2"
+            }
+        }
+        composeTestRule.setContent {
+            MathBlockDialog(
+                initialLatex = "x^2",
+                editing = true,
+                initialMode = MathEditorMode.VISUAL,
+                recognitionService = service,
+                onConfirm = { regularConfirm = true },
+                onDelete = {},
+                onDismiss = {},
+                sourceStrokes = listOf(sourceStroke()),
+                onConfirmReRecognized = { captured = it }
+            )
+        }
+
+        composeTestRule.onNodeWithTag("math-re-recognize").performScrollTo().performClick()
+        composeTestRule.waitUntil(5_000) {
+            runCatching {
+                composeTestRule.onNodeWithTag("math-input").assertTextEquals("y+2")
+            }.isSuccess
+        }
+        composeTestRule.onNodeWithTag("math-confirm").performClick()
+        composeTestRule.waitUntil(5_000) { captured != null }
+        composeTestRule.runOnIdle {
+            assertEquals(1, recognized)
+            assertEquals("y+2", captured?.latex)
+            assertEquals(false, regularConfirm)
+        }
+    }
+
+    @Test
+    fun reRecognizeActionIsOnlyShownForDerivedFormulas() {
+        composeTestRule.setContent {
+            MathBlockDialog(
+                initialLatex = "x^2",
+                editing = true,
+                initialMode = MathEditorMode.VISUAL,
+                recognitionService = FakeRecognitionService,
+                onConfirm = {},
+                onDelete = {},
+                onDismiss = {}
+            )
+        }
+
+        composeTestRule.onNodeWithTag("math-re-recognize").assertDoesNotExist()
     }
 
     @Test
@@ -217,6 +289,29 @@ class MathBlockDialogTest {
         composeTestRule.onNodeWithTag("math-mode-latex").assertIsDisplayed()
         composeTestRule.onNodeWithTag("math-palette").assertDoesNotExist()
     }
+}
+
+private fun sourceStroke(): InkStroke {
+    val batch = MutableStrokeInputBatch()
+    listOf(
+        20f to 20f,
+        60f to 20f,
+        40f to 50f,
+        80f to 50f
+    ).forEachIndexed { index, (x, y) ->
+        batch.add(InputToolType.STYLUS, x, y, index.toLong())
+    }
+    val bytes = ByteArrayOutputStream().use { output ->
+        batch.encode(output)
+        output.toByteArray()
+    }
+    return InkStroke(
+        id = ItemId("source-ink"),
+        z = 0,
+        input = bytes,
+        brush = BrushSpec(sizePt = 4f, family = BrushFamilyId.PRESSURE_PEN),
+        createdAt = Instant.EPOCH
+    )
 }
 
 private object FakeRecognitionService : MathRecognitionService {

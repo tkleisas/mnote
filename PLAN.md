@@ -375,8 +375,8 @@ In progress. Opt-in Formula assist is available for device testing.
 - [x] Atomic ink-to-math replacement and undo.
 - [x] Debug-only sample capture and ZIP export.
 - [ ] Device tuning from real handwriting samples.
-- [ ] Edit-before-approve flow.
-- [ ] Math-block resizing after approval.
+- [x] Edit-before-approve flow.
+- [x] Math-block resizing after approval (pointer overlay and shared transform handles).
 
 ### 0.15.1 — non-destructive formula conversion
 
@@ -390,7 +390,7 @@ deleting ink. See
 - [x] Undo/redo conversion as one atomic hide+add operation.
 - [x] Baseline-tablet schema migration and archive round-trip tests.
 - [x] Reveal-source action (deleting a derived formula reveals its ink).
-- [ ] Re-recognize context action.
+- [x] Re-recognize context action (recognizes source ink, edits before applying, undoable).
 - [x] Explicit delete-with-source action.
 
 ### 0.15.2 — formula object manipulation

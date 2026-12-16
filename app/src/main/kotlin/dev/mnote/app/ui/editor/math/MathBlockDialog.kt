@@ -6,6 +6,7 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,6 +21,8 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
@@ -65,6 +68,8 @@ import dev.mnote.app.R
 import dev.mnote.app.recognition.MathImageLoader
 import dev.mnote.app.recognition.MathRecognitionService
 import dev.mnote.app.settings.MathEditorMode
+import dev.mnote.app.ui.editor.formula.FormulaCandidateRasterizer
+import dev.mnote.core.model.InkStroke
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -87,7 +92,9 @@ fun MathBlockDialog(
     onDelete: (() -> Unit)?,
     onDismiss: () -> Unit,
     onPlot: (() -> Unit)? = null,
-    onDeleteWithSource: (() -> Unit)? = null
+    onDeleteWithSource: (() -> Unit)? = null,
+    sourceStrokes: List<InkStroke> = emptyList(),
+    onConfirmReRecognized: ((MathBlockDraft) -> Unit)? = null
 ) {
     var mode by rememberSaveable(initialMode) {
         mutableStateOf(
@@ -124,12 +131,30 @@ fun MathBlockDialog(
     val renderError = stringResource(R.string.math_render_error)
     val context = LocalContext.current
     val recognitionFailed = stringResource(R.string.math_recognition_failed)
+    val reRecognizeFailed = stringResource(R.string.math_re_recognize_failed)
     var showModelDialog by remember { mutableStateOf(false) }
     var downloadProgress by remember { mutableStateOf<Float?>(null) }
     var downloadError by remember { mutableStateOf(false) }
     var recognizing by remember { mutableStateOf(false) }
     var recognitionNotice by remember { mutableStateOf<Int?>(null) }
     var recognitionError by remember { mutableStateOf<String?>(null) }
+    var reRecognized by remember { mutableStateOf(false) }
+    var modelAction by remember { mutableStateOf(ModelAction.IMAGE) }
+
+    fun applyRecognizedText(text: String, noticeRes: Int, fromSource: Boolean) {
+        editorState.updateText(text)
+        editorState.moveCursorTo(text.length)
+        latex = text
+        cursor = text.length
+        sourceValue = TextFieldValue(text, TextRange(text.length))
+        mode = if (MathLatexSupport.hasBlockingErrors(text)) {
+            MathEditorMode.LATEX
+        } else {
+            MathEditorMode.VISUAL
+        }
+        recognitionNotice = noticeRes
+        reRecognized = fromSource
+    }
 
     suspend fun recognizeImage(uri: Uri) {
         if (recognizing) return
@@ -139,7 +164,9 @@ fun MathBlockDialog(
         val result = runCatching {
             val bitmap = MathImageLoader.load(context, uri)
             try {
-                recognitionService.recognize(bitmap)
+                withContext(Dispatchers.Default) {
+                    recognitionService.recognize(bitmap)
+                }
             } finally {
                 bitmap.recycle()
             }
@@ -149,20 +176,38 @@ fun MathBlockDialog(
             if (text.isBlank()) {
                 recognitionError = recognitionFailed
             } else {
-                editorState.updateText(text)
-                editorState.moveCursorTo(text.length)
-                latex = text
-                cursor = text.length
-                sourceValue = TextFieldValue(text, TextRange(text.length))
-                mode = if (MathLatexSupport.hasBlockingErrors(text)) {
-                    MathEditorMode.LATEX
-                } else {
-                    MathEditorMode.VISUAL
-                }
-                recognitionNotice = R.string.math_recognition_success
+                applyRecognizedText(text, R.string.math_recognition_success, fromSource = false)
             }
         }.onFailure {
             recognitionError = recognitionFailed
+        }
+    }
+
+    suspend fun recognizeSource() {
+        if (recognizing) return
+        recognizing = true
+        recognitionNotice = null
+        recognitionError = null
+        val result = runCatching {
+            withContext(Dispatchers.Default) {
+                val bitmap = FormulaCandidateRasterizer.renderSourceStrokes(sourceStrokes)
+                    ?: error("No source ink")
+                try {
+                    recognitionService.recognize(bitmap)
+                } finally {
+                    bitmap.recycle()
+                }
+            }
+        }
+        recognizing = false
+        result.onSuccess { text ->
+            if (text.isBlank()) {
+                recognitionError = reRecognizeFailed
+            } else {
+                applyRecognizedText(text, R.string.math_re_recognize_success, fromSource = true)
+            }
+        }.onFailure {
+            recognitionError = reRecognizeFailed
         }
     }
 
@@ -204,7 +249,10 @@ fun MathBlockDialog(
             downloadProgress = null
             if (result.isSuccess) {
                 showModelDialog = false
-                openPicker()
+                when (modelAction) {
+                    ModelAction.IMAGE -> openPicker()
+                    ModelAction.RECOGNIZE_SOURCE -> scope.launch { recognizeSource() }
+                }
             } else {
                 downloadError = true
             }
@@ -217,6 +265,18 @@ fun MathBlockDialog(
             openPicker()
         } else {
             downloadError = false
+            modelAction = ModelAction.IMAGE
+            showModelDialog = true
+        }
+    }
+
+    fun onReRecognize() {
+        if (recognizing || downloadProgress != null || sourceStrokes.isEmpty()) return
+        if (recognitionService.isModelInstalled()) {
+            scope.launch { recognizeSource() }
+        } else {
+            downloadError = false
+            modelAction = ModelAction.RECOGNIZE_SOURCE
             showModelDialog = true
         }
     }
@@ -275,14 +335,17 @@ fun MathBlockDialog(
             if (result == null) {
                 error = renderError
             } else {
-                onConfirm(
-                    MathBlockDraft(
-                        latex = latex,
-                        svg = result.svg,
-                        svgWidth = result.width.toFloat(),
-                        svgHeight = result.height.toFloat()
-                    )
+                val draft = MathBlockDraft(
+                    latex = latex,
+                    svg = result.svg,
+                    svgWidth = result.width.toFloat(),
+                    svgHeight = result.height.toFloat()
                 )
+                if (reRecognized && onConfirmReRecognized != null) {
+                    onConfirmReRecognized(draft)
+                } else {
+                    onConfirm(draft)
+                }
             }
         }
     }
@@ -344,6 +407,11 @@ fun MathBlockDialog(
                         onShowSource = { switchMode(MathEditorMode.LATEX) },
                         onPlot = onPlot,
                         onDeleteWithSource = onDeleteWithSource,
+                        onReRecognize = if (editing && sourceStrokes.isNotEmpty()) {
+                            ::onReRecognize
+                        } else {
+                            null
+                        },
                         onConfirm = ::submit,
                         onDelete = onDelete,
                         onDismiss = onDismiss,
@@ -400,6 +468,11 @@ fun MathBlockDialog(
                         onShowSource = { switchMode(MathEditorMode.LATEX) },
                         onPlot = onPlot,
                         onDeleteWithSource = onDeleteWithSource,
+                        onReRecognize = if (editing && sourceStrokes.isNotEmpty()) {
+                            ::onReRecognize
+                        } else {
+                            null
+                        },
                         onConfirm = ::submit,
                         onDelete = onDelete,
                         onDismiss = onDismiss,
@@ -451,6 +524,7 @@ private fun MathEditorPanel(
     onDismiss: () -> Unit,
     onPlot: (() -> Unit)? = null,
     onDeleteWithSource: (() -> Unit)? = null,
+    onReRecognize: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val shape = if (landscape) {
@@ -541,12 +615,14 @@ private fun MathEditorPanel(
             MathEditorActions(
                 editing = editing,
                 exporting = exporting,
+                recognizing = recognizing,
                 latex = latex,
                 onConfirm = onConfirm,
                 onDelete = onDelete,
                 onDismiss = onDismiss,
                 onPlot = onPlot,
-                onDeleteWithSource = onDeleteWithSource
+                onDeleteWithSource = onDeleteWithSource,
+                onReRecognize = onReRecognize
             )
         }
     }
@@ -598,52 +674,70 @@ private fun MathEditorHeader(
 private fun MathEditorActions(
     editing: Boolean,
     exporting: Boolean,
+    recognizing: Boolean,
     latex: String,
     onConfirm: () -> Unit,
     onDelete: (() -> Unit)?,
     onDismiss: () -> Unit,
     onPlot: (() -> Unit)? = null,
-    onDeleteWithSource: (() -> Unit)? = null
+    onDeleteWithSource: (() -> Unit)? = null,
+    onReRecognize: (() -> Unit)? = null
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        if (onDelete != null) {
-            TextButton(
-                onClick = onDelete,
-                enabled = !exporting
-            ) {
-                Text(
-                    stringResource(
-                        if (onDeleteWithSource != null) {
-                            R.string.math_reveal_source
-                        } else {
-                            R.string.math_delete
-                        }
+        Row(
+            modifier = Modifier
+                .weight(1f)
+                .horizontalScroll(rememberScrollState()),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (onDelete != null) {
+                TextButton(
+                    onClick = onDelete,
+                    enabled = !exporting
+                ) {
+                    Text(
+                        stringResource(
+                            if (onDeleteWithSource != null) {
+                                R.string.math_reveal_source
+                            } else {
+                                R.string.math_delete
+                            }
+                        )
                     )
-                )
+                }
+            }
+            if (onReRecognize != null) {
+                TextButton(
+                    onClick = onReRecognize,
+                    enabled = !exporting && !recognizing,
+                    modifier = Modifier.testTag("math-re-recognize")
+                ) {
+                    Text(stringResource(R.string.math_re_recognize))
+                }
+            }
+            if (onDeleteWithSource != null) {
+                TextButton(
+                    onClick = onDeleteWithSource,
+                    enabled = !exporting,
+                    modifier = Modifier.testTag("math-delete-with-source")
+                ) {
+                    Text(stringResource(R.string.math_delete_with_source))
+                }
+            }
+            if (onPlot != null) {
+                TextButton(
+                    onClick = onPlot,
+                    enabled = !exporting,
+                    modifier = Modifier.testTag("math-plot")
+                ) {
+                    Text(stringResource(R.string.math_plot_action))
+                }
             }
         }
-        if (onDeleteWithSource != null) {
-            TextButton(
-                onClick = onDeleteWithSource,
-                enabled = !exporting,
-                modifier = Modifier.testTag("math-delete-with-source")
-            ) {
-                Text(stringResource(R.string.math_delete_with_source))
-            }
-        }
-        if (onPlot != null) {
-            TextButton(
-                onClick = onPlot,
-                enabled = !exporting,
-                modifier = Modifier.testTag("math-plot")
-            ) {
-                Text(stringResource(R.string.math_plot_action))
-            }
-        }
-        Spacer(modifier = Modifier.weight(1f))
+        Spacer(modifier = Modifier.width(8.dp))
         TextButton(
             onClick = onDismiss,
             enabled = !exporting
@@ -652,7 +746,8 @@ private fun MathEditorActions(
         }
         Button(
             onClick = onConfirm,
-            enabled = latex.isNotBlank() && !exporting
+            enabled = latex.isNotBlank() && !exporting,
+            modifier = Modifier.testTag("math-confirm")
         ) {
             if (exporting) {
                 CircularProgressIndicator(
@@ -670,3 +765,5 @@ private fun MathEditorActions(
         }
     }
 }
+
+private enum class ModelAction { IMAGE, RECOGNIZE_SOURCE }
