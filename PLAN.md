@@ -488,9 +488,11 @@ In progress. See [ADR 0018](docs/adr/0018-math-kernel-boundary.md),
 - [x] Serialized background job coordinator with timeout and cancellation.
 - [x] Local deterministic mock adapter.
 - [x] Symja evaluation module with LaTeX input/output and operation corpus.
-- [ ] Expand the shared evaluation corpus and measure APK size/startup on tablet.
+- [x] Shared 46-case LaTeX/operation corpus in `core:kernel`, including
+  2D/3D plot sampling and malformed/unsupported syntax cases.
+- [ ] Measure Symja APK size, cold-start latency, and memory on tablet.
 - [ ] Decide whether to ship Symja or fall back to Giac/Qalculate.
-- [ ] Expression/AST round-trip layer; explicit unsupported-syntax errors.
+- [x] Expression/AST round-trip layer with explicit unsupported-syntax errors.
 - [ ] Kernel settings, consent, and diagnostics; app remains fully offline-capable.
 
 ### 0.19.0 — symbolic operations
@@ -514,7 +516,8 @@ Plots are first-class page objects for 2D and 3D, not flattened images. See
 - [x] 3D camera yaw/pitch/zoom controls and reset, separate from page transform.
 - [x] Plot creation from local expressions with live 2D/3D preview.
 - [x] Sampling guards for empty/undefined ranges.
-- [ ] Plot creation flow from kernel results.
+- [x] Shared kernel plot sampler for 2D curves and 3D surface grids.
+- [ ] Plot creation flow from kernel results in the editor UI.
 - [x] Duplicate plots with undo.
 - [x] Bring-to-front/send-to-back z-order actions for plots.
 - [x] Stale linked plots and recompute from the current source formula.
@@ -533,7 +536,8 @@ Plots are first-class page objects for 2D and 3D, not flattened images. See
 ### 1.0.0 — stable release
 
 Field testing, migration checks, documentation, licence/notices, release signing,
-and the final device matrix.
+and the final device matrix. Production signing material lives in `~/.mnote/`;
+signed release builds are verified with `scripts/verify-release-apk.sh`.
 
 A usable MVP lands after `0.5.0`; `1.0.0` is the stability and interoperability
 milestone.

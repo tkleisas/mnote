@@ -60,15 +60,19 @@ Each phase is complete only when its acceptance checks and tests pass.
 
 ## Phase 4 — math kernel and symbolic operations
 
-- [ ] Expand the shared LaTeX/operation corpus, including 2D/3D plot sampling.
+- [x] Expand the shared LaTeX/operation corpus (46 labelled cases), including
+      2D/3D plot sampling and explicit malformed/unsupported cases.
+- [x] Expression/AST round-trip layer in `core:kernel` with explicit
+      unsupported-syntax errors, shared sampler, and Symja/mock corpus coverage.
 - [ ] Measure Symja APK size, cold start, latency, and memory on the tablet.
 - [ ] Decide whether to ship Symja or move to Giac/Qalculate.
 - [ ] Kernel settings, consent, diagnostics, and offline behavior.
-- [ ] Expression/AST round-trip and unsupported-syntax errors.
 - [ ] Symbolic operations and derived result blocks with revision/stale rules.
 
 ## Phase 5 — release readiness
 
-- [ ] Production signing key and signed release build.
+- [x] Production signing key in `~/.mnote/` and verified signed release build.
+- [x] R8 minification/resource shrinking, 16 KB zip/ELF alignment, and signed
+      APK/AAB release verification for Play Store publishing.
 - [ ] Field testing, migration checks, documentation, licence/notices, and
       device matrix for 1.0.0.

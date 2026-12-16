@@ -3,9 +3,13 @@ package dev.mnote.core.kernel.symja
 import dev.mnote.core.kernel.KernelCapabilities
 import dev.mnote.core.kernel.KernelError
 import dev.mnote.core.kernel.KernelErrorKind
+import dev.mnote.core.kernel.KernelLatexParser
+import dev.mnote.core.kernel.KernelLatexRenderer
 import dev.mnote.core.kernel.KernelOperation
+import dev.mnote.core.kernel.KernelPlotSampler
 import dev.mnote.core.kernel.KernelRequest
 import dev.mnote.core.kernel.KernelResult
+import dev.mnote.core.kernel.KernelSyntaxException
 import dev.mnote.core.kernel.MathKernel
 import java.io.StringWriter
 import kotlinx.coroutines.CoroutineDispatcher
@@ -27,10 +31,9 @@ class SymjaMathKernel(private val dispatcher: CoroutineDispatcher = Dispatchers.
 
     private val evaluator = ExprEvaluator()
     private val capabilities = KernelCapabilities(
-        operations = KernelOperation.entries.toSet() -
-            setOf(KernelOperation.PLOT_2D, KernelOperation.PLOT_3D),
+        operations = KernelOperation.entries.toSet(),
         supportsSteps = false,
-        supportsPlots = false,
+        supportsPlots = true,
         maxInputChars = MAX_INPUT_CHARS
     )
 
@@ -50,6 +53,41 @@ class SymjaMathKernel(private val dispatcher: CoroutineDispatcher = Dispatchers.
                 request.id,
                 KernelErrorKind.UNSUPPORTED,
                 "Symja adapter does not expose ${request.operation} yet"
+            )
+        }
+        val parsed = try {
+            KernelLatexParser.parse(request.latex)
+        } catch (error: KernelSyntaxException) {
+            return@withContext failure(
+                request.id,
+                error.kind,
+                error.message ?: "Invalid LaTeX expression"
+            )
+        }
+        if (
+            request.operation == KernelOperation.PLOT_2D ||
+            request.operation == KernelOperation.PLOT_3D
+        ) {
+            val plot = try {
+                KernelPlotSampler.sampleRequest(request, parsed)
+            } catch (error: KernelSyntaxException) {
+                return@withContext failure(
+                    request.id,
+                    error.kind,
+                    error.message ?: "Invalid plot request"
+                )
+            } catch (error: IllegalArgumentException) {
+                return@withContext failure(
+                    request.id,
+                    KernelErrorKind.INVALID_INPUT,
+                    error.message ?: "Invalid plot request"
+                )
+            }
+            return@withContext KernelResult.Success(
+                requestId = request.id,
+                latex = KernelLatexRenderer.render(parsed),
+                plot = plot,
+                ast = KernelLatexRenderer.render(parsed)
             )
         }
         try {
@@ -76,11 +114,10 @@ class SymjaMathKernel(private val dispatcher: CoroutineDispatcher = Dispatchers.
 
                 KernelOperation.EVALUATE -> "N($expression)"
 
-                KernelOperation.PLOT_2D,
-                KernelOperation.PLOT_3D -> return@withContext failure(
+                else -> return@withContext failure(
                     request.id,
                     KernelErrorKind.UNSUPPORTED,
-                    "Plot extraction is not implemented in the Symja adapter"
+                    "Symja adapter does not expose ${request.operation}"
                 )
             }
             val result = evaluator.eval(command)

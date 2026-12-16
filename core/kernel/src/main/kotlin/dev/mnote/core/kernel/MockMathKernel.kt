@@ -6,7 +6,7 @@ class MockMathKernel(
 ) : MathKernel {
     override suspend fun capabilities(): KernelCapabilities = capabilities
 
-    @Suppress("ReturnCount")
+    @Suppress("LongMethod", "ReturnCount")
     override suspend fun execute(request: KernelRequest): KernelResult {
         if (request.latex.length > capabilities.maxInputChars) {
             return KernelResult.Failure(
@@ -26,16 +26,49 @@ class MockMathKernel(
                 )
             )
         }
-        val numeric = request.latex.trim().toDoubleOrNull()
+        val expression = try {
+            KernelLatexParser.parse(request.latex)
+        } catch (error: KernelSyntaxException) {
+            return KernelResult.Failure(
+                request.id,
+                KernelError(error.kind, error.message ?: "Invalid kernel expression", error.message)
+            )
+        }
+        val plot = if (
+            request.operation == KernelOperation.PLOT_2D ||
+            request.operation == KernelOperation.PLOT_3D
+        ) {
+            try {
+                KernelPlotSampler.sampleRequest(request, expression)
+            } catch (error: KernelSyntaxException) {
+                return KernelResult.Failure(
+                    request.id,
+                    KernelError(error.kind, error.message ?: "Invalid plot request", error.message)
+                )
+            } catch (error: IllegalArgumentException) {
+                return KernelResult.Failure(
+                    request.id,
+                    KernelError(
+                        KernelErrorKind.INVALID_INPUT,
+                        error.message ?: "Invalid plot request",
+                        error.message
+                    )
+                )
+            }
+        } else {
+            null
+        }
         return KernelResult.Success(
             requestId = request.id,
             latex = request.latex,
-            numeric = numeric,
+            numeric = if (plot == null) expression.evaluate() else null,
             steps = if (capabilities.supportsSteps) {
                 listOf(KernelStep("Input", request.latex))
             } else {
                 emptyList()
-            }
+            },
+            plot = plot,
+            ast = KernelLatexRenderer.render(expression)
         )
     }
 

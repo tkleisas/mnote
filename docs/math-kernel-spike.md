@@ -6,7 +6,8 @@ Status: foundation implemented; no runtime is shipped in the app yet.
 
 - `core:kernel` defines the transport-independent `MathKernel` boundary,
   request/result types, capabilities, explicit error kinds, a serialized job
-  coordinator, and a deterministic mock kernel.
+  coordinator, a deterministic mock kernel, a shared LaTeX AST parser/renderer,
+  a shared 46-case evaluation corpus, and a 2D/3D plot sampler.
 - `core:kernel-symja` is an evaluation-only JVM module. It is intentionally not
   a dependency of `:app` while the runtime and licence/size trade-offs are
   evaluated.
@@ -18,6 +19,12 @@ Status: foundation implemented; no runtime is shipped in the app yet.
 - Results can carry LaTeX, a numeric value, steps, plot series, and an adapter
   AST string. Errors distinguish unsupported syntax, invalid input, timeouts,
   cancellation, unavailable kernels, and internal failures.
+- `KernelLatexParser` and `KernelLatexRenderer` round-trip the supported LaTeX
+  subset (fractions, roots, Greek, powers, relations, matrices, piecewise
+  expressions, and integrals), rejecting malformed syntax with `INVALID_INPUT`
+  and unsupported constructs with `UNSUPPORTED`.
+- `KernelCorpus` labels 46 cases across symbolic, malformed, unsupported, and
+  plot-sampling categories and is run by both the mock and Symja test suites.
 - `KernelJobCoordinator` serializes requests, applies a timeout, propagates
   caller cancellation, and converts kernel exceptions into explicit failures.
   This matches the intended single-worker background model from ADR 0018.
@@ -49,18 +56,17 @@ Observed risks:
   `Null` placeholders and must expand this validation with a labelled corpus.
 - Result quality and LaTeX round-trip need broader coverage before choosing
   Symja over Giac.
-- Steps and vector plotting are not exposed by this adapter yet. Symja has
-  `Plot`/`Plot3D` builtins, but the adapter must extract sampled data for our
-  own 2D/3D `PlotBlock` renderer rather than relying on its Java2D output.
+- Steps are not exposed by this adapter yet. Plotting now uses the shared
+  `KernelPlotSampler` to produce `KernelPlot2D`/`KernelPlot3D` sampled data for
+  our own renderer instead of Symja's Java2D output; this is covered by the
+  shared 2D/3D plot-sampling corpus cases.
 
 ## Next evaluation steps
 
-1. Expand the shared corpus: fractions, roots, Greek, powers, matrices,
-   piecewise expressions, malformed input.
-2. Measure cold start, first-result latency, memory, and final APK delta on the
+1. Measure cold start, first-result latency, memory, and final APK delta on the
    tablet with Symja included.
-3. Decide whether to ship the core modules or isolate the kernel behind an
+2. Decide whether to ship the core modules or isolate the kernel behind an
    optional feature module.
-4. Add a settings/consent surface and a derived-result action before any kernel
-   is exposed to notebook users.
-5. Keep Giac as the fallback if Symja misses the algebra or plotting bar.
+3. Add editor-facing kernel settings/consent/diagnostics and derived-result
+   actions before any kernel is exposed to notebook users.
+4. Keep Giac as the fallback if Symja misses the algebra or plotting bar.

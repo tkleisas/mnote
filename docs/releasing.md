@@ -1,10 +1,68 @@
-# Preview releases
+# Releases
 
 Preview APKs are debug-signed so they can be installed beside a production
-build later. Production signing is a 1.0 requirement and stays outside the
-repository.
+build later. Production signing material stays outside the repository in
+`~/.mnote/` and is never committed.
 
-## Build
+## Production signing
+
+Generate a production keystore and credentials file with restricted permissions:
+
+```bash
+mkdir -p ~/.mnote && chmod 700 ~/.mnote
+keytool -genkeypair -storetype PKCS12 \
+  -keystore ~/.mnote/mnote-release.p12 -alias mnote-release \
+  -keyalg RSA -keysize 4096 -validity 10000
+```
+
+Put the store path and passwords in `~/.mnote/release.properties` (mode `600`):
+
+```properties
+storeFile=/home/<user>/.mnote/mnote-release.p12
+storePassword=...
+keyAlias=mnote-release
+keyPassword=...
+```
+
+`app/build.gradle.kts` reads `~/.mnote/release.properties` by default, or the
+path from `MNOTE_RELEASE_PROPERTIES` / `-PreleaseProperties=...`. Back up the
+keystore and passwords securely; losing them prevents updates to installed
+production builds.
+
+Record the certificate SHA-256 in `~/.mnote/release-cert.sha256`:
+
+```bash
+keytool -list -v -keystore ~/.mnote/mnote-release.p12 -alias mnote-release \
+  | sed -n 's/^[[:space:]]*SHA256:[[:space:]]*//p' | head -1 \
+  > ~/.mnote/release-cert.sha256
+```
+
+## Build production release
+
+```bash
+./gradlew :app:assembleRelease
+```
+
+When production signing properties are present, the release APK is signed with
+that certificate automatically. `-PpreviewSigning=true` still forces the debug
+certificate for preview/CI artifacts.
+
+Release builds enable R8 minification (`isMinifyEnabled = true`) and resource
+shrinking (`isShrinkResources = true`). Native libraries are packaged
+uncompressed (`useLegacyPackaging = false`) so AGP aligns them for 16 KB page
+sizes. Archive `app/build/outputs/mapping/release/mapping.txt` with each release
+build and upload it to Play Console for deobfuscation.
+
+## Build Play Store bundle
+
+```bash
+./gradlew :app:bundleRelease
+```
+
+This produces `app/build/outputs/bundle/release/app-release.aab` signed with the
+production upload key when `~/.mnote/release.properties` is present.
+
+## Build preview release
 
 ```bash
 ./gradlew :app:assembleRelease -PpreviewSigning=true
@@ -23,7 +81,19 @@ scripts/verify-preview-apk.sh \
   app/build/outputs/apk/release/app-release.apk <versionName> <versionCode>
 ```
 
-The script rejects an APK when any of these checks fail:
+For production releases use:
+
+```bash
+scripts/verify-release-apk.sh \
+  app/build/outputs/apk/release/app-release.apk <versionName> <versionCode>
+```
+
+It verifies the package/version, ABIs, no bundled model or debug tooling,
+16 KB zip/ELF alignment, and that the APK is signed by the production
+certificate recorded in `~/.mnote/release-cert.sha256` (or supplied as the
+fourth argument / `MNOTE_RELEASE_CERT_SHA256`).
+
+The preview script rejects an APK when any of these checks fail:
 
 - package is not `dev.mnote.app`;
 - version name or code does not match the requested release;

@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- Shared LaTeX expression/AST layer in `core:kernel` with round-trip rendering
+  and explicit invalid-input/unsupported-syntax errors.
+- Shared 46-case labelled evaluation corpus including 2D/3D plot sampling,
+  fractions, roots, Greek, powers, matrices, piecewise expressions, calculus,
+  malformed input, and unsupported constructs.
+- Shared 2D/3D kernel plot sampler; both the deterministic mock and Symja spike
+  run the corpus, including plot cases.
+- Production release signing support reading credentials from
+  `~/.mnote/release.properties`, plus `scripts/verify-release-apk.sh` and a
+  signed production release build.
+- R8 code minification and resource shrinking for release builds, with AAB
+  (`bundleRelease`) output and 16 KB native-library/page alignment checks.
+
 ## [0.20.0-beta11] - 2026-12-16
 
 ### Added

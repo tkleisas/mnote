@@ -1,6 +1,25 @@
+import java.util.Properties
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 val previewSigning = providers.gradleProperty("previewSigning").orNull == "true"
+val releasePropertiesPath = providers.environmentVariable("MNOTE_RELEASE_PROPERTIES").orNull
+    ?: providers.gradleProperty("releaseProperties").orNull
+    ?: "${System.getProperty("user.home")}/.mnote/release.properties"
+val releaseSigningFile = file(releasePropertiesPath)
+val releaseSigningProperties = Properties().also { properties ->
+    if (releaseSigningFile.isFile) {
+        releaseSigningFile.inputStream().use(properties::load)
+    }
+}
+val releaseStoreFile = releaseSigningProperties.getProperty("storeFile")
+    ?.takeIf { it.isNotBlank() }
+    ?.replaceFirst("~", System.getProperty("user.home"))
+    ?.let(::file)
+    ?.takeIf { it.isFile }
+val hasReleaseSigning = releaseStoreFile != null &&
+    listOf("storePassword", "keyAlias", "keyPassword").all {
+        !releaseSigningProperties.getProperty(it).isNullOrBlank()
+    }
 
 plugins {
     alias(libs.plugins.android.application)
@@ -23,14 +42,28 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    signingConfigs {
+        if (hasReleaseSigning) {
+            create("release") {
+                storeFile = releaseStoreFile
+                storePassword = releaseSigningProperties.getProperty("storePassword")
+                keyAlias = releaseSigningProperties.getProperty("keyAlias")
+                keyPassword = releaseSigningProperties.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
             ndk {
                 abiFilters += listOf("arm64-v8a", "armeabi-v7a")
             }
             if (previewSigning) {
                 signingConfig = signingConfigs.getByName("debug")
+            } else if (hasReleaseSigning) {
+                signingConfig = signingConfigs.getByName("release")
             }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
@@ -56,6 +89,9 @@ android {
     }
 
     packaging {
+        jniLibs {
+            useLegacyPackaging = false
+        }
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
         }
