@@ -52,6 +52,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import dev.mnote.app.R
 import dev.mnote.app.plot.PlotRenderer
+import dev.mnote.app.plot.accessibilityLabel
 import dev.mnote.core.model.ItemId
 import dev.mnote.core.model.PlotBlock
 import kotlin.math.PI
@@ -146,7 +147,10 @@ private fun PlotBlockBox(
     val touchHalf = with(density) { 20.dp.toPx() }
     val resetHalfWidth = with(density) { 32.dp.toPx() }
     val resetHalfHeight = with(density) { 14.dp.toPx() }
-    val plotLabel = stringResource(R.string.plot_content_description)
+    val plotLabel = stringResource(
+        R.string.plot_content_description_label,
+        plot.accessibilityLabel()
+    )
     val deleteLabel = stringResource(R.string.plot_delete)
     val styleLabel = stringResource(R.string.plot_style)
     val duplicateLabel = stringResource(R.string.plot_duplicate)

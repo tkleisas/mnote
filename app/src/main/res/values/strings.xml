@@ -259,6 +259,7 @@
     <string name="recognize_selection">Recognize</string>
     <string name="group_selection">Group selection</string>
     <string name="ungroup_selection">Ungroup</string>
+    <string name="plot_content_description_label">Plot: %1$s</string>
     <string name="plot_content_description">Plot</string>
     <string name="plot_style">Plot style</string>
     <string name="plot_duplicate">Duplicate plot</string>
@@ -292,6 +293,9 @@
     <string name="plot_camera_reset">Reset camera</string>
     <string name="plot_bring_front">Bring to front</string>
     <string name="plot_send_back">Send to back</string>
+    <string name="plot_source_missing">Source formula is no longer available.</string>
+    <string name="plot_source_changed">Source formula changed. The plot may be stale.</string>
+    <string name="plot_recompute">Recompute from source</string>
     <string name="delete_selection">Delete selection</string>
     <string name="error_recognition">No clear shape was recognized. Try a line, rectangle, or ellipse.</string>
     <string name="zoom_in">Zoom in</string>

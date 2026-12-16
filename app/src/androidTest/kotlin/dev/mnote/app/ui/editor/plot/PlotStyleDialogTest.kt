@@ -5,6 +5,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
 import dev.mnote.core.model.ItemId
+import dev.mnote.core.model.MathBlock
 import dev.mnote.core.model.PlotBlock
 import dev.mnote.core.model.PlotCurve2D
 import dev.mnote.core.model.PlotPoint2D
@@ -43,6 +44,46 @@ class PlotStyleDialogTest {
         style = PlotStyle(title = "Old"),
         createdAt = Instant.EPOCH
     )
+
+    @Test
+    fun recomputesAStaleLinkedPlotAndAppliesIt() {
+        val source = MathBlock(
+            id = ItemId("source-math"),
+            z = 0,
+            x = 0f,
+            y = 0f,
+            width = 40f,
+            height = 20f,
+            latex = "x^2",
+            svg = "<svg width=\"40\" height=\"20\"></svg>",
+            svgWidth = 40f,
+            svgHeight = 20f,
+            createdAt = Instant.EPOCH
+        )
+        val linked = plot.copy(
+            sourceMathId = source.id,
+            sourceRevision = "x"
+        )
+        var updated: PlotBlock? = null
+        composeTestRule.setContent {
+            PlotStyleDialog(
+                plot = linked,
+                onConfirm = { updated = it },
+                onDismiss = {},
+                sourceMath = source
+            )
+        }
+
+        composeTestRule.onNodeWithTag("plot-recompute").performClick()
+        composeTestRule.onNodeWithTag("plot-style-apply").performClick()
+        composeTestRule.runOnIdle {
+            assertNotNull(updated)
+            assertEquals("x^2", updated?.sourceRevision)
+            val spec = updated?.spec as? PlotSpec.Curve2D
+            assertEquals("x^2", spec?.expressionLatex)
+            assertEquals(1.0, spec?.series?.single()?.points?.last()?.y)
+        }
+    }
 
     @Test
     fun zOrderButtonsInvokeCallbacks() {

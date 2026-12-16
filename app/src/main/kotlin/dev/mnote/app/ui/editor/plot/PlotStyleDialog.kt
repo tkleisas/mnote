@@ -35,6 +35,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import dev.mnote.app.R
+import dev.mnote.app.plot.PlotRecompute
+import dev.mnote.core.model.MathBlock
 import dev.mnote.core.model.PlotBlock
 import dev.mnote.core.model.PlotCamera3D
 import dev.mnote.core.model.PlotCurve2D
@@ -60,9 +62,14 @@ internal fun PlotStyleDialog(
     onConfirm: (PlotBlock) -> Unit,
     onDismiss: () -> Unit,
     onBringToFront: () -> Unit = {},
-    onSendToBack: () -> Unit = {}
+    onSendToBack: () -> Unit = {},
+    sourceMath: MathBlock? = null
 ) {
     var draft by remember(plot.id) { mutableStateOf(plot) }
+    var recomputeError by remember(plot.id) { mutableStateOf<String?>(null) }
+    val linked = draft.sourceMathId != null
+    val sourceMatches = sourceMath != null && sourceMath.id == draft.sourceMathId
+    val sourceStale = linked && (!sourceMatches || sourceMath?.latex != draft.sourceRevision)
     val spec = draft.spec
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -85,6 +92,46 @@ internal fun PlotStyleDialog(
                         .fillMaxWidth()
                         .testTag("plot-style-title")
                 )
+                if (linked) {
+                    if (!sourceMatches) {
+                        Text(
+                            text = stringResource(R.string.plot_source_missing),
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    } else {
+                        if (sourceStale) {
+                            Text(
+                                text = stringResource(R.string.plot_source_changed),
+                                color = MaterialTheme.colorScheme.error,
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        }
+                        TextButton(
+                            onClick = {
+                                val source = sourceMath ?: return@TextButton
+                                runCatching { PlotRecompute.recompute(draft, source) }
+                                    .onSuccess {
+                                        draft = it
+                                        recomputeError = null
+                                    }
+                                    .onFailure {
+                                        recomputeError = it.message
+                                    }
+                            },
+                            modifier = Modifier.testTag("plot-recompute")
+                        ) {
+                            Text(stringResource(R.string.plot_recompute))
+                        }
+                    }
+                    recomputeError?.let { message ->
+                        Text(
+                            text = message,
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                }
                 ToggleRow(
                     label = stringResource(R.string.plot_show_axes),
                     checked = draft.style.showAxes,

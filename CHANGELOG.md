@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.20.0-beta4] - 2026-12-16
+
+### Added
+
+- Linked plot style panel can recompute a stale plot from its current source
+  formula while preserving placement, style, camera, identity, and undo.
+- Plot accessibility labels use the plot title or source expression.
+
+### Changed
+
+- Added explicit sampling/triangle budget coverage for local plot creation.
+
 ## [0.20.0-beta3] - 2026-12-12
 
 ### Added

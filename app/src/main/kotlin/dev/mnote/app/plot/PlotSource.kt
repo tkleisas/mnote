@@ -11,4 +11,11 @@ internal fun PlotBlock.isStale(page: Page): Boolean {
     return source.latex != sourceRevision
 }
 
+internal fun PlotBlock.accessibilityLabel(): String {
+    val label = style.title?.takeIf { it.isNotBlank() }
+        ?: spec.expressionLatex.takeIf { it.isNotBlank() }
+        ?: "Plot"
+    return label
+}
+
 internal fun Page.stalePlotIds(): Set<ItemId> = plots.filter { it.isStale(this) }.map { it.id }.toSet()

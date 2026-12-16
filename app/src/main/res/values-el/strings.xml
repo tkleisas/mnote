@@ -259,6 +259,7 @@
     <string name="recognize_selection">Αναγνώριση</string>
     <string name="group_selection">Ομαδοποίηση επιλογής</string>
     <string name="ungroup_selection">Αποομαδοποίηση</string>
+    <string name="plot_content_description_label">Γράφημα: %1$s</string>
     <string name="plot_content_description">Γράφημα</string>
     <string name="plot_style">Στυλ γραφήματος</string>
     <string name="plot_duplicate">Διπλότυπο γραφήματος</string>
@@ -292,6 +293,9 @@
     <string name="plot_camera_reset">Επαναφορά κάμερας</string>
     <string name="plot_bring_front">Μεταφορά μπροστά</string>
     <string name="plot_send_back">Μεταφορά πίσω</string>
+    <string name="plot_source_missing">Ο αρχικός τύπος δεν είναι πλέον διαθέσιμος.</string>
+    <string name="plot_source_changed">Ο αρχικός τύπος άλλαξε. Το γράφημα μπορεί να είναι παρωχημένο.</string>
+    <string name="plot_recompute">Επανυπολογισμός από τον τύπο</string>
     <string name="delete_selection">Διαγραφή επιλογής</string>
     <string name="error_recognition">Δεν αναγνωρίστηκε καθαρό σχήμα. Δοκιμάστε γραμμή, ορθογώνιο ή έλλειψη.</string>
     <string name="zoom_in">Μεγέθυνση</string>

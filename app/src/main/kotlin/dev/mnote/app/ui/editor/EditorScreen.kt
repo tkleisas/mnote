@@ -282,7 +282,10 @@ private fun EditorScreenContent(
             },
             onDismiss = { editingPlotId = null },
             onBringToFront = { viewModel.reorderPlot(editingPlot.id, toFront = true) },
-            onSendToBack = { viewModel.reorderPlot(editingPlot.id, toFront = false) }
+            onSendToBack = { viewModel.reorderPlot(editingPlot.id, toFront = false) },
+            sourceMath = state.page?.mathBlocks?.firstOrNull {
+                it.id == editingPlot.sourceMathId
+            }
         )
     }
 

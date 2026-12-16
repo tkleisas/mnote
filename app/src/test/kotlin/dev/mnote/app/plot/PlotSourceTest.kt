@@ -12,6 +12,7 @@ import dev.mnote.core.model.PlotPoint2D
 import dev.mnote.core.model.PlotSpec
 import dev.mnote.core.model.PlotStyle
 import java.time.Instant
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import org.junit.Test
@@ -70,6 +71,15 @@ class PlotSourceTest {
         assertTrue(
             nullRevision.isStale(page(nullRevision, listOf(math))),
             "sourceRevision=${nullRevision.sourceRevision} latex=${math.latex}"
+        )
+    }
+
+    @Test
+    fun accessibilityLabelPrefersTitleThenExpression() {
+        assertEquals("x", plot.accessibilityLabel())
+        assertEquals(
+            "Chart title",
+            plot.copy(style = plot.style.copy(title = "Chart title")).accessibilityLabel()
         )
     }
 

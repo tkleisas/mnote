@@ -462,13 +462,13 @@ edit.
 - [x] Lasso **Group** / **Ungroup** actions; lassoing one member expands to the group.
 - [x] Group move/rotate through the shared mixed-selection transform path.
 - [x] Hidden formula source ink follows group transforms.
-- [x] Archive v4 group membership; import remaps group and member IDs.
+- [x] Archive group membership (v4, carried forward in v5); import remaps group and member IDs.
 - [x] Group and ungroup undo/redo.
 - [ ] Tap a group with the select tool and drill into a member.
 - [ ] Group duplicate, delete, and z-order actions.
 - [ ] Uniform group resize.
 - [ ] Page-object envelope with common bounds, visibility, lock, opacity, provenance.
-- [ ] Baseline-tablet migration and archive round-trip coverage for groups.
+- [x] Tablet schema v3 migration and archive group round-trip coverage.
 - [ ] Nested groups deferred.
 
 ### 0.18.0 — math kernel boundary
@@ -502,7 +502,7 @@ Plots are first-class page objects for 2D and 3D, not flattened images. See
   axes, and camera.
 - [x] Shared page transform, selection, group/lasso, delete, and undo.
 - [x] Vector rendering for screen, PDF, PNG, and presentation with software 3D projection.
-- [x] Archive v5 plot payloads.
+- [x] Archive v5 plot payloads and formula-linked stale detection.
 - [x] Per-series and plot-level color/style editing UI with undo.
 - [x] 3D camera yaw/pitch/zoom controls and reset, separate from page transform.
 - [x] Plot creation from local expressions with live 2D/3D preview.
@@ -510,8 +510,8 @@ Plots are first-class page objects for 2D and 3D, not flattened images. See
 - [ ] Plot creation flow from kernel results.
 - [x] Duplicate plots with undo.
 - [x] Bring-to-front/send-to-back z-order actions for plots.
-- [ ] Derived plot updates and stale-result rules.
-- [ ] Sampling/triangle budgets, caching, and accessibility coverage.
+- [x] Stale linked plots and recompute from the current source formula.
+- [x] Sampling/triangle budget tests, cache integration, and accessibility labels.
 
 ### Cross-cutting roadmap
 

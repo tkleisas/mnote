@@ -51,6 +51,17 @@ class PlotFactoryTest {
     }
 
     @Test
+    fun `sample counts are clamped to rendering budgets`() {
+        val curve = PlotFactory.curve2D("x", 0.0, 1.0, samples = 100000)
+        val surface = PlotFactory.surface3D("x+y", 0.0, 1.0, 0.0, 1.0, samples = 100000)
+
+        assertTrue(curve.series.single().points.size <= 401)
+        assertEquals(73, surface.xValues.size)
+        assertEquals(73, surface.yValues.size)
+        assertTrue((surface.xValues.size - 1) * (surface.yValues.size - 1) <= 5184)
+    }
+
+    @Test
     fun `default style carries the title`() {
         assertEquals("Parabola", PlotFactory.defaultStyle("Parabola").title)
         assertEquals(null, PlotFactory.defaultStyle(" ").title)

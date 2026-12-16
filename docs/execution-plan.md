@@ -1,0 +1,64 @@
+# Pending work execution plan
+
+Date: 2026-12-16
+Baseline: `0.20.0-beta3` (versionCode 38), tablet schema v3, archive v5.
+
+This plan turns the pending backlog in `PLAN.md` into ordered execution phases.
+Each phase is complete only when its acceptance checks and tests pass.
+
+## Phase 0 — baseline hygiene
+
+- [x] Reconcile `PLAN.md` with implemented work (group archive/migration,
+      archive v5, plot stale detection).
+- [x] Keep the physical tablet database backed up before destructive schema or
+      import/export verification.
+- [x] Keep CI green and deploy each testable milestone.
+
+## Phase 1 — finish plot lifecycle
+
+- [x] First-class 2D/3D `PlotBlock`, persistence, archive v5, vector renderer.
+- [x] Pointer/lasso/group transforms, style/color editing, camera, duplicate,
+      front/back z-order.
+- [x] Local expression creation and formula-linked plot creation.
+- [x] Stale badge when a linked source formula changes or disappears.
+- [x] Recompute a stale plot from its current source formula while preserving
+      placement, style, camera, and undo history.
+- [x] Improve plot accessibility labels (title/expression) and add explicit
+      sampling/triangle budget tests.
+- [ ] Kernel-result plot creation remains a separate phase after kernel
+      selection.
+
+## Phase 2 — object and group interaction
+
+- [ ] Tap a persistent group with the select tool, show one group frame, and
+      provide a drill-in path to individual members.
+- [ ] Shared selection/context toolbar for delete, duplicate, lock, visibility,
+      and opacity.
+- [ ] Mixed-selection resize and uniform group scaling.
+- [ ] Extract common move/resize/rotate frame/handle code and hit-testing.
+- [ ] Atomic repository transaction for mixed-kind transforms.
+- [ ] Undoable deletion of derived formulas in mixed selections
+      (reveal/re-hide source).
+- [ ] Page-object envelope with common bounds, transform, visibility, lock,
+      opacity, provenance.
+
+## Phase 3 — non-destructive formula actions
+
+- [ ] Reveal-source and re-recognize context actions for derived formulas.
+- [ ] Explicit delete-with-source action.
+- [ ] Finish formula-assist tuning and edit-before-approve flow.
+
+## Phase 4 — math kernel and symbolic operations
+
+- [ ] Expand the shared LaTeX/operation corpus, including 2D/3D plot sampling.
+- [ ] Measure Symja APK size, cold start, latency, and memory on the tablet.
+- [ ] Decide whether to ship Symja or move to Giac/Qalculate.
+- [ ] Kernel settings, consent, diagnostics, and offline behavior.
+- [ ] Expression/AST round-trip and unsupported-syntax errors.
+- [ ] Symbolic operations and derived result blocks with revision/stale rules.
+
+## Phase 5 — release readiness
+
+- [ ] Production signing key and signed release build.
+- [ ] Field testing, migration checks, documentation, licence/notices, and
+      device matrix for 1.0.0.
