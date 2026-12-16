@@ -25,8 +25,9 @@ Each phase is complete only when its acceptance checks and tests pass.
       placement, style, camera, and undo history.
 - [x] Improve plot accessibility labels (title/expression) and add explicit
       sampling/triangle budget tests.
-- [ ] Kernel-result plot creation remains a separate phase after kernel
-      selection.
+- [x] Kernel-result plot creation from math blocks through the optional kernel
+      and shared `KernelPlotSampler`, with linked plot provenance, stale rules,
+      undo/redo, and editor dialog.
 
 ## Phase 2 — object and group interaction
 

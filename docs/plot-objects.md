@@ -100,3 +100,12 @@ existing `groupId` metadata.
 - animation and parameter sliders,
 - exporting interactive 3D scenes,
 - contour bands and advanced colormaps.
+
+
+## Kernel-result plots
+
+Math blocks with the optional on-device kernel enabled can create 2D curves or
+3D surfaces through the kernel plot dialog. The request uses explicit ranges and
+the shared `KernelPlotSampler`; the returned sampled data becomes a normal
+linked `PlotBlock` (`sourceMathId`/`sourceRevision`) with undo/redo and existing
+stale/recompute handling.

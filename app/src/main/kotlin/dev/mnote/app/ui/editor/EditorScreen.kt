@@ -65,9 +65,11 @@ import dev.mnote.app.ui.editor.ink.PageSurfaceOptions
 import dev.mnote.app.ui.editor.kernel.KernelResultHost
 import dev.mnote.app.ui.editor.math.MathBlockActions
 import dev.mnote.app.ui.editor.math.MathBlockDialog
+import dev.mnote.app.ui.editor.plot.KernelPlotDialog
 import dev.mnote.app.ui.editor.plot.PlotBlockActions
 import dev.mnote.app.ui.editor.plot.PlotDialog
 import dev.mnote.app.ui.editor.plot.PlotStyleDialog
+import dev.mnote.core.kernel.KernelOperation
 import dev.mnote.core.model.GeometryShape
 import dev.mnote.core.model.MathBlock
 import dev.mnote.core.model.NotebookId
@@ -113,7 +115,7 @@ fun EditorScreen(
     )
 }
 
-@Suppress("LongMethod")
+@Suppress("CyclomaticComplexMethod", "LongMethod")
 @Composable
 private fun EditorScreenContent(
     viewModel: EditorViewModel,
@@ -139,6 +141,10 @@ private fun EditorScreenContent(
     var plotSourceMathId by rememberSaveable { mutableStateOf<String?>(null) }
     var plotSourceRevision by rememberSaveable { mutableStateOf<String?>(null) }
     var editingPlotId by rememberSaveable { mutableStateOf<String?>(null) }
+    var kernelPlotSourceId by rememberSaveable { mutableStateOf<String?>(null) }
+    var kernelPlotOperation by rememberSaveable {
+        mutableStateOf(KernelOperation.PLOT_2D.name)
+    }
     var editingMathId by rememberSaveable { mutableStateOf<String?>(null) }
     val editingMath = editingMathId?.let { id ->
         state.page?.mathBlocks?.firstOrNull { it.id.value == id }
@@ -287,9 +293,36 @@ private fun EditorScreenContent(
             showPlot = true
         },
         kernelEnabled = kernelSettings.active,
-        onKernelOperation = viewModel::requestKernelOperation,
+        onKernelOperation = { block, operation ->
+            if (
+                operation == KernelOperation.PLOT_2D ||
+                operation == KernelOperation.PLOT_3D
+            ) {
+                kernelPlotSourceId = block.id.value
+                kernelPlotOperation = operation.name
+            } else {
+                viewModel.requestKernelOperation(block, operation)
+            }
+        },
         onRecomputeResult = viewModel::recomputeKernelResult
     )
+
+    val kernelPlotSource = kernelPlotSourceId?.let { id ->
+        state.page?.mathBlocks?.firstOrNull { it.id.value == id }
+    }
+    if (kernelPlotSource != null) {
+        val operation = runCatching { KernelOperation.valueOf(kernelPlotOperation) }
+            .getOrDefault(KernelOperation.PLOT_2D)
+        KernelPlotDialog(
+            sourceLatex = kernelPlotSource.latex,
+            initialOperation = operation,
+            onConfirm = { range ->
+                viewModel.requestKernelPlot(kernelPlotSource, operation, range)
+                kernelPlotSourceId = null
+            },
+            onDismiss = { kernelPlotSourceId = null }
+        )
+    }
 
     val editingPlot = editingPlotId?.let { id ->
         state.page?.plots?.firstOrNull { it.id.value == id }

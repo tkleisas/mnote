@@ -174,6 +174,27 @@ class MathBlockDialogTest {
     }
 
     @Test
+    fun kernelPlotOperationButtonInvokesPlotAction() {
+        var selected: KernelOperation? = null
+        composeTestRule.setContent {
+            MathBlockDialog(
+                initialLatex = "x^2",
+                editing = true,
+                initialMode = MathEditorMode.VISUAL,
+                recognitionService = FakeRecognitionService,
+                onConfirm = {},
+                onDelete = {},
+                onDismiss = {},
+                kernelOperations = listOf(KernelOperation.PLOT_2D),
+                onKernelOperation = { selected = it }
+            )
+        }
+
+        composeTestRule.onNodeWithTag("math-kernel-plot_2d").performClick()
+        composeTestRule.runOnIdle { assertEquals(KernelOperation.PLOT_2D, selected) }
+    }
+
+    @Test
     fun staleKernelResultShowsRecomputeAction() {
         var recomputed = false
         composeTestRule.setContent {

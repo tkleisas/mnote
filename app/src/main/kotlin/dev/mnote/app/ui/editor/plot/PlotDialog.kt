@@ -217,7 +217,7 @@ internal fun PlotDialog(
 }
 
 @Composable
-private fun NumberField(value: String, onValueChange: (String) -> Unit, label: Int, modifier: Modifier = Modifier) {
+internal fun NumberField(value: String, onValueChange: (String) -> Unit, label: Int, modifier: Modifier = Modifier) {
     OutlinedTextField(
         value = value,
         onValueChange = onValueChange,

@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.20.0-beta13] - 2026-12-16
+
+### Added
+
+- Kernel-result plot creation in the editor: 2D/3D kernel plot actions on math
+  blocks, range dialog, shared `KernelPlotSampler` data conversion to linked
+  `PlotBlock`s, persistence, stale detection, and undo/redo.
+- Kernel plot operation buttons and device UI coverage for range confirmation,
+  3D switching, and invalid-range validation.
+
 ## [0.20.0-beta12] - 2026-12-16
 
 ### Added

@@ -301,6 +301,11 @@
     <string name="plot_rotate">Περιστροφή γραφήματος</string>
     <string name="plot_reset_rotation">Μηδενισμός περιστροφής γραφήματος</string>
     <string name="plot_action">Γράφημα</string>
+    <string name="kernel_plot_title">Γράφημα πυρήνα</string>
+    <string name="kernel_plot_source">Πηγή: %1$s</string>
+    <string name="kernel_plot_note">Δειγματοληψία σε αυτή τη συσκευή από τον μαθηματικό πυρήνα με τον κοινό sampler γραφημάτων.</string>
+    <string name="kernel_plot_invalid_range">Εισαγάγετε έγκυρο αυξανόμενο εύρος.</string>
+    <string name="kernel_plot_create">Δημιουργία γραφήματος</string>
     <string name="plot_dialog_title">Εισαγωγή γραφήματος</string>
     <string name="plot_type_2d">2D καμπύλη</string>
     <string name="plot_type_3d">3D επιφάνεια</string>

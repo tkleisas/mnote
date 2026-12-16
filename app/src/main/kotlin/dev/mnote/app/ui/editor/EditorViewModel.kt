@@ -7,6 +7,8 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import dev.mnote.app.export.NotebookPdfExporter
 import dev.mnote.app.export.PagePngExporter
+import dev.mnote.app.kernel.KernelPlotConverter
+import dev.mnote.app.kernel.KernelPlotRange
 import dev.mnote.app.kernel.KernelService
 import dev.mnote.app.kernel.PendingKernelResult
 import dev.mnote.app.kernel.detectKernelVariable
@@ -1401,6 +1403,81 @@ class EditorViewModel(
                                 error = null
                             )
                         }
+                    }
+                }
+
+                is KernelResult.Failure -> _state.update {
+                    it.copy(
+                        kernelOperationRunning = false,
+                        error = EditorError.KERNEL_FAILED
+                    )
+                }
+            }
+        }
+    }
+
+    @Suppress("LongMethod", "ReturnCount")
+    fun requestKernelPlot(source: MathBlock, operation: KernelOperation, range: KernelPlotRange) {
+        if (operation != KernelOperation.PLOT_2D && operation != KernelOperation.PLOT_3D) return
+        val page = _state.value.page ?: return
+        if (_state.value.kernelOperationRunning) return
+        val service = kernelService
+        viewModelScope.launch {
+            _state.update { it.copy(kernelOperationRunning = true, error = null) }
+            val settings = runCatching { settingsRepository?.currentKernelSettings() }
+                .getOrNull() ?: KernelSettings()
+            if (service == null || !settings.active) {
+                _state.update {
+                    it.copy(
+                        kernelOperationRunning = false,
+                        error = EditorError.KERNEL_UNAVAILABLE
+                    )
+                }
+                return@launch
+            }
+            val requestId = "kernel-plot-${operation.name.lowercase()}-${++kernelRequestCounter}"
+            val result = runCatching {
+                service.execute(
+                    KernelRequest(
+                        id = requestId,
+                        operation = operation,
+                        latex = source.latex,
+                        variable = detectKernelVariable(source.latex),
+                        parameters = range.toParameters()
+                    ),
+                    settings
+                )
+            }.getOrElse { error ->
+                KernelResult.Failure(
+                    requestId,
+                    KernelError(
+                        KernelErrorKind.INTERNAL,
+                        error.message ?: "Kernel plot execution failed"
+                    )
+                )
+            }
+            if (_state.value.page?.id != page.id) {
+                _state.update { it.copy(kernelOperationRunning = false) }
+                return@launch
+            }
+            when (result) {
+                is KernelResult.Success -> {
+                    val plot = result.plot
+                    val newPlot = plot?.let { kernelPlot ->
+                        runCatching {
+                            KernelPlotConverter.newPlotBlock(kernelPlot, source, page)
+                        }.getOrNull()
+                    }
+                    if (newPlot == null) {
+                        _state.update {
+                            it.copy(
+                                kernelOperationRunning = false,
+                                error = EditorError.KERNEL_FAILED
+                            )
+                        }
+                    } else {
+                        _state.update { it.copy(kernelOperationRunning = false, error = null) }
+                        insertPlot(newPlot)
                     }
                 }
 

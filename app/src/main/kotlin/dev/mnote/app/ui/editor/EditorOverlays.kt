@@ -243,5 +243,7 @@ private val KERNEL_DIALOG_OPERATIONS = listOf(
     KernelOperation.SOLVE,
     KernelOperation.DIFFERENTIATE,
     KernelOperation.INTEGRATE,
-    KernelOperation.EVALUATE
+    KernelOperation.EVALUATE,
+    KernelOperation.PLOT_2D,
+    KernelOperation.PLOT_3D
 )

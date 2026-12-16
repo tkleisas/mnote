@@ -520,7 +520,8 @@ Plots are first-class page objects for 2D and 3D, not flattened images. See
 - [x] Plot creation from local expressions with live 2D/3D preview.
 - [x] Sampling guards for empty/undefined ranges.
 - [x] Shared kernel plot sampler for 2D curves and 3D surface grids.
-- [ ] Plot creation flow from kernel results in the editor UI.
+- [x] Plot creation flow from kernel results in the editor UI (linked plots,
+  shared sampler, stale detection, and undo/redo).
 - [x] Duplicate plots with undo.
 - [x] Bring-to-front/send-to-back z-order actions for plots.
 - [x] Stale linked plots and recompute from the current source formula.

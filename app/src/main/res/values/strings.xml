@@ -301,6 +301,11 @@
     <string name="plot_rotate">Rotate plot</string>
     <string name="plot_reset_rotation">Reset plot rotation</string>
     <string name="plot_action">Plot</string>
+    <string name="kernel_plot_title">Kernel plot</string>
+    <string name="kernel_plot_source">Source: %1$s</string>
+    <string name="kernel_plot_note">Sampled on this device by the math kernel using the shared plot sampler.</string>
+    <string name="kernel_plot_invalid_range">Enter a valid increasing range.</string>
+    <string name="kernel_plot_create">Create plot</string>
     <string name="plot_dialog_title">Insert plot</string>
     <string name="plot_type_2d">2D curve</string>
     <string name="plot_type_3d">3D surface</string>

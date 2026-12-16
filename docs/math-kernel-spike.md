@@ -75,5 +75,5 @@ Giac as fallback. See [math-kernel-benchmark.md](math-kernel-benchmark.md).
 ## Next steps
 
 1. Complete the licence/notices audit for the exact Symja transitive modules.
-2. Add optional step-by-step results and kernel-result plot actions if needed.
+2. Add optional step-by-step results if product needs them.
 3. Keep Giac as the fallback if Symja misses the algebra or plotting bar.
