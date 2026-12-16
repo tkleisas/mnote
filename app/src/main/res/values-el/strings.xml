@@ -298,6 +298,12 @@
     <string name="plot_source_missing">Ο αρχικός τύπος δεν είναι πλέον διαθέσιμος.</string>
     <string name="plot_source_changed">Ο αρχικός τύπος άλλαξε. Το γράφημα μπορεί να είναι παρωχημένο.</string>
     <string name="plot_recompute">Επανυπολογισμός από τον τύπο</string>
+    <string name="lock_selection">Κλείδωμα</string>
+    <string name="unlock_selection">Ξεκλείδωμα</string>
+    <string name="hide_selection">Απόκρυψη</string>
+    <string name="opacity_selection">Αδιαφάνεια</string>
+    <string name="opacity_dialog_title">Αδιαφάνεια επιλογής</string>
+    <string name="show_hidden_objects">Εμφάνιση κρυφών (%1$d)</string>
     <string name="delete_selection">Διαγραφή επιλογής</string>
     <string name="error_recognition">Δεν αναγνωρίστηκε καθαρό σχήμα. Δοκιμάστε γραμμή, ορθογώνιο ή έλλειψη.</string>
     <string name="zoom_in">Μεγέθυνση</string>

@@ -1,6 +1,6 @@
 # Plot objects: 2D and 3D
 
-Status: implemented slice. `PlotBlock`, persistence, archive v5, 2D vector
+Status: implemented slice. `PlotBlock`, persistence, archive v5 (current archive v6), 2D vector
 rendering, projected 3D surface rendering, pointer/lasso/group manipulation,
 local expression creation, per-series color/style editing, 3D camera controls,
 duplication, front/back z-order actions, formula-linked creation, and stale

@@ -87,6 +87,12 @@ interface NotebookRepository {
     suspend fun updatePageObjects(pageId: PageId, updates: PageObjectUpdates): Unit =
         throw UnsupportedOperationException("This repository does not support mixed updates")
 
+    suspend fun updatePageObjectMetadata(pageId: PageId, metadata: Map<ItemId, PageObjectMetadata>): Unit =
+        throw UnsupportedOperationException("This repository does not support object metadata")
+
+    suspend fun appendImageBlock(pageId: PageId, image: NewImageBlock): ImageBlock =
+        throw UnsupportedOperationException("This repository does not support image edits")
+
     suspend fun updateImageBlock(pageId: PageId, image: ImageBlock): Unit =
         throw UnsupportedOperationException("This repository does not support image edits")
 

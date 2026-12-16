@@ -3,11 +3,15 @@
 package dev.mnote.app.ui.editor.ink
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -17,6 +21,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -25,12 +30,16 @@ import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.core.graphics.withMatrix
 import androidx.ink.authoring.compose.InProgressStrokes
 import androidx.ink.brush.Brush
 import androidx.ink.brush.StockBrushes
 import androidx.ink.rendering.android.canvas.CanvasStrokeRenderer
 import androidx.ink.strokes.Stroke
+import dev.mnote.app.R
 import dev.mnote.app.plot.stalePlotIds
 import dev.mnote.app.render.PageContentRenderer
 import dev.mnote.app.ui.editor.BRUSH_EPSILON_PT
@@ -201,6 +210,16 @@ internal fun InkPage(
     val plotDrillId = drillInMemberId?.takeIf { id -> page.plots.any { it.id == id } }
     val shapeDrillId = drillInMemberId?.takeIf { id -> page.shapes.any { it.id == id } }
 
+    val visibleMath = page.mathBlocks.filterNot { it.id in page.hiddenIds }
+    val visibleImages = page.images.filterNot { it.id in page.hiddenIds }
+    val visiblePlots = page.plots.filterNot { it.id in page.hiddenIds }
+    val visibleShapes = page.shapes.filterNot { it.id in page.hiddenIds }
+    val geometryPage = if (page.hiddenIds.isEmpty()) {
+        page
+    } else {
+        page.copy(shapes = visibleShapes)
+    }
+
     Box(modifier = Modifier.fillMaxSize().then(observer)) {
         PageContentCanvas(
             page = page,
@@ -256,6 +275,7 @@ internal fun InkPage(
                 strokes = finishedStrokes,
                 inkIds = page.inkStrokes.map { it.id },
                 groupIds = page.groupIds,
+                hiddenIds = page.hiddenIds,
                 onGroupTap = ::selectGroup
             )
 
@@ -270,7 +290,7 @@ internal fun InkPage(
         }
 
         GeometryLayer(
-            page = page,
+            page = geometryPage,
             pageScale = pageScale,
             options = GeometryLayerOptions(
                 toolConfig = toolConfig,
@@ -289,7 +309,7 @@ internal fun InkPage(
         )
 
         ImageBlockLayer(
-            images = page.images.filterNot { it.isPageBackground(page) },
+            images = visibleImages.filterNot { it.isPageBackground(page) },
             pageScale = pageScale,
             actions = options.imageActions,
             interactive = !options.laserActive &&
@@ -305,13 +325,14 @@ internal fun InkPage(
             drawContent = false,
             onPreviewIdChanged = { imagePreviewId = it },
             groupIds = page.groupIds,
+            lockedIds = page.lockedIds,
             onGroupTap = ::selectGroup,
             externalSelectedId = imageDrillId,
             onExternalSelectionConsumed = { imageDrillId?.let(::consumedDrillIn) }
         )
 
         PlotBlockLayer(
-            plots = page.plots,
+            plots = visiblePlots,
             pageScale = pageScale,
             actions = options.plotActions,
             interactive = !options.laserActive &&
@@ -328,13 +349,14 @@ internal fun InkPage(
             stalePlotIds = page.stalePlotIds(),
             onPreviewIdChanged = { plotPreviewId = it },
             groupIds = page.groupIds,
+            lockedIds = page.lockedIds,
             onGroupTap = ::selectGroup,
             externalSelectedId = plotDrillId,
             onExternalSelectionConsumed = { plotDrillId?.let(::consumedDrillIn) }
         )
 
         MathBlockLayer(
-            blocks = page.mathBlocks,
+            blocks = visibleMath,
             pageScale = pageScale,
             actions = options.mathActions,
             interactive = !options.laserActive &&
@@ -351,6 +373,7 @@ internal fun InkPage(
             showDelete = options.formulaAssistEnabled,
             onPreviewIdChanged = { mathPreviewId = it },
             groupIds = page.groupIds,
+            lockedIds = page.lockedIds,
             onGroupTap = ::selectGroup,
             externalSelectedId = mathDrillId,
             onExternalSelectionConsumed = { mathDrillId?.let(::consumedDrillIn) }
@@ -365,12 +388,15 @@ internal fun InkPage(
                 strokes = finishedStrokes,
                 selectableCount = minOf(finishedStrokes.size, page.inkStrokes.size),
                 state = lassoState,
-                mathBlocks = page.mathBlocks,
-                images = page.images.filterNot { it.isPageBackground(page) },
-                shapes = page.shapes,
-                plots = page.plots,
+                mathBlocks = visibleMath,
+                images = visibleImages.filterNot { it.isPageBackground(page) },
+                shapes = visibleShapes,
+                plots = visiblePlots,
                 inkIds = page.inkStrokes.map { it.id },
                 groupIds = page.groupIds,
+                lockedIds = page.lockedIds,
+                hiddenIds = page.hiddenIds,
+                opacities = page.opacities,
                 showMeasurements = options.showMeasurements,
                 allowLasso = false,
                 allowSelectionTap = true,
@@ -401,7 +427,17 @@ internal fun InkPage(
                         clearGroupSelection()
                     },
                     onDrillIn = ::drillIntoMember,
-                    onClearSelection = ::clearGroupSelection
+                    onClearSelection = ::clearGroupSelection,
+                    onDuplicateSelection = { selection ->
+                        callbacks.onDuplicateSelection(selection)
+                        clearGroupSelection()
+                    },
+                    onSetLocked = callbacks.onSetLocked,
+                    onHide = { selection ->
+                        callbacks.onHideSelection(selection)
+                        clearGroupSelection()
+                    },
+                    onSetOpacity = callbacks.onSetOpacity
                 )
             )
         }
@@ -415,6 +451,26 @@ internal fun InkPage(
                     actions = options.formulaGhostActions
                 )
             }
+        if (page.hiddenIds.isNotEmpty()) {
+            Surface(
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(12.dp)
+                    .testTag("show-hidden")
+                    .clickable { callbacks.onShowHidden() },
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
+                tonalElevation = 4.dp,
+                shadowElevation = 6.dp
+            ) {
+                Text(
+                    text = stringResource(
+                        R.string.show_hidden_objects,
+                        page.hiddenIds.size
+                    ),
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                )
+            }
+        }
     }
 }
 
@@ -433,12 +489,14 @@ private fun InkGroupTapLayer(
     strokes: List<Stroke>,
     inkIds: List<ItemId>,
     groupIds: Map<ItemId, String>,
+    hiddenIds: Set<ItemId>,
     onGroupTap: (String) -> Unit
 ) {
     val currentOnGroupTap by rememberUpdatedState(onGroupTap)
     val currentStrokes by rememberUpdatedState(strokes)
     val currentIds by rememberUpdatedState(inkIds)
     val currentGroups by rememberUpdatedState(groupIds)
+    val currentHidden by rememberUpdatedState(hiddenIds)
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -457,7 +515,9 @@ private fun InkGroupTapLayer(
                             ) <= INK_GROUP_HIT_TOLERANCE_PT / pageScale
                         }
                     }?.let { currentIds.getOrNull(it) }
-                    val groupId = hitId?.let { currentGroups[it] }
+                    val groupId = hitId
+                        ?.takeIf { it !in currentHidden }
+                        ?.let { currentGroups[it] }
                     if (groupId != null) {
                         currentOnGroupTap(groupId)
                         down.consume()
@@ -504,12 +564,15 @@ private fun LassoLayer(
         strokes = strokes,
         selectableCount = minOf(strokes.size, page.inkStrokes.size),
         state = state,
-        mathBlocks = page.mathBlocks,
-        images = page.images.filterNot { it.isPageBackground(page) },
-        shapes = page.shapes,
-        plots = page.plots,
+        mathBlocks = page.mathBlocks.filterNot { it.id in page.hiddenIds },
+        images = page.images.filterNot { it.id in page.hiddenIds || it.isPageBackground(page) },
+        shapes = page.shapes.filterNot { it.id in page.hiddenIds },
+        plots = page.plots.filterNot { it.id in page.hiddenIds },
         inkIds = page.inkStrokes.map { it.id },
         groupIds = page.groupIds,
+        lockedIds = page.lockedIds,
+        hiddenIds = page.hiddenIds,
+        opacities = page.opacities,
         showMeasurements = showMeasurements,
         actions = LassoActions(
             onSelectionChange = {
@@ -587,7 +650,17 @@ private fun LassoLayer(
             onUngroup = { selection ->
                 callbacks.onUngroupSelection(selection)
                 onStateChange(LassoState())
-            }
+            },
+            onDuplicateSelection = { selection ->
+                callbacks.onDuplicateSelection(selection)
+                onStateChange(LassoState())
+            },
+            onSetLocked = callbacks.onSetLocked,
+            onHide = { selection ->
+                callbacks.onHideSelection(selection)
+                onStateChange(LassoState())
+            },
+            onSetOpacity = callbacks.onSetOpacity
         )
     )
 }

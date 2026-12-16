@@ -67,6 +67,7 @@ internal fun MathBlockLayer(
     showDelete: Boolean = false,
     onPreviewIdChanged: (ItemId?) -> Unit = {},
     groupIds: Map<ItemId, String> = emptyMap(),
+    lockedIds: Set<ItemId> = emptySet(),
     onGroupTap: (String) -> Unit = {},
     externalSelectedId: ItemId? = null,
     onExternalSelectionConsumed: () -> Unit = {},
@@ -91,6 +92,7 @@ internal fun MathBlockLayer(
                 showDelete = showDelete,
                 selected = block.id == selectedId,
                 groupId = groupIds[block.id],
+                locked = block.id in lockedIds,
                 onSelect = { selectedId = block.id },
                 onGroupTap = onGroupTap,
                 onPreviewIdChanged = onPreviewIdChanged
@@ -112,6 +114,7 @@ private fun MathBlockBox(
     showDelete: Boolean,
     selected: Boolean,
     groupId: String?,
+    locked: Boolean,
     onSelect: () -> Unit,
     onGroupTap: (String) -> Unit,
     onPreviewIdChanged: (ItemId?) -> Unit
@@ -164,7 +167,7 @@ private fun MathBlockBox(
         selectionFrame.halfHeight + rotateMargin
     )
 
-    val gestureModifier = if (interactive) {
+    val gestureModifier = if (interactive && !locked) {
         Modifier.pointerInput(block.id, pageScale, groupId) {
             awaitEachGesture {
                 val down = awaitFirstDown(requireUnconsumed = false)

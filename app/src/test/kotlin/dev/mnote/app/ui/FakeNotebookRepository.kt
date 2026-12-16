@@ -6,6 +6,7 @@ import dev.mnote.core.model.InkStroke
 import dev.mnote.core.model.ItemId
 import dev.mnote.core.model.MathBlock
 import dev.mnote.core.model.NewGeometryShape
+import dev.mnote.core.model.NewImageBlock
 import dev.mnote.core.model.NewInkStroke
 import dev.mnote.core.model.NewMathBlock
 import dev.mnote.core.model.NewPlotBlock
@@ -32,6 +33,9 @@ class FakeNotebookRepository : NotebookRepository {
     private val images = mutableMapOf<PageId, MutableList<ImageBlock>>()
     private val plots = mutableMapOf<PageId, MutableList<PlotBlock>>()
     private val groupIds = mutableMapOf<PageId, MutableMap<ItemId, String>>()
+    private val lockedIds = mutableMapOf<PageId, MutableSet<ItemId>>()
+    private val hiddenIds = mutableMapOf<PageId, MutableSet<ItemId>>()
+    private val opacities = mutableMapOf<PageId, MutableMap<ItemId, Float>>()
     private var nextId = 0
 
     var failNextLoad = false
@@ -165,6 +169,9 @@ class FakeNotebookRepository : NotebookRepository {
             plot.copy(id = ItemId(id("plot")))
         }.toMutableList()
         groupIds[duplicate.id] = mutableMapOf()
+        lockedIds[duplicate.id] = mutableSetOf()
+        hiddenIds[duplicate.id] = mutableSetOf()
+        opacities[duplicate.id] = mutableMapOf()
         return duplicate
     }
 
@@ -180,6 +187,9 @@ class FakeNotebookRepository : NotebookRepository {
         images.remove(pageId)
         plots.remove(pageId)
         groupIds.remove(pageId)
+        lockedIds.remove(pageId)
+        hiddenIds.remove(pageId)
+        opacities.remove(pageId)
         ordered.filterNot { it.id == pageId }.forEachIndexed { index, item ->
             pages[item.id] = item.copy(position = index)
         }
@@ -377,6 +387,38 @@ class FakeNotebookRepository : NotebookRepository {
         list.sortBy { it.z }
     }
 
+    override suspend fun updatePageObjectMetadata(
+        pageId: PageId,
+        metadata: Map<ItemId, dev.mnote.core.model.PageObjectMetadata>
+    ) {
+        val locked = lockedIds.getOrPut(pageId) { mutableSetOf() }
+        val hidden = hiddenIds.getOrPut(pageId) { mutableSetOf() }
+        val opacity = opacities.getOrPut(pageId) { mutableMapOf() }
+        metadata.forEach { (id, meta) ->
+            if (meta.locked) locked += id else locked -= id
+            if (meta.hidden) hidden += id else hidden -= id
+            if (meta.opacity < 1f) opacity[id] = meta.opacity else opacity.remove(id)
+        }
+    }
+
+    override suspend fun appendImageBlock(pageId: PageId, image: NewImageBlock): ImageBlock {
+        val list = images.getOrPut(pageId) { mutableListOf() }
+        val saved = ImageBlock(
+            id = ItemId(id("image")),
+            z = strokes[pageId].orEmpty().size + mathBlocks[pageId].orEmpty().size +
+                shapes[pageId].orEmpty().size + list.size,
+            x = image.x,
+            y = image.y,
+            width = image.width,
+            height = image.height,
+            png = image.png,
+            createdAt = Instant.parse("2026-12-08T10:05:00Z"),
+            rotationDegrees = image.rotationDegrees
+        )
+        list += saved
+        return saved
+    }
+
     override suspend fun groupPageItems(pageId: PageId, itemIds: Set<ItemId>): String {
         val groupId = id("group")
         updateItemGroups(pageId, itemIds.associateWith { groupId })
@@ -506,6 +548,9 @@ class FakeNotebookRepository : NotebookRepository {
                 plot.copy(id = ItemId(id("plot")))
             }.toMutableList()
             groupIds[page.id] = mutableMapOf()
+            lockedIds[page.id] = mutableSetOf()
+            hiddenIds[page.id] = mutableSetOf()
+            opacities[page.id] = mutableMapOf()
             page
         }
         return NotebookWithFirstPage(notebook, importedPages.first())
@@ -532,6 +577,9 @@ class FakeNotebookRepository : NotebookRepository {
                 images.remove(it.id)
                 plots.remove(it.id)
                 groupIds.remove(it.id)
+                lockedIds.remove(it.id)
+                hiddenIds.remove(it.id)
+                opacities.remove(it.id)
             }
     }
 
@@ -541,12 +589,15 @@ class FakeNotebookRepository : NotebookRepository {
         .map { it.withItems() }
 
     private fun Page.withItems(): Page = copy(
-        inkStrokes = strokes[id].orEmpty(),
-        mathBlocks = this@FakeNotebookRepository.mathBlocks[id].orEmpty(),
-        shapes = this@FakeNotebookRepository.shapes[id].orEmpty(),
-        images = this@FakeNotebookRepository.images[id].orEmpty(),
-        plots = this@FakeNotebookRepository.plots[id].orEmpty(),
-        groupIds = this@FakeNotebookRepository.groupIds[id].orEmpty()
+        inkStrokes = strokes[id].orEmpty().toList(),
+        mathBlocks = this@FakeNotebookRepository.mathBlocks[id].orEmpty().toList(),
+        shapes = this@FakeNotebookRepository.shapes[id].orEmpty().toList(),
+        images = this@FakeNotebookRepository.images[id].orEmpty().toList(),
+        plots = this@FakeNotebookRepository.plots[id].orEmpty().toList(),
+        groupIds = this@FakeNotebookRepository.groupIds[id].orEmpty().toMap(),
+        lockedIds = this@FakeNotebookRepository.lockedIds[id].orEmpty().toSet(),
+        hiddenIds = this@FakeNotebookRepository.hiddenIds[id].orEmpty().toSet(),
+        opacities = this@FakeNotebookRepository.opacities[id].orEmpty().toMap()
     )
 
     private fun id(prefix: String): String = "$prefix-${++nextId}"

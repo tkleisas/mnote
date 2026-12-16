@@ -448,6 +448,9 @@ remaining object kinds still use their own overlays.
 - [x] Atomic repository transaction for mixed-kind transforms.
 - [x] Shared transform frame, rotation helpers, and rotation/resize handles for
   math, image, and plot overlays (lasso frame remains specialized).
+- [x] Shared selection/context toolbar: delete, duplicate, lock, visibility, and opacity.
+- [x] Persistent object metadata (lock, hidden, opacity) with schema v4 migration
+  and archive v6 metadata round-trip.
 - [x] Mixed-selection resize and uniform group scaling.
 - [ ] Math and image resizing/rotation through the same pointer overlay.
 - [ ] Consistent z-order and transform behavior.

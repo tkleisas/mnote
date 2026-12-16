@@ -252,6 +252,98 @@ class PageContentCanvasTest {
         }
     }
 
+    @Test
+    fun hiddenAndTranslucentImagesRespectPageMetadata() {
+        val now = Instant.EPOCH
+        val png = solidGreenPng()
+        val hiddenImage = ImageBlock(
+            id = ItemId("hidden-image"),
+            z = 0,
+            x = 20f,
+            y = 20f,
+            width = 60f,
+            height = 60f,
+            png = png,
+            createdAt = now
+        )
+        val translucentImage = ImageBlock(
+            id = ItemId("translucent-image"),
+            z = 1,
+            x = 100f,
+            y = 20f,
+            width = 60f,
+            height = 60f,
+            png = png,
+            createdAt = now
+        )
+        val page = Page(
+            id = PageId("page"),
+            notebookId = NotebookId("notebook"),
+            position = 0,
+            spec = PageSpec(200f, 200f),
+            background = PageTemplate.BLANK,
+            notes = "",
+            inkStrokes = emptyList(),
+            images = listOf(hiddenImage, translucentImage),
+            hiddenIds = setOf(hiddenImage.id),
+            opacities = mapOf(translucentImage.id to 0.5f)
+        )
+
+        composeTestRule.setContent {
+            Box(
+                modifier = Modifier
+                    .size(200.dp)
+                    .testTag("page-content")
+            ) {
+                PageContentCanvas(
+                    page = page,
+                    pageScale = 1f,
+                    strokes = emptyList(),
+                    decodedStrokes = emptyMap(),
+                    indexById = emptyMap(),
+                    persistedDecodedCount = 0,
+                    contentSignature = 0,
+                    showMeasurements = false,
+                    excludedShapeIds = emptySet(),
+                    excludedMathIds = emptySet(),
+                    excludedImageIds = emptySet(),
+                    excludedPlotIds = emptySet(),
+                    lassoState = LassoState(),
+                    cache = PageContentCache(),
+                    cacheRevision = 0
+                )
+            }
+        }
+        composeTestRule.waitForIdle()
+
+        val bitmap = composeTestRule
+            .onNodeWithTag("page-content")
+            .captureToImage()
+            .asAndroidBitmap()
+        try {
+            assertEquals(
+                Color.White.toArgb(),
+                bitmap.getPixel(50, 50)
+            )
+            val translucentPixel = bitmap.getPixel(130, 50)
+            assertNotEquals(android.graphics.Color.GREEN, translucentPixel)
+            assertNotEquals(Color.White.toArgb(), translucentPixel)
+        } finally {
+            bitmap.recycle()
+        }
+    }
+
+    private fun solidGreenPng(): ByteArray = ByteArrayOutputStream().use { output ->
+        val bitmap = Bitmap.createBitmap(2, 2, Bitmap.Config.ARGB_8888)
+        try {
+            bitmap.eraseColor(android.graphics.Color.GREEN)
+            bitmap.compress(Bitmap.CompressFormat.PNG, 100, output)
+        } finally {
+            bitmap.recycle()
+        }
+        output.toByteArray()
+    }
+
     private fun inkStroke(id: String, y: Float, now: Instant): InkStroke {
         val batch = MutableStrokeInputBatch()
         listOf(20f, 60f, 100f, 140f, 180f).forEachIndexed { index, x ->

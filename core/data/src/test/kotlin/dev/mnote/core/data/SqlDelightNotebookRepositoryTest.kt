@@ -19,6 +19,7 @@ import dev.mnote.core.model.NotebookId
 import dev.mnote.core.model.NotebookRepository
 import dev.mnote.core.model.Page
 import dev.mnote.core.model.PageId
+import dev.mnote.core.model.PageObjectMetadata
 import dev.mnote.core.model.PageObjectUpdates
 import dev.mnote.core.model.PageSpec
 import dev.mnote.core.model.PageTemplate
@@ -1041,6 +1042,41 @@ class SqlDelightNotebookRepositoryTest {
                 requireNotNull(repository.getPage(created.firstPage.id))
                     .plots.single().rotationDegrees
             )
+        }
+    }
+
+    @Test
+    fun `object metadata round trips through page items`() = runTest {
+        inMemoryDatabase().use { testDb ->
+            val repository = repository(
+                database = testDb.database,
+                ids = SequenceIdGenerator("notebook-1", "page-1", "math-1")
+            )
+            val created = repository.createNotebook(
+                "Metadata",
+                PageSpec.A4_PORTRAIT,
+                PageTemplate.BLANK
+            )
+            val math = repository.appendMathBlock(
+                created.firstPage.id,
+                NewMathBlock(10f, 20f, 100f, 30f, "x", "<svg/>", 100f, 30f)
+            )
+
+            repository.updatePageObjectMetadata(
+                created.firstPage.id,
+                mapOf(
+                    math.id to PageObjectMetadata(
+                        locked = true,
+                        hidden = true,
+                        opacity = 0.4f
+                    )
+                )
+            )
+
+            val page = requireNotNull(repository.getPage(created.firstPage.id))
+            assertEquals(setOf(math.id), page.lockedIds)
+            assertEquals(setOf(math.id), page.hiddenIds)
+            assertEquals(0.4f, page.opacities[math.id])
         }
     }
 

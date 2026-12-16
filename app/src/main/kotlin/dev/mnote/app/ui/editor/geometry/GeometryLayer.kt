@@ -330,7 +330,7 @@ internal fun GeometryLayer(
                                     selectedId = selectedId
                                 )
                             }
-                            if (hit == null) {
+                            if (hit == null || hit.id in page.lockedIds) {
                                 selectedId = null
                             } else if (page.groupIds[hit.id] != null) {
                                 onGroupTap(page.groupIds.getValue(hit.id))

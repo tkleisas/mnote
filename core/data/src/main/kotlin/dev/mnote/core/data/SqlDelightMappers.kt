@@ -61,6 +61,10 @@ internal fun PageRow.toDomain(items: List<PageItemRow>, imageAssets: ImageAssetS
     val groupIds = items.mapNotNull { item ->
         item.groupId?.let { ItemId(item.id) to it }
     }.toMap()
+    val lockedIds = items.filter { it.locked != 0L }.map { ItemId(it.id) }.toSet()
+    val hiddenIds = items.filter { it.userHidden != 0L }.map { ItemId(it.id) }.toSet()
+    val opacities = items.filter { it.opacity < 1.0 }
+        .associate { ItemId(it.id) to it.opacity.toFloat() }
     return Page(
         id = PageId(id),
         notebookId = NotebookId(notebookId),
@@ -74,7 +78,10 @@ internal fun PageRow.toDomain(items: List<PageItemRow>, imageAssets: ImageAssetS
         images = images,
         plots = plots,
         hiddenInkStrokes = hiddenStrokes,
-        groupIds = groupIds
+        groupIds = groupIds,
+        lockedIds = lockedIds,
+        hiddenIds = hiddenIds,
+        opacities = opacities
     )
 }
 

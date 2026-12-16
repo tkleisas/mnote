@@ -7,7 +7,7 @@ import dev.mnote.core.model.GeometryMath
 import dev.mnote.core.model.Page
 
 internal fun buildGroupSelection(page: Page, strokes: List<Stroke>, groupId: String): LassoSelection? {
-    val memberIds = page.groupIds.filterValues { it == groupId }.keys
+    val memberIds = page.groupIds.filterValues { it == groupId }.keys - page.hiddenIds
     if (memberIds.isEmpty()) return null
     val indices = page.inkStrokes.withIndex()
         .filter { (_, stroke) -> stroke.id in memberIds }

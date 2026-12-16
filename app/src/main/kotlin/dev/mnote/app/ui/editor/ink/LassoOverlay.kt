@@ -16,12 +16,15 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -66,6 +69,7 @@ import dev.mnote.core.model.PlotBlock
 import dev.mnote.core.model.Point
 import kotlin.math.atan2
 import kotlin.math.hypot
+import kotlin.math.roundToInt
 
 private const val MIN_LASSO_POINTS = 3
 private const val DASH_ON = 12f
@@ -90,6 +94,9 @@ internal fun LassoOverlay(
     plots: List<PlotBlock> = emptyList(),
     inkIds: List<ItemId> = emptyList(),
     groupIds: Map<ItemId, String> = emptyMap(),
+    lockedIds: Set<ItemId> = emptySet(),
+    hiddenIds: Set<ItemId> = emptySet(),
+    opacities: Map<ItemId, Float> = emptyMap(),
     showMeasurements: Boolean = true,
     allowLasso: Boolean = true,
     allowSelectionTap: Boolean = false,
@@ -97,6 +104,11 @@ internal fun LassoOverlay(
 ) {
     var lassoPath by remember { mutableStateOf<List<Offset>>(emptyList()) }
     val accent = MaterialTheme.colorScheme.primary
+    var showOpacityDialog by remember { mutableStateOf(false) }
+    var opacityDraft by remember { mutableStateOf(1f) }
+    val selectedIds = state.selection?.let { selectionObjectIds(it, inkIds) }.orEmpty()
+    val allLocked = selectedIds.isNotEmpty() && selectedIds.all { it in lockedIds }
+    val selectedOpacity = selectedIds.minOfOrNull { opacities[it] ?: 1f } ?: 1f
     val density = LocalDensity.current
     val rotationMarginPage = with(density) {
         ROTATION_HANDLE_MARGIN_DP.dp.toPx() / pageScale
@@ -119,6 +131,7 @@ internal fun LassoOverlay(
                     plots = plots,
                     inkIds = inkIds,
                     groupIds = groupIds,
+                    hiddenIds = hiddenIds,
                     selection = state.selection,
                     rotationMarginPage = rotationMarginPage,
                     rotationHitRadiusPage = rotationHitRadiusPage,
@@ -186,11 +199,7 @@ internal fun LassoOverlay(
                         ) {
                             Text(stringResource(R.string.formula_assist_lasso_action))
                         }
-                        TextButton(onClick = { actions.onDuplicate(selection.indices) }) {
-                            Text(stringResource(R.string.duplicate_selection))
-                        }
                     }
-                    val selectedIds = selectionObjectIds(selection, inkIds)
                     val selectedGroupIds = selectedIds
                         .mapNotNull { groupIds[it] }
                         .toSet()
@@ -214,6 +223,37 @@ internal fun LassoOverlay(
                         }
                     }
                     TextButton(
+                        onClick = { actions.onDuplicateSelection(selection) },
+                        modifier = Modifier.testTag("lasso-duplicate")
+                    ) {
+                        Text(stringResource(R.string.duplicate_selection))
+                    }
+                    TextButton(
+                        onClick = { actions.onSetLocked(selection, !allLocked) },
+                        modifier = Modifier.testTag("lasso-lock")
+                    ) {
+                        Text(
+                            stringResource(
+                                if (allLocked) R.string.unlock_selection else R.string.lock_selection
+                            )
+                        )
+                    }
+                    TextButton(
+                        onClick = { actions.onHide(selection) },
+                        modifier = Modifier.testTag("lasso-hide")
+                    ) {
+                        Text(stringResource(R.string.hide_selection))
+                    }
+                    TextButton(
+                        onClick = {
+                            opacityDraft = selectedOpacity
+                            showOpacityDialog = true
+                        },
+                        modifier = Modifier.testTag("lasso-opacity")
+                    ) {
+                        Text(stringResource(R.string.opacity_selection))
+                    }
+                    TextButton(
                         onClick = { actions.onDelete(selection) },
                         modifier = Modifier.testTag("lasso-delete-selection")
                     ) {
@@ -221,6 +261,39 @@ internal fun LassoOverlay(
                     }
                 }
             }
+        }
+        if (showOpacityDialog && state.selection != null) {
+            AlertDialog(
+                onDismissRequest = { showOpacityDialog = false },
+                title = { Text(stringResource(R.string.opacity_dialog_title)) },
+                text = {
+                    Column {
+                        Text("${(opacityDraft * 100f).roundToInt()}%")
+                        Slider(
+                            value = opacityDraft,
+                            onValueChange = { opacityDraft = it },
+                            valueRange = 0f..1f,
+                            modifier = Modifier.testTag("lasso-opacity-slider")
+                        )
+                    }
+                },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            state.selection?.let { actions.onSetOpacity(it, opacityDraft) }
+                            showOpacityDialog = false
+                        },
+                        modifier = Modifier.testTag("lasso-opacity-apply")
+                    ) {
+                        Text(stringResource(R.string.plot_apply_style))
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showOpacityDialog = false }) {
+                        Text(stringResource(R.string.cancel))
+                    }
+                }
+            )
         }
     }
 }
@@ -235,6 +308,7 @@ private fun Modifier.lassoGestures(
     plots: List<PlotBlock>,
     inkIds: List<ItemId>,
     groupIds: Map<ItemId, String>,
+    hiddenIds: Set<ItemId>,
     selection: LassoSelection?,
     rotationMarginPage: Float,
     rotationHitRadiusPage: Float,
@@ -252,6 +326,7 @@ private fun Modifier.lassoGestures(
     plots,
     inkIds,
     groupIds,
+    hiddenIds,
     allowLasso,
     allowSelectionTap
 ) {
@@ -340,7 +415,8 @@ private fun Modifier.lassoGestures(
                     mathBlocks = mathBlocks,
                     images = images,
                     shapes = shapes,
-                    plots = plots
+                    plots = plots,
+                    hiddenIds = hiddenIds
                 )?.let(actions.onDrillIn)
             }
             actions.onDragOffsetChange(Offset.Zero)
@@ -366,7 +442,8 @@ private fun Modifier.lassoGestures(
         val directInkIndices = if (polygon.size >= MIN_LASSO_POINTS) {
             (0 until minOf(strokes.size, selectableCount))
                 .filter { index ->
-                    LassoGeometry.polylineSelected(strokes[index].pagePoints(), polygon)
+                    inkIds.getOrNull(index) !in hiddenIds &&
+                        LassoGeometry.polylineSelected(strokes[index].pagePoints(), polygon)
                 }
                 .toSet()
         } else {
@@ -374,28 +451,32 @@ private fun Modifier.lassoGestures(
         }
         val directMath = if (polygon.size >= MIN_LASSO_POINTS) {
             mathBlocks.filter { block ->
-                block.selectionPoints().any { LassoGeometry.contains(polygon, it) }
+                block.id !in hiddenIds &&
+                    block.selectionPoints().any { LassoGeometry.contains(polygon, it) }
             }.map { it.id }.toSet()
         } else {
             emptySet()
         }
         val directImages = if (polygon.size >= MIN_LASSO_POINTS) {
             images.filter { image ->
-                image.selectionPoints().any { LassoGeometry.contains(polygon, it) }
+                image.id !in hiddenIds &&
+                    image.selectionPoints().any { LassoGeometry.contains(polygon, it) }
             }.map { it.id }.toSet()
         } else {
             emptySet()
         }
         val directShapes = if (polygon.size >= MIN_LASSO_POINTS) {
             shapes.filter { shape ->
-                shape.selectionPoints().any { LassoGeometry.contains(polygon, it) }
+                shape.id !in hiddenIds &&
+                    shape.selectionPoints().any { LassoGeometry.contains(polygon, it) }
             }.map { it.id }.toSet()
         } else {
             emptySet()
         }
         val directPlots = if (polygon.size >= MIN_LASSO_POINTS) {
             plots.filter { plot ->
-                plot.selectionPoints().any { LassoGeometry.contains(polygon, it) }
+                plot.id !in hiddenIds &&
+                    plot.selectionPoints().any { LassoGeometry.contains(polygon, it) }
             }.map { it.id }.toSet()
         } else {
             emptySet()
@@ -411,7 +492,7 @@ private fun Modifier.lassoGestures(
         val expandedIds = if (touchedGroups.isEmpty()) {
             directIds
         } else {
-            directIds + groupIds.filterValues { it in touchedGroups }.keys
+            directIds + (groupIds.filterValues { it in touchedGroups }.keys - hiddenIds)
         }
         val selected = directInkIndices + inkIds.withIndex()
             .filter { (_, id) -> id in expandedIds }
@@ -719,25 +800,31 @@ private fun hitTestMember(
     mathBlocks: List<MathBlock>,
     images: List<ImageBlock>,
     shapes: List<GeometryShape>,
-    plots: List<PlotBlock>
+    plots: List<PlotBlock>,
+    hiddenIds: Set<ItemId>
 ): ItemId? {
     mathBlocks.firstOrNull { block ->
-        rotatedRectangleContains(point, block.x, block.y, block.width, block.height, block.rotationDegrees)
+        block.id !in hiddenIds &&
+            rotatedRectangleContains(point, block.x, block.y, block.width, block.height, block.rotationDegrees)
     }?.let { return it.id }
     plots.firstOrNull { plot ->
-        rotatedRectangleContains(point, plot.x, plot.y, plot.width, plot.height, plot.rotationDegrees)
+        plot.id !in hiddenIds &&
+            rotatedRectangleContains(point, plot.x, plot.y, plot.width, plot.height, plot.rotationDegrees)
     }?.let { return it.id }
     images.firstOrNull { image ->
-        rotatedRectangleContains(point, image.x, image.y, image.width, image.height, image.rotationDegrees)
+        image.id !in hiddenIds &&
+            rotatedRectangleContains(point, image.x, image.y, image.width, image.height, image.rotationDegrees)
     }?.let { return it.id }
     shapes.firstOrNull { shape ->
-        shape.selectionPoints().any { candidate ->
-            kotlin.math.abs(candidate.x - point.x) < 1e-3f &&
-                kotlin.math.abs(candidate.y - point.y) < 1e-3f
-        } || LassoGeometry.contains(shape.selectionPoints(), point)
+        shape.id !in hiddenIds && (
+            shape.selectionPoints().any { candidate ->
+                kotlin.math.abs(candidate.x - point.x) < 1e-3f &&
+                    kotlin.math.abs(candidate.y - point.y) < 1e-3f
+            } || LassoGeometry.contains(shape.selectionPoints(), point)
+            )
     }?.let { return it.id }
     strokes.forEachIndexed { index, stroke ->
-        if (stroke.pagePoints().any { candidate ->
+        if (inkIds.getOrNull(index) !in hiddenIds && stroke.pagePoints().any { candidate ->
                 kotlin.math.hypot(candidate.x - point.x, candidate.y - point.y) <= 14f
             }
         ) {

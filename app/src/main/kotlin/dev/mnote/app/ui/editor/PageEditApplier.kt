@@ -96,6 +96,22 @@ internal class PageEditApplier(private val repository: NotebookRepository) {
                 if (undo) edit.before else edit.after
             )
 
+            is PageEdit.MathAdded -> if (undo) {
+                repository.deleteMathBlock(pageId, edit.block.id)
+            } else {
+                repository.restoreDerivedMathBlock(
+                    pageId,
+                    edit.block,
+                    emptyList(),
+                    insertSources = false
+                )
+            }
+
+            is PageEdit.MetadataChanged -> repository.updatePageObjectMetadata(
+                pageId,
+                if (undo) edit.before else edit.after
+            )
+
             is PageEdit.ZOrderChanged -> repository.updatePageItemZ(
                 pageId,
                 if (undo) edit.before else edit.after
@@ -239,6 +255,29 @@ internal class PageEditApplier(private val repository: NotebookRepository) {
             )
         }
 
+        is PageEdit.MathAdded -> if (undo) {
+            page.copy(mathBlocks = page.mathBlocks.filterNot { it.id == edit.block.id })
+        } else {
+            page.copy(
+                mathBlocks = (page.mathBlocks + edit.block)
+                    .distinctBy { it.id }
+                    .sortedBy { it.z }
+            )
+        }
+
+        is PageEdit.MetadataChanged -> {
+            val metadata = if (undo) edit.before else edit.after
+            val locked = page.lockedIds.toMutableSet()
+            val hidden = page.hiddenIds.toMutableSet()
+            val opacities = page.opacities.toMutableMap()
+            metadata.forEach { (id, meta) ->
+                if (meta.locked) locked += id else locked -= id
+                if (meta.hidden) hidden += id else hidden -= id
+                if (meta.opacity < 1f) opacities[id] = meta.opacity else opacities.remove(id)
+            }
+            page.copy(lockedIds = locked, hiddenIds = hidden, opacities = opacities)
+        }
+
         is PageEdit.ZOrderChanged -> {
             val zByItem = if (undo) edit.before else edit.after
             page.copy(
@@ -369,6 +408,8 @@ internal class PageEditApplier(private val repository: NotebookRepository) {
             is PageEdit.ImageAdded,
             is PageEdit.ImageRemoved,
             is PageEdit.ImageUpdated,
+            is PageEdit.MathAdded,
+            is PageEdit.MetadataChanged,
             is PageEdit.PlotAdded,
             is PageEdit.PlotRemoved,
             is PageEdit.PlotUpdated,

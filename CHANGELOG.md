@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.20.0-beta9] - 2026-12-16
+
+### Added
+
+- Shared selection toolbar for lasso and group selections: duplicate, lock/
+  unlock, hide, opacity, group/ungroup, and delete.
+- Persistent object metadata for lock, visibility, and opacity across all page
+  object kinds, with schema v4 migration and archive v6 metadata round-trip.
+- Generic selection duplication for ink, formulas, images, geometry, and plots,
+  undoable as one composite edit.
+- Hidden objects are omitted from rendering and selection; a Show hidden button
+  restores them. Opacity is rendered through the shared page painter.
+- Locked objects are protected from transforms, deletion, and pointer editing.
+
+### Changed
+
+- Selection action bars stay to one horizontally scrollable row.
+
 ## [0.20.0-beta8] - 2026-12-16
 
 ### Added

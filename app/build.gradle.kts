@@ -17,8 +17,8 @@ android {
         applicationId = "dev.mnote.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 43
-        versionName = "0.20.0-beta8"
+        versionCode = 44
+        versionName = "0.20.0-beta9"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

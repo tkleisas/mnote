@@ -24,6 +24,7 @@ import dev.mnote.core.model.NotebookSummary
 import dev.mnote.core.model.NotebookWithFirstPage
 import dev.mnote.core.model.Page
 import dev.mnote.core.model.PageId
+import dev.mnote.core.model.PageObjectMetadata
 import dev.mnote.core.model.PageObjectUpdates
 import dev.mnote.core.model.PageSpec
 import dev.mnote.core.model.PageSummary
@@ -672,6 +673,44 @@ class SqlDelightNotebookRepository(
         }
     }
 
+    override suspend fun appendImageBlock(pageId: PageId, image: NewImageBlock): ImageBlock = write {
+        val now = clock.instant()
+        val nowMillis = now.toEpochMilli()
+        val id = ItemId(idGenerator.newId())
+        val asset = storeImage(image.png, nowMillis)
+        var z = 0
+        database.transaction {
+            val page = queries.selectPageById(pageId.value).executeAsOneOrNull()
+                ?: error("Page ${pageId.value} does not exist")
+            z = queries.nextPageItemZ(pageId.value).executeAsOne().toInt()
+            queries.insertPageItem(
+                id.value,
+                pageId.value,
+                z.toLong(),
+                IMAGE_ITEM_KIND,
+                ImagePayloadCodec.encode(image, asset),
+                image.x.toDouble(),
+                image.y.toDouble(),
+                (image.x + image.width).toDouble(),
+                (image.y + image.height).toDouble(),
+                nowMillis
+            )
+            queries.touchPage(nowMillis, pageId.value)
+            queries.touchNotebook(nowMillis, page.notebookId)
+        }
+        ImageBlock(
+            id = id,
+            z = z,
+            x = image.x,
+            y = image.y,
+            width = image.width,
+            height = image.height,
+            png = image.png,
+            createdAt = now,
+            rotationDegrees = image.rotationDegrees
+        )
+    }
+
     override suspend fun updateImageBlock(pageId: PageId, image: ImageBlock) {
         write {
             val page = queries.selectPageById(pageId.value).executeAsOneOrNull() ?: return@write
@@ -734,6 +773,27 @@ class SqlDelightNotebookRepository(
         val groupId = idGenerator.newId()
         updateItemGroups(pageId, itemIds.associateWith { groupId })
         return groupId
+    }
+
+    override suspend fun updatePageObjectMetadata(pageId: PageId, metadata: Map<ItemId, PageObjectMetadata>) {
+        if (metadata.isEmpty()) return
+        write {
+            val page = queries.selectPageById(pageId.value).executeAsOneOrNull() ?: return@write
+            val now = clock.instant().toEpochMilli()
+            database.transaction {
+                metadata.forEach { (itemId, meta) ->
+                    queries.updatePageItemMetadata(
+                        if (meta.locked) 1L else 0L,
+                        if (meta.hidden) 1L else 0L,
+                        meta.opacity.toDouble(),
+                        pageId.value,
+                        itemId.value
+                    )
+                }
+                queries.touchPage(now, pageId.value)
+                queries.touchNotebook(now, page.notebookId)
+            }
+        }
     }
 
     @Suppress("LongMethod")
@@ -1131,7 +1191,7 @@ class SqlDelightNotebookRepository(
         )
     }
 
-    @Suppress("LongMethod")
+    @Suppress("CyclomaticComplexMethod", "LongMethod")
     private fun insertImportedPage(notebookId: NotebookId, position: Int, sourcePage: Page, nowMillis: Long): Page {
         val pageId = PageId(idGenerator.newId())
         queries.insertPage(
@@ -1172,6 +1232,20 @@ class SqlDelightNotebookRepository(
         val importedGroupIds = sourcePage.groupIds.mapNotNull { (sourceId, groupId) ->
             groupMap[sourceId]?.let { it to groupId }
         }.toMap()
+        val importedLockedIds = sourcePage.lockedIds.mapNotNull { groupMap[it] }.toSet()
+        val importedHiddenIds = sourcePage.hiddenIds.mapNotNull { groupMap[it] }.toSet()
+        val importedOpacities = sourcePage.opacities.mapNotNull { (sourceId, opacity) ->
+            groupMap[sourceId]?.let { it to opacity }
+        }.toMap()
+        (importedLockedIds + importedHiddenIds + importedOpacities.keys).forEach { itemId ->
+            queries.updatePageItemMetadata(
+                if (itemId in importedLockedIds) 1L else 0L,
+                if (itemId in importedHiddenIds) 1L else 0L,
+                (importedOpacities[itemId] ?: 1f).toDouble(),
+                pageId.value,
+                itemId.value
+            )
+        }
         importedGroupIds.entries
             .groupBy({ it.value }, { it.key })
             .forEach { (groupId, members) ->
@@ -1192,7 +1266,10 @@ class SqlDelightNotebookRepository(
             images = importedImages,
             plots = importedPlots,
             hiddenInkStrokes = hiddenInk.values.toList(),
-            groupIds = importedGroupIds
+            groupIds = importedGroupIds,
+            lockedIds = importedLockedIds,
+            hiddenIds = importedHiddenIds,
+            opacities = importedOpacities
         )
     }
 

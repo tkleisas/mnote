@@ -298,6 +298,12 @@
     <string name="plot_source_missing">Source formula is no longer available.</string>
     <string name="plot_source_changed">Source formula changed. The plot may be stale.</string>
     <string name="plot_recompute">Recompute from source</string>
+    <string name="lock_selection">Lock</string>
+    <string name="unlock_selection">Unlock</string>
+    <string name="hide_selection">Hide</string>
+    <string name="opacity_selection">Opacity</string>
+    <string name="opacity_dialog_title">Selection opacity</string>
+    <string name="show_hidden_objects">Show hidden (%1$d)</string>
     <string name="delete_selection">Delete selection</string>
     <string name="error_recognition">No clear shape was recognized. Try a line, rectangle, or ellipse.</string>
     <string name="zoom_in">Zoom in</string>

@@ -5,6 +5,7 @@ import dev.mnote.core.model.ImageBlock
 import dev.mnote.core.model.InkStroke
 import dev.mnote.core.model.ItemId
 import dev.mnote.core.model.MathBlock
+import dev.mnote.core.model.PageObjectMetadata
 import dev.mnote.core.model.PlotBlock
 
 internal sealed interface PageEdit {
@@ -21,6 +22,13 @@ internal sealed interface PageEdit {
     data class ImageRemoved(val image: ImageBlock) : PageEdit
 
     data class ImageUpdated(val before: ImageBlock, val after: ImageBlock) : PageEdit
+
+    data class MathAdded(val block: MathBlock) : PageEdit
+
+    data class MetadataChanged(
+        val before: Map<ItemId, PageObjectMetadata>,
+        val after: Map<ItemId, PageObjectMetadata>
+    ) : PageEdit
 
     data class PlotAdded(val plot: PlotBlock) : PageEdit
 

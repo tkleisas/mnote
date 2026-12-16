@@ -34,16 +34,17 @@ Each phase is complete only when its acceptance checks and tests pass.
       provide a drill-in path to individual members. Grouped math, image, plot,
       and geometry members drill into individual selection; grouped ink taps
       select the group and drill-in clears the frame for lasso work.
-- [ ] Shared selection/context toolbar for delete, duplicate, lock, visibility,
-      and opacity.
+- [x] Shared selection/context toolbar for delete, duplicate, lock, visibility,
+      and opacity across object kinds.
 - [x] Mixed-selection resize and uniform group scaling through the shared lasso/group frame.
 - [x] Extract shared transform frame, rotation helpers, and rotation/resize
       handle composables for object overlays.
 - [x] Atomic repository transaction for mixed-kind transforms.
 - [x] Undoable deletion of derived formulas in mixed selections
       (reveal/re-hide source).
-- [ ] Page-object envelope with common bounds, transform, visibility, lock,
-      opacity, provenance.
+- [x] Persistent common object metadata for lock, visibility, and opacity,
+      with archive v6 round-trip and tablet schema v4 migration.
+- [ ] Page-object envelope adapters for common bounds/transform payloads.
 
 ## Phase 3 — non-destructive formula actions
 

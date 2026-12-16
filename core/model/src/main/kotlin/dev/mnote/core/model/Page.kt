@@ -13,7 +13,10 @@ data class Page(
     val images: List<ImageBlock> = emptyList(),
     val plots: List<PlotBlock> = emptyList(),
     val hiddenInkStrokes: List<InkStroke> = emptyList(),
-    val groupIds: Map<ItemId, String> = emptyMap()
+    val groupIds: Map<ItemId, String> = emptyMap(),
+    val lockedIds: Set<ItemId> = emptySet(),
+    val hiddenIds: Set<ItemId> = emptySet(),
+    val opacities: Map<ItemId, Float> = emptyMap()
 )
 
 data class PageSummary(val id: PageId, val position: Int)

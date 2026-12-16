@@ -66,6 +66,7 @@ internal fun ImageBlockLayer(
     drawContent: Boolean = true,
     onPreviewIdChanged: (ItemId?) -> Unit = {},
     groupIds: Map<ItemId, String> = emptyMap(),
+    lockedIds: Set<ItemId> = emptySet(),
     onGroupTap: (String) -> Unit = {},
     externalSelectedId: ItemId? = null,
     onExternalSelectionConsumed: () -> Unit = {},
@@ -89,6 +90,7 @@ internal fun ImageBlockLayer(
                 drawContent = drawContent,
                 selected = image.id == selectedId,
                 groupId = groupIds[image.id],
+                locked = image.id in lockedIds,
                 onSelect = { selectedId = image.id },
                 onGroupTap = onGroupTap,
                 onPreviewIdChanged = onPreviewIdChanged
@@ -109,6 +111,7 @@ private fun ImageBlockBox(
     drawContent: Boolean,
     selected: Boolean,
     groupId: String?,
+    locked: Boolean,
     onSelect: () -> Unit,
     onGroupTap: (String) -> Unit,
     onPreviewIdChanged: (ItemId?) -> Unit
@@ -162,7 +165,7 @@ private fun ImageBlockBox(
         selectionFrame.halfHeight + rotateMargin
     )
 
-    val gestureModifier = if (interactive) {
+    val gestureModifier = if (interactive && !locked) {
         Modifier.pointerInput(image.id, pageScale, groupId) {
             awaitEachGesture {
                 val down = awaitFirstDown(requireUnconsumed = false)

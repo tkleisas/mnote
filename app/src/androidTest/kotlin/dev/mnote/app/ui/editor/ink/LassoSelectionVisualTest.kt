@@ -19,6 +19,7 @@ import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import androidx.ink.brush.InputToolType
@@ -122,7 +123,7 @@ class LassoSelectionVisualTest {
             }
         }
 
-        composeTestRule.onNodeWithTag("lasso-recognize-formula").performClick()
+        composeTestRule.onNodeWithTag("lasso-recognize-formula").performScrollTo().performClick()
         composeTestRule.runOnIdle {
             assertEquals(setOf(0), selected)
         }
@@ -464,6 +465,71 @@ class LassoSelectionVisualTest {
     }
 
     @Test
+    fun sharedToolbarInvokesDuplicateLockHideAndOpacity() {
+        val image = ImageBlock(
+            id = ItemId("toolbar-image"),
+            z = 0,
+            x = 20f,
+            y = 220f,
+            width = 80f,
+            height = 80f,
+            png = solidPng(),
+            createdAt = Instant.EPOCH
+        )
+        val selection = LassoSelection(
+            indices = emptySet(),
+            bounds = PageBounds(20f, 220f, 100f, 300f),
+            imageIds = setOf(image.id)
+        )
+        var duplicated: LassoSelection? = null
+        var locked: Pair<LassoSelection, Boolean>? = null
+        var hidden: LassoSelection? = null
+        var opacity: Pair<LassoSelection, Float>? = null
+        composeTestRule.setContent {
+            Box(
+                modifier = Modifier
+                    .size(width = 600.dp, height = 400.dp)
+                    .background(Color.White)
+                    .testTag("lasso")
+            ) {
+                LassoOverlay(
+                    pageScale = 1f,
+                    strokes = remember { mutableStateListOf() },
+                    selectableCount = 0,
+                    images = listOf(image),
+                    opacities = mapOf(image.id to 0.4f),
+                    state = LassoState(selection = selection),
+                    actions = LassoActions(
+                        onSelectionChange = {},
+                        onDragOffsetChange = {},
+                        onTransform = { _, _, _, _ -> },
+                        onDuplicate = {},
+                        onDuplicateSelection = { duplicated = it },
+                        onRecognize = {},
+                        onRecognizeFormula = {},
+                        onDelete = { _ -> },
+                        onSetLocked = { selected, value -> locked = selected to value },
+                        onHide = { hidden = it },
+                        onSetOpacity = { selected, value -> opacity = selected to value }
+                    )
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithTag("lasso-duplicate").performScrollTo().performClick()
+        composeTestRule.onNodeWithTag("lasso-lock").performScrollTo().performClick()
+        composeTestRule.onNodeWithTag("lasso-hide").performScrollTo().performClick()
+        composeTestRule.onNodeWithTag("lasso-opacity").performScrollTo().performClick()
+        composeTestRule.onNodeWithTag("lasso-opacity-apply").performClick()
+        composeTestRule.runOnIdle {
+            assertEquals(selection, duplicated)
+            assertEquals(selection to true, locked)
+            assertEquals(selection, hidden)
+            assertEquals(selection to 0.4f, opacity)
+        }
+    }
+
+    @Test
     fun groupOverlayDrillsIntoAMemberAndClearsOnOutsideTap() {
         val image = ImageBlock(
             id = ItemId("drill-image"),
@@ -576,7 +642,7 @@ class LassoSelectionVisualTest {
             }
         }
 
-        composeTestRule.onNodeWithTag("lasso-group").performClick()
+        composeTestRule.onNodeWithTag("lasso-group").performScrollTo().performClick()
         composeTestRule.runOnIdle {
             assertEquals(setOf(first.id, second.id), grouped?.imageIds)
         }
@@ -690,7 +756,7 @@ class LassoSelectionVisualTest {
             }
         }
 
-        composeTestRule.onNodeWithTag("lasso-delete-selection").performClick()
+        composeTestRule.onNodeWithTag("lasso-delete-selection").performScrollTo().performClick()
         composeTestRule.runOnIdle {
             assertEquals(setOf(math.id), deleted?.mathIds)
         }

@@ -20,3 +20,11 @@ data class PageObjectUpdates(
             shapes.isEmpty() &&
             plots.isEmpty()
 }
+
+data class PageObjectMetadata(val locked: Boolean = false, val hidden: Boolean = false, val opacity: Float = 1f) {
+    init {
+        require(opacity.isFinite() && opacity in 0f..1f) {
+            "Object opacity must be between zero and one"
+        }
+    }
+}

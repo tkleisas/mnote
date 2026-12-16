@@ -34,6 +34,8 @@ import dev.mnote.core.model.ImageBlock
 import dev.mnote.core.model.InkStroke
 import dev.mnote.core.model.ItemId
 import dev.mnote.core.model.MathBlock
+import dev.mnote.core.model.NewGeometryShape
+import dev.mnote.core.model.NewImageBlock
 import dev.mnote.core.model.NewInkStroke
 import dev.mnote.core.model.NewMathBlock
 import dev.mnote.core.model.NewPlotBlock
@@ -41,9 +43,11 @@ import dev.mnote.core.model.NotebookId
 import dev.mnote.core.model.NotebookRepository
 import dev.mnote.core.model.Page
 import dev.mnote.core.model.PageId
+import dev.mnote.core.model.PageObjectMetadata
 import dev.mnote.core.model.PageObjectUpdates
 import dev.mnote.core.model.PageSummary
 import dev.mnote.core.model.PlotBlock
+import dev.mnote.core.model.ShapePoint
 import dev.mnote.present.server.PresentationPageState
 import dev.mnote.present.server.PresentationScreenMode
 import dev.mnote.present.server.PresentationSnapshot
@@ -1312,6 +1316,253 @@ class EditorViewModel(
         }
     }
 
+    @Suppress("LongMethod", "CyclomaticComplexMethod", "ReturnCount", "ComplexCondition")
+    internal fun duplicateSelection(selection: LassoSelection) {
+        val page = _state.value.page ?: return
+        if (selection.isEmpty) return
+        val ink = selection.indices.mapNotNull { page.inkStrokes.getOrNull(it) }
+            .filter { it.id !in page.lockedIds }
+        val math = page.mathBlocks.filter {
+            it.id in selection.mathIds && it.id !in page.lockedIds
+        }
+        val images = page.images.filter {
+            it.id in selection.imageIds && it.id !in page.lockedIds
+        }
+        val shapes = page.shapes.filter {
+            it.id in selection.shapeIds && it.id !in page.lockedIds
+        }
+        val plots = page.plots.filter {
+            it.id in selection.plotIds && it.id !in page.lockedIds
+        }
+        if (ink.isEmpty() && math.isEmpty() && images.isEmpty() &&
+            shapes.isEmpty() && plots.isEmpty()
+        ) {
+            return
+        }
+        val offset = OBJECT_DUPLICATE_OFFSET_PT
+        viewModelScope.launch {
+            runCatching {
+                val addedInk = if (ink.isEmpty()) {
+                    emptyList()
+                } else {
+                    repository.appendInkStrokes(
+                        page.id,
+                        ink.map { stroke ->
+                            NewInkStroke(
+                                input = translateEncodedInput(stroke.input, offset, offset)
+                                    ?: stroke.input,
+                                brush = stroke.brush
+                            )
+                        }
+                    )
+                }
+                val addedMath = math.map { block ->
+                    val saved = repository.appendMathBlock(
+                        page.id,
+                        NewMathBlock(
+                            x = block.x + offset,
+                            y = block.y + offset,
+                            width = block.width,
+                            height = block.height,
+                            latex = block.latex,
+                            svg = block.svg,
+                            svgWidth = block.svgWidth,
+                            svgHeight = block.svgHeight
+                        )
+                    )
+                    if (block.rotationDegrees == 0f) {
+                        saved
+                    } else {
+                        saved.copy(rotationDegrees = block.rotationDegrees).also {
+                            repository.updateMathBlock(page.id, it)
+                        }
+                    }
+                }
+                val addedImages = images.map { image ->
+                    repository.appendImageBlock(
+                        page.id,
+                        NewImageBlock(
+                            x = image.x + offset,
+                            y = image.y + offset,
+                            width = image.width,
+                            height = image.height,
+                            png = image.png,
+                            rotationDegrees = image.rotationDegrees
+                        )
+                    )
+                }
+                val addedShapes = shapes.map { shape ->
+                    repository.appendGeometryShape(
+                        page.id,
+                        NewGeometryShape(
+                            kind = shape.kind,
+                            points = shape.points.map { point ->
+                                ShapePoint(point.x + offset, point.y + offset)
+                            },
+                            style = shape.style,
+                            text = shape.text,
+                            rotationDegrees = shape.rotationDegrees
+                        )
+                    )
+                }
+                val addedPlots = plots.map { plot ->
+                    repository.appendPlotBlock(
+                        page.id,
+                        NewPlotBlock(
+                            x = plot.x + offset,
+                            y = plot.y + offset,
+                            width = plot.width,
+                            height = plot.height,
+                            spec = plot.spec,
+                            style = plot.style,
+                            sourceMathId = plot.sourceMathId,
+                            sourceRevision = plot.sourceRevision
+                        )
+                    )
+                }
+                DuplicatedObjects(
+                    ink = addedInk,
+                    math = addedMath,
+                    images = addedImages,
+                    shapes = addedShapes,
+                    plots = addedPlots
+                )
+            }.onSuccess { added ->
+                _state.update { current ->
+                    if (current.page?.id != page.id) return@update current
+                    current.copy(
+                        page = current.page.copy(
+                            inkStrokes = (current.page.inkStrokes + added.ink).sortedBy { it.z },
+                            mathBlocks = (current.page.mathBlocks + added.math).sortedBy { it.z },
+                            images = (current.page.images + added.images).sortedBy { it.z },
+                            shapes = (current.page.shapes + added.shapes).sortedBy { it.z },
+                            plots = (current.page.plots + added.plots).sortedBy { it.z }
+                        ),
+                        inkHistoryRevision = current.inkHistoryRevision + 1,
+                        error = null
+                    )
+                }
+                val edits = buildList<PageEdit> {
+                    if (added.ink.isNotEmpty()) {
+                        add(PageEdit.Ink(StrokeEdit.Added(added.ink)))
+                    }
+                    added.math.forEach { add(PageEdit.MathAdded(it)) }
+                    added.images.forEach { add(PageEdit.ImageAdded(it)) }
+                    added.shapes.forEach { add(PageEdit.ShapeAdded(it)) }
+                    added.plots.forEach { add(PageEdit.PlotAdded(it)) }
+                }
+                historyMutex.withLock {
+                    if (_state.value.page?.id == page.id && edits.isNotEmpty()) {
+                        history.record(
+                            if (edits.size == 1) edits.single() else PageEdit.Composite(edits)
+                        )
+                        syncHistoryState()
+                    }
+                }
+                invalidateThumbnail(page.id)
+                presentation.notifyContentChanged()
+            }.onFailure { error ->
+                logger.error("Failed to duplicate selection", error)
+                _state.update { it.copy(error = EditorError.SAVE_FAILED) }
+            }
+        }
+    }
+
+    internal fun setSelectionLocked(selection: LassoSelection, locked: Boolean) {
+        val page = _state.value.page ?: return
+        val ids = selectionObjectIds(page, selection)
+        if (ids.isEmpty()) return
+        val before = metadataSnapshot(page, ids)
+        val after = before.mapValues { (_, meta) -> meta.copy(locked = locked) }
+        applyMetadataChange(page, before, after)
+    }
+
+    internal fun hideSelection(selection: LassoSelection) {
+        val page = _state.value.page ?: return
+        val ids = selectionObjectIds(page, selection)
+        if (ids.isEmpty()) return
+        val before = metadataSnapshot(page, ids)
+        val after = before.mapValues { (_, meta) -> meta.copy(hidden = true) }
+        applyMetadataChange(page, before, after)
+    }
+
+    internal fun setSelectionOpacity(selection: LassoSelection, opacity: Float) {
+        val page = _state.value.page ?: return
+        val ids = selectionObjectIds(page, selection)
+        if (ids.isEmpty()) return
+        val clamped = opacity.coerceIn(0f, 1f)
+        val before = metadataSnapshot(page, ids)
+        val after = before.mapValues { (_, meta) -> meta.copy(opacity = clamped) }
+        applyMetadataChange(page, before, after)
+    }
+
+    internal fun showHiddenObjects() {
+        val page = _state.value.page ?: return
+        if (page.hiddenIds.isEmpty()) return
+        val before = metadataSnapshot(page, page.hiddenIds)
+        val after = before.mapValues { (_, meta) -> meta.copy(hidden = false) }
+        applyMetadataChange(page, before, after)
+    }
+
+    private fun metadataSnapshot(page: Page, ids: Set<ItemId>): Map<ItemId, PageObjectMetadata> =
+        ids.associateWith { id ->
+            PageObjectMetadata(
+                locked = id in page.lockedIds,
+                hidden = id in page.hiddenIds,
+                opacity = page.opacities[id] ?: 1f
+            )
+        }
+
+    private fun applyMetadataChange(
+        page: Page,
+        before: Map<ItemId, PageObjectMetadata>,
+        after: Map<ItemId, PageObjectMetadata>
+    ) {
+        _state.update { current ->
+            if (current.page?.id != page.id) return@update current
+            current.copy(
+                page = current.page.withMetadata(after),
+                inkHistoryRevision = current.inkHistoryRevision + 1,
+                error = null
+            )
+        }
+        viewModelScope.launch {
+            runCatching { repository.updatePageObjectMetadata(page.id, after) }
+                .onSuccess {
+                    historyMutex.withLock {
+                        if (_state.value.page?.id == page.id) {
+                            history.record(PageEdit.MetadataChanged(before, after))
+                            syncHistoryState()
+                        }
+                    }
+                    invalidateThumbnail(page.id)
+                    presentation.notifyContentChanged()
+                }
+                .onFailure { error ->
+                    logger.error("Failed to update object metadata", error)
+                    _state.update { current ->
+                        if (current.page?.id != page.id) return@update current
+                        current.copy(
+                            page = current.page.withMetadata(before),
+                            error = EditorError.SAVE_FAILED
+                        )
+                    }
+                }
+        }
+    }
+
+    private fun Page.withMetadata(metadata: Map<ItemId, PageObjectMetadata>): Page {
+        val locked = lockedIds.toMutableSet()
+        val hidden = hiddenIds.toMutableSet()
+        val opacity = opacities.toMutableMap()
+        metadata.forEach { (id, meta) ->
+            if (meta.locked) locked += id else locked -= id
+            if (meta.hidden) hidden += id else hidden -= id
+            if (meta.opacity < 1f) opacity[id] = meta.opacity else opacity.remove(id)
+        }
+        return copy(lockedIds = locked, hiddenIds = hidden, opacities = opacity)
+    }
+
     internal fun scaleSelection(selection: LassoSelection, scale: Float) {
         transformSelection(selection, dx = 0f, dy = 0f, degrees = 0f, scale = scale)
     }
@@ -1344,6 +1595,7 @@ class EditorViewModel(
         }
 
         val inkBefore = selection.indices.mapNotNull { page.inkStrokes.getOrNull(it) }
+            .filter { it.id !in page.lockedIds }
         val inkAfter = inkBefore.map { stroke ->
             stroke.copy(
                 input = transformEncodedInputAroundPoint(
@@ -1357,7 +1609,9 @@ class EditorViewModel(
                 ) ?: stroke.input
             )
         }
-        val mathBefore = page.mathBlocks.filter { it.id in selection.mathIds }
+        val mathBefore = page.mathBlocks.filter {
+            it.id in selection.mathIds && it.id !in page.lockedIds
+        }
         val mathTransforms = mathBefore.map { block ->
             val sourcesBefore = formulaSources(page, block)
             val blockCenterX = block.x + block.width / 2f
@@ -1402,7 +1656,9 @@ class EditorViewModel(
             }
             MathTransform(before = block, after = after, sourcesBefore = sourcesBefore, sourcesAfter = sourcesAfter)
         }
-        val imagesBefore = page.images.filter { it.id in selection.imageIds }
+        val imagesBefore = page.images.filter {
+            it.id in selection.imageIds && it.id !in page.lockedIds
+        }
         val imagesAfter = imagesBefore.map { image ->
             val imageCenterX = image.x + image.width / 2f
             val imageCenterY = image.y + image.height / 2f
@@ -1418,7 +1674,9 @@ class EditorViewModel(
                 rotationDegrees = normalizeDegrees(image.rotationDegrees + degrees)
             )
         }
-        val plotsBefore = page.plots.filter { it.id in selection.plotIds }
+        val plotsBefore = page.plots.filter {
+            it.id in selection.plotIds && it.id !in page.lockedIds
+        }
         val plotsAfter = plotsBefore.map { plot ->
             val plotCenterX = plot.x + plot.width / 2f
             val plotCenterY = plot.y + plot.height / 2f
@@ -1434,7 +1692,9 @@ class EditorViewModel(
                 rotationDegrees = normalizeDegrees(plot.rotationDegrees + degrees)
             )
         }
-        val shapesBefore = page.shapes.filter { it.id in selection.shapeIds }
+        val shapesBefore = page.shapes.filter {
+            it.id in selection.shapeIds && it.id !in page.lockedIds
+        }
         val shapesAfter = shapesBefore.map { shape ->
             shape.copy(
                 points = shape.points.map { point ->
@@ -1446,6 +1706,11 @@ class EditorViewModel(
             )
         }
 
+        if (inkBefore.isEmpty() && mathBefore.isEmpty() && imagesBefore.isEmpty() &&
+            plotsBefore.isEmpty() && shapesBefore.isEmpty()
+        ) {
+            return
+        }
         _state.update { current ->
             if (current.page?.id != page.id) return@update current
             current.copy(
@@ -1527,15 +1792,24 @@ class EditorViewModel(
         }
     }
 
-    @Suppress("CyclomaticComplexMethod")
+    @Suppress("LongMethod", "CyclomaticComplexMethod")
     internal fun deleteSelection(selection: LassoSelection) {
         if (selection.isEmpty) return
         val page = _state.value.page ?: return
         val ink = selection.indices.mapNotNull { page.inkStrokes.getOrNull(it) }
-        val math = page.mathBlocks.filter { it.id in selection.mathIds }
-        val images = page.images.filter { it.id in selection.imageIds }
-        val shapes = page.shapes.filter { it.id in selection.shapeIds }
-        val plots = page.plots.filter { it.id in selection.plotIds }
+            .filter { it.id !in page.lockedIds }
+        val math = page.mathBlocks.filter {
+            it.id in selection.mathIds && it.id !in page.lockedIds
+        }
+        val images = page.images.filter {
+            it.id in selection.imageIds && it.id !in page.lockedIds
+        }
+        val shapes = page.shapes.filter {
+            it.id in selection.shapeIds && it.id !in page.lockedIds
+        }
+        val plots = page.plots.filter {
+            it.id in selection.plotIds && it.id !in page.lockedIds
+        }
         viewModelScope.launch {
             runCatching {
                 if (ink.isNotEmpty()) {
@@ -1657,6 +1931,14 @@ class EditorViewModel(
         addAll(selection.shapeIds)
         addAll(selection.plotIds)
     }
+
+    private data class DuplicatedObjects(
+        val ink: List<InkStroke>,
+        val math: List<MathBlock>,
+        val images: List<ImageBlock>,
+        val shapes: List<GeometryShape>,
+        val plots: List<PlotBlock>
+    )
 
     private data class MathTransform(
         val before: MathBlock,
@@ -2160,6 +2442,7 @@ class EditorViewModel(
         private const val PLOT_MIN_WIDTH_PT = 48f
         private const val PLOT_MIN_HEIGHT_PT = 32f
         private const val PLOT_DUPLICATE_OFFSET_PT = 12f
+        private const val OBJECT_DUPLICATE_OFFSET_PT = 12f
         private const val FULL_ROTATION_DEGREES = 360f
         private const val FORMULA_IDLE_MS = 900L
         private const val FORMULA_MERGE_MARGIN_PT = 16f

@@ -68,6 +68,7 @@ internal fun PlotBlockLayer(
     stalePlotIds: Set<ItemId> = emptySet(),
     onPreviewIdChanged: (ItemId?) -> Unit = {},
     groupIds: Map<ItemId, String> = emptyMap(),
+    lockedIds: Set<ItemId> = emptySet(),
     onGroupTap: (String) -> Unit = {},
     externalSelectedId: ItemId? = null,
     onExternalSelectionConsumed: () -> Unit = {},
@@ -92,6 +93,7 @@ internal fun PlotBlockLayer(
                 stale = plot.id in stalePlotIds,
                 selected = plot.id == selectedId,
                 groupId = groupIds[plot.id],
+                locked = plot.id in lockedIds,
                 onSelect = { selectedId = plot.id },
                 onGroupTap = onGroupTap,
                 onPreviewIdChanged = onPreviewIdChanged
@@ -113,6 +115,7 @@ private fun PlotBlockBox(
     stale: Boolean,
     selected: Boolean,
     groupId: String?,
+    locked: Boolean,
     onSelect: () -> Unit,
     onGroupTap: (String) -> Unit,
     onPreviewIdChanged: (ItemId?) -> Unit
@@ -171,7 +174,7 @@ private fun PlotBlockBox(
         selectionFrame.halfHeight + rotateMargin
     )
 
-    val gestureModifier = if (interactive) {
+    val gestureModifier = if (interactive && !locked) {
         Modifier.pointerInput(plot.id, pageScale, groupId) {
             awaitEachGesture {
                 val down = awaitFirstDown(requireUnconsumed = false)

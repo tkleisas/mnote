@@ -40,5 +40,9 @@ internal data class LassoActions(
     val onGroup: (LassoSelection) -> Unit = {},
     val onUngroup: (LassoSelection) -> Unit = {},
     val onDrillIn: (ItemId) -> Unit = {},
-    val onClearSelection: () -> Unit = {}
+    val onClearSelection: () -> Unit = {},
+    val onDuplicateSelection: (LassoSelection) -> Unit = {},
+    val onSetLocked: (LassoSelection, Boolean) -> Unit = { _, _ -> },
+    val onHide: (LassoSelection) -> Unit = {},
+    val onSetOpacity: (LassoSelection, Float) -> Unit = { _, _ -> }
 )

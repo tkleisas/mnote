@@ -1,4 +1,4 @@
-@file:Suppress("LongParameterList")
+@file:Suppress("CyclomaticComplexMethod", "LongParameterList", "MagicNumber")
 
 package dev.mnote.app.render
 
@@ -15,6 +15,7 @@ import dev.mnote.app.ui.editor.ink.toInkStroke
 import dev.mnote.core.model.InkStroke
 import dev.mnote.core.model.ItemId
 import dev.mnote.core.model.Page
+import kotlin.math.roundToInt
 
 /**
  * Draws page content in one interleaved global-z sequence.
@@ -40,6 +41,20 @@ internal object PageContentRenderer {
         val baseMatrix = Matrix().apply { setScale(scale, scale) }
         val inkRenderer = CanvasStrokeRenderer.create()
         pageRenderItems(page).forEach { item ->
+            val itemId = item.objectId()
+            if (itemId in page.hiddenIds) return@forEach
+            val opacity = page.opacities[itemId] ?: 1f
+            val alpha = (opacity * 255f).roundToInt().coerceIn(0, 255)
+            val layered = alpha < 255
+            if (layered) {
+                canvas.saveLayerAlpha(
+                    0f,
+                    0f,
+                    canvas.width.toFloat(),
+                    canvas.height.toFloat(),
+                    alpha
+                )
+            }
             when (item) {
                 is PageRenderItem.Image -> if (item.block.id !in excludedImageIds) {
                     ImageBlockRenderer.draw(canvas, listOf(item.block), scale)
@@ -69,6 +84,15 @@ internal object PageContentRenderer {
                     )
                 }
             }
+            if (layered) canvas.restore()
         }
+    }
+
+    private fun PageRenderItem.objectId(): ItemId = when (this) {
+        is PageRenderItem.Image -> block.id
+        is PageRenderItem.Ink -> stroke.id
+        is PageRenderItem.Shape -> shape.id
+        is PageRenderItem.Math -> block.id
+        is PageRenderItem.Plot -> block.id
     }
 }

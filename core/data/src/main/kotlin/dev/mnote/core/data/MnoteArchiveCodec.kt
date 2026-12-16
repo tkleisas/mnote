@@ -75,11 +75,12 @@ class MnoteArchiveReader internal constructor(
 
 object MnoteArchiveCodec {
     const val FORMAT: String = "mnote"
-    const val VERSION: Int = 5
+    const val VERSION: Int = 6
     private const val LEGACY_VERSION: Int = 1
     private const val V2_VERSION: Int = 2
     private const val V3_VERSION: Int = 3
     private const val V4_VERSION: Int = 4
+    private const val V5_VERSION: Int = 5
     private const val MANIFEST_ENTRY = "manifest.json"
     private const val NOTEBOOK_ENTRY = "notebook.json"
     private const val PAGES_DIR = "pages/"
@@ -215,6 +216,7 @@ object MnoteArchiveCodec {
                             }
                             require(
                                 parsed.version == VERSION ||
+                                    parsed.version == V5_VERSION ||
                                     parsed.version == V4_VERSION ||
                                     parsed.version == V3_VERSION ||
                                     parsed.version == V2_VERSION ||
@@ -519,6 +521,14 @@ object MnoteArchiveCodec {
         plots = plots.map { it.toDto() },
         groups = groupIds.entries.groupBy({ it.value }, { it.key.value }).map { (groupId, members) ->
             GroupDto(id = groupId, members = members)
+        },
+        metadata = (lockedIds + hiddenIds + opacities.keys).map { id ->
+            ObjectMetadataDto(
+                id = id.value,
+                locked = id in lockedIds,
+                hidden = id in hiddenIds,
+                opacity = opacities[id] ?: 1f
+            )
         }
     )
 
@@ -537,7 +547,10 @@ object MnoteArchiveCodec {
         plots = plots.map { it.toDomain() },
         groupIds = groups.flatMap { group ->
             group.members.map { ItemId(it) to group.id }
-        }.toMap()
+        }.toMap(),
+        lockedIds = metadata.filter { it.locked }.map { ItemId(it.id) }.toSet(),
+        hiddenIds = metadata.filter { it.hidden }.map { ItemId(it.id) }.toSet(),
+        opacities = metadata.filter { it.opacity < 1f }.associate { ItemId(it.id) to it.opacity }
     )
 
     private fun InkStroke.toDto(hidden: Boolean) = InkDto(
@@ -839,11 +852,20 @@ object MnoteArchiveCodec {
         val shapes: List<ShapeDto>,
         val images: List<ImageDto> = emptyList(),
         val plots: List<PlotDto> = emptyList(),
-        val groups: List<GroupDto> = emptyList()
+        val groups: List<GroupDto> = emptyList(),
+        val metadata: List<ObjectMetadataDto> = emptyList()
     )
 
     @Serializable
     private data class GroupDto(val id: String, val members: List<String>)
+
+    @Serializable
+    private data class ObjectMetadataDto(
+        val id: String,
+        val locked: Boolean = false,
+        val hidden: Boolean = false,
+        val opacity: Float = 1f
+    )
 
     @Serializable
     private data class InkDto(

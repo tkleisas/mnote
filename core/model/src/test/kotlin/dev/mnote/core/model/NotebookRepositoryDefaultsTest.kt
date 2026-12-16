@@ -81,6 +81,9 @@ class NotebookRepositoryDefaultsTest {
             repository.updatePageObjects(pageId, PageObjectUpdates())
         }
         assertFailsWith<UnsupportedOperationException> {
+            repository.updatePageObjectMetadata(pageId, mapOf(itemId to PageObjectMetadata()))
+        }
+        assertFailsWith<UnsupportedOperationException> {
             repository.updateImageBlock(pageId, image())
         }
         assertFailsWith<UnsupportedOperationException> {
