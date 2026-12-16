@@ -102,7 +102,13 @@ internal fun MathBlockHost(
             }
         },
         onDismiss = onDismiss,
-        onPlot = editing?.let { block -> { onPlot(block) } }
+        onPlot = editing?.let { block -> { onPlot(block) } },
+        onDeleteWithSource = editing?.takeIf { it.sourceIds.isNotEmpty() }?.let { block ->
+            {
+                viewModel.deleteFormulaWithSource(block)
+                onDismiss()
+            }
+        }
     )
 }
 

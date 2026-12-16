@@ -45,6 +45,20 @@ interface NotebookRepository {
 
     suspend fun deleteMathBlock(pageId: PageId, blockId: ItemId)
 
+    suspend fun restoreDerivedMathBlock(
+        pageId: PageId,
+        block: MathBlock,
+        sourceStrokes: List<InkStroke>,
+        insertSources: Boolean
+    ): Unit = throw UnsupportedOperationException(
+        "This repository does not support restoring derived math"
+    )
+
+    suspend fun deleteDerivedMathWithSource(pageId: PageId, blockId: ItemId, sourceIds: Set<ItemId>): Unit =
+        throw UnsupportedOperationException(
+            "This repository does not support deleting derived math with source"
+        )
+
     suspend fun replaceInkStrokesWithMath(pageId: PageId, strokeIds: Set<ItemId>, block: NewMathBlock): MathBlock =
         throw UnsupportedOperationException(
             "This repository does not support replacing ink with math"

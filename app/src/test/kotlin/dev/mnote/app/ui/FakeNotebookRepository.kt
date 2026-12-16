@@ -265,6 +265,31 @@ class FakeNotebookRepository : NotebookRepository {
         mathBlocks[pageId]?.removeAll { it.id == blockId }
     }
 
+    override suspend fun restoreDerivedMathBlock(
+        pageId: PageId,
+        block: MathBlock,
+        sourceStrokes: List<InkStroke>,
+        insertSources: Boolean
+    ) {
+        val list = mathBlocks.getOrPut(pageId) { mutableListOf() }
+        list.removeAll { it.id == block.id }
+        list += block
+        list.sortBy { it.z }
+        if (insertSources) {
+            val pageStrokes = strokes.getOrPut(pageId) { mutableListOf() }
+            sourceStrokes.forEach { source ->
+                pageStrokes.removeAll { it.id == source.id }
+                pageStrokes += source
+            }
+            pageStrokes.sortBy { it.z }
+        }
+    }
+
+    override suspend fun deleteDerivedMathWithSource(pageId: PageId, blockId: ItemId, sourceIds: Set<ItemId>) {
+        mathBlocks[pageId]?.removeAll { it.id == blockId }
+        strokes[pageId]?.removeAll { it.id in sourceIds }
+    }
+
     override suspend fun appendGeometryShape(pageId: PageId, shape: NewGeometryShape): GeometryShape {
         val page = pages[pageId] ?: error("Page $pageId does not exist")
         val saved = GeometryShape(

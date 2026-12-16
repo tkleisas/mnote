@@ -389,8 +389,9 @@ deleting ink. See
 - [x] Delete derived math reveals source by default.
 - [x] Undo/redo conversion as one atomic hide+add operation.
 - [x] Baseline-tablet schema migration and archive round-trip tests.
-- [ ] Reveal-source and re-recognize context actions.
-- [ ] Explicit delete-with-source action.
+- [x] Reveal-source action (deleting a derived formula reveals its ink).
+- [ ] Re-recognize context action.
+- [x] Explicit delete-with-source action.
 
 ### 0.15.2 — formula object manipulation
 

@@ -445,6 +445,80 @@ class SqlDelightNotebookRepository(
         }
     }
 
+    override suspend fun restoreDerivedMathBlock(
+        pageId: PageId,
+        block: MathBlock,
+        sourceStrokes: List<InkStroke>,
+        insertSources: Boolean
+    ) {
+        write {
+            val page = queries.selectPageById(pageId.value).executeAsOneOrNull() ?: return@write
+            val now = clock.instant().toEpochMilli()
+            val existingIds = queries.selectPageItems(pageId.value).executeAsList()
+                .map { it.id }
+                .toSet()
+            database.transaction {
+                sourceStrokes.forEach { stroke ->
+                    if (insertSources && stroke.id.value !in existingIds) {
+                        queries.insertPageItem(
+                            stroke.id.value,
+                            pageId.value,
+                            stroke.z.toLong(),
+                            INK_ITEM_KIND,
+                            InkPayloadCodec.encode(
+                                NewInkStroke(input = stroke.input, brush = stroke.brush)
+                            ),
+                            null,
+                            null,
+                            null,
+                            null,
+                            stroke.createdAt.toEpochMilli()
+                        )
+                    }
+                    queries.updatePageItemVisibility(0, pageId.value, stroke.id.value)
+                }
+                if (block.id.value !in existingIds) {
+                    queries.insertPageItem(
+                        block.id.value,
+                        pageId.value,
+                        block.z.toLong(),
+                        MATH_ITEM_KIND,
+                        MathPayloadCodec.encode(block),
+                        block.x.toDouble(),
+                        block.y.toDouble(),
+                        (block.x + block.width).toDouble(),
+                        (block.y + block.height).toDouble(),
+                        block.createdAt.toEpochMilli()
+                    )
+                    if (block.sourceIds.isNotEmpty()) {
+                        queries.updatePageItemSourceIds(
+                            block.sourceIds.joinToString(",") { it.value },
+                            pageId.value,
+                            block.id.value
+                        )
+                    }
+                }
+                queries.touchPage(now, pageId.value)
+                queries.touchNotebook(now, page.notebookId)
+            }
+        }
+    }
+
+    override suspend fun deleteDerivedMathWithSource(pageId: PageId, blockId: ItemId, sourceIds: Set<ItemId>) {
+        write {
+            val page = queries.selectPageById(pageId.value).executeAsOneOrNull() ?: return@write
+            val now = clock.instant().toEpochMilli()
+            database.transaction {
+                queries.deletePageItem(pageId.value, blockId.value)
+                sourceIds.forEach { sourceId ->
+                    queries.deletePageItem(pageId.value, sourceId.value)
+                }
+                queries.touchPage(now, pageId.value)
+                queries.touchNotebook(now, page.notebookId)
+            }
+        }
+    }
+
     override suspend fun replaceInkStrokesWithMath(
         pageId: PageId,
         strokeIds: Set<ItemId>,

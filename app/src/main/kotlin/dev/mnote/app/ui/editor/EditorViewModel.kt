@@ -1134,6 +1134,7 @@ class EditorViewModel(
     @Suppress("LongMethod")
     fun deleteMathBlock(block: MathBlock) {
         val page = _state.value.page ?: return
+        val sources = formulaSources(page, block)
         viewModelScope.launch {
             runCatching { repository.deleteMathBlock(page.id, block.id) }
                 .onSuccess {
@@ -1150,12 +1151,59 @@ class EditorViewModel(
                             error = null
                         )
                     }
+                    historyMutex.withLock {
+                        if (_state.value.page?.id == page.id) {
+                            history.record(PageEdit.FormulaRemoved(block, sources))
+                            syncHistoryState()
+                        }
+                    }
                     invalidateThumbnail(page.id)
                     presentation.notifyContentChanged()
                 }
                 .onFailure {
                     _state.update { it.copy(error = EditorError.SAVE_FAILED) }
                 }
+        }
+    }
+
+    fun deleteFormulaWithSource(block: MathBlock) {
+        val page = _state.value.page ?: return
+        val sources = formulaSources(page, block)
+        val sourceIds = sources.map { it.id }.toSet()
+        viewModelScope.launch {
+            runCatching {
+                repository.deleteDerivedMathWithSource(page.id, block.id, sourceIds)
+            }.onSuccess {
+                _state.update { current ->
+                    if (current.page?.id != page.id) return@update current
+                    current.copy(
+                        page = current.page.copy(
+                            inkStrokes = current.page.inkStrokes.filterNot {
+                                it.id in sourceIds
+                            },
+                            mathBlocks = current.page.mathBlocks.filterNot {
+                                it.id == block.id
+                            },
+                            hiddenInkStrokes = current.page.hiddenInkStrokes.filterNot {
+                                it.id in sourceIds
+                            }
+                        ),
+                        inkHistoryRevision = current.inkHistoryRevision + 1,
+                        error = null
+                    )
+                }
+                historyMutex.withLock {
+                    if (_state.value.page?.id == page.id) {
+                        history.record(PageEdit.FormulaDeletedWithSource(block, sources))
+                        syncHistoryState()
+                    }
+                }
+                invalidateThumbnail(page.id)
+                presentation.notifyContentChanged()
+            }.onFailure { error ->
+                logger.error("Failed to delete formula with source", error)
+                _state.update { it.copy(error = EditorError.SAVE_FAILED) }
+            }
         }
     }
 
@@ -1482,6 +1530,7 @@ class EditorViewModel(
                 }
                 val edits = buildList<PageEdit> {
                     if (ink.isNotEmpty()) add(PageEdit.Ink(StrokeEdit.Removed(ink)))
+                    math.forEach { add(PageEdit.FormulaRemoved(it, formulaSources(page, it))) }
                     images.forEach { add(PageEdit.ImageRemoved(it)) }
                     shapes.forEach { add(PageEdit.ShapeRemoved(it)) }
                     plots.forEach { add(PageEdit.PlotRemoved(it)) }

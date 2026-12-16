@@ -754,6 +754,39 @@ class EditorViewModelTest {
     }
 
     @Test
+    fun `math deletion and delete with source are undoable`() = runTest {
+        val repository = FakeNotebookRepository()
+        val created = repository.createNotebook(
+            "Math delete undo",
+            PageSpec.A4_PORTRAIT,
+            PageTemplate.BLANK
+        )
+        val viewModel = EditorViewModel(created.notebook.id, repository)
+        val draft = MathBlockDraft(
+            latex = "x^2",
+            svg = "<svg width=\"100\" height=\"50\"></svg>",
+            svgWidth = 100f,
+            svgHeight = 50f
+        )
+
+        viewModel.insertMathBlock(draft)
+        val first = requireNotNull(viewModel.state.value.page?.mathBlocks?.single())
+        viewModel.deleteMathBlock(first)
+        assertTrue(viewModel.state.value.page?.mathBlocks.isNullOrEmpty())
+        viewModel.undo()
+        assertEquals(1, viewModel.state.value.page?.mathBlocks?.size)
+        viewModel.redo()
+        assertTrue(viewModel.state.value.page?.mathBlocks.isNullOrEmpty())
+
+        viewModel.insertMathBlock(draft)
+        val second = requireNotNull(viewModel.state.value.page?.mathBlocks?.single())
+        viewModel.deleteFormulaWithSource(second)
+        assertTrue(viewModel.state.value.page?.mathBlocks.isNullOrEmpty())
+        viewModel.undo()
+        assertEquals(1, viewModel.state.value.page?.mathBlocks?.size)
+    }
+
+    @Test
     fun `oversized math drafts are scaled down to fit the page`() = runTest {
         val repository = FakeNotebookRepository()
         val created = repository.createNotebook(

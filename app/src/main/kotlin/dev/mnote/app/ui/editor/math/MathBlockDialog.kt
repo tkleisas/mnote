@@ -86,7 +86,8 @@ fun MathBlockDialog(
     onConfirm: (MathBlockDraft) -> Unit,
     onDelete: (() -> Unit)?,
     onDismiss: () -> Unit,
-    onPlot: (() -> Unit)? = null
+    onPlot: (() -> Unit)? = null,
+    onDeleteWithSource: (() -> Unit)? = null
 ) {
     var mode by rememberSaveable(initialMode) {
         mutableStateOf(
@@ -342,6 +343,7 @@ fun MathBlockDialog(
                         },
                         onShowSource = { switchMode(MathEditorMode.LATEX) },
                         onPlot = onPlot,
+                        onDeleteWithSource = onDeleteWithSource,
                         onConfirm = ::submit,
                         onDelete = onDelete,
                         onDismiss = onDismiss,
@@ -397,6 +399,7 @@ fun MathBlockDialog(
                         },
                         onShowSource = { switchMode(MathEditorMode.LATEX) },
                         onPlot = onPlot,
+                        onDeleteWithSource = onDeleteWithSource,
                         onConfirm = ::submit,
                         onDelete = onDelete,
                         onDismiss = onDismiss,
@@ -447,6 +450,7 @@ private fun MathEditorPanel(
     onDelete: (() -> Unit)?,
     onDismiss: () -> Unit,
     onPlot: (() -> Unit)? = null,
+    onDeleteWithSource: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val shape = if (landscape) {
@@ -541,7 +545,8 @@ private fun MathEditorPanel(
                 onConfirm = onConfirm,
                 onDelete = onDelete,
                 onDismiss = onDismiss,
-                onPlot = onPlot
+                onPlot = onPlot,
+                onDeleteWithSource = onDeleteWithSource
             )
         }
     }
@@ -597,7 +602,8 @@ private fun MathEditorActions(
     onConfirm: () -> Unit,
     onDelete: (() -> Unit)?,
     onDismiss: () -> Unit,
-    onPlot: (() -> Unit)? = null
+    onPlot: (() -> Unit)? = null,
+    onDeleteWithSource: (() -> Unit)? = null
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -608,7 +614,24 @@ private fun MathEditorActions(
                 onClick = onDelete,
                 enabled = !exporting
             ) {
-                Text(stringResource(R.string.math_delete))
+                Text(
+                    stringResource(
+                        if (onDeleteWithSource != null) {
+                            R.string.math_reveal_source
+                        } else {
+                            R.string.math_delete
+                        }
+                    )
+                )
+            }
+        }
+        if (onDeleteWithSource != null) {
+            TextButton(
+                onClick = onDeleteWithSource,
+                enabled = !exporting,
+                modifier = Modifier.testTag("math-delete-with-source")
+            ) {
+                Text(stringResource(R.string.math_delete_with_source))
             }
         }
         if (onPlot != null) {

@@ -123,6 +123,8 @@
     <string name="image_rotate">Περιστροφή εικόνας</string>
     <string name="image_reset_rotation">Μηδενισμός περιστροφής εικόνας</string>
     <string name="math_plot_action">Γράφημα</string>
+    <string name="math_reveal_source">Εμφάνιση πηγής</string>
+    <string name="math_delete_with_source">Διαγραφή με πηγή</string>
     <string name="math_delete">Διαγραφή μαθηματικού μπλοκ</string>
     <string name="math_render_error">Δεν ήταν δυνατή η απόδοση του τύπου. Ελέγξτε το LaTeX και δοκιμάστε ξανά.</string>
     <string name="math_editor_visual">Οπτικός</string>

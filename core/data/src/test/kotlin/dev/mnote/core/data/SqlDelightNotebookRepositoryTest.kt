@@ -423,6 +423,74 @@ class SqlDelightNotebookRepositoryTest {
         }
     }
 
+    @Suppress("LongMethod")
+    @Test
+    fun `derived math restore and delete with source round trip`() = runTest {
+        inMemoryDatabase().use { testDb ->
+            val repository = repository(
+                database = testDb.database,
+                ids = SequenceIdGenerator("notebook-1", "page-1", "stroke-1", "math-1")
+            )
+            val created = repository.createNotebook(
+                "Formula",
+                PageSpec.A4_PORTRAIT,
+                PageTemplate.BLANK
+            )
+            val stroke = repository.appendInkStrokes(
+                created.firstPage.id,
+                listOf(NewInkStroke(byteArrayOf(1, 2, 3), BrushSpec()))
+            ).single()
+            val math = repository.replaceInkStrokesWithMath(
+                created.firstPage.id,
+                setOf(stroke.id),
+                NewMathBlock(
+                    x = 10f,
+                    y = 20f,
+                    width = 100f,
+                    height = 30f,
+                    latex = "x^2",
+                    svg = "<svg width=\"100\" height=\"30\"></svg>",
+                    svgWidth = 100f,
+                    svgHeight = 30f
+                )
+            )
+
+            repository.deleteMathBlock(created.firstPage.id, math.id)
+            repository.restoreDerivedMathBlock(
+                created.firstPage.id,
+                math,
+                listOf(stroke),
+                insertSources = false
+            )
+            var page = requireNotNull(repository.getPage(created.firstPage.id))
+            assertEquals(1, page.mathBlocks.size)
+            assertEquals(emptyList(), page.inkStrokes)
+            assertEquals(1, page.hiddenInkStrokes.size)
+
+            repository.deleteDerivedMathWithSource(
+                created.firstPage.id,
+                math.id,
+                setOf(stroke.id)
+            )
+            page = requireNotNull(repository.getPage(created.firstPage.id))
+            assertEquals(emptyList(), page.mathBlocks)
+            assertEquals(emptyList(), page.inkStrokes)
+            assertEquals(emptyList(), page.hiddenInkStrokes)
+
+            repository.restoreDerivedMathBlock(
+                created.firstPage.id,
+                math,
+                listOf(stroke),
+                insertSources = true
+            )
+            page = requireNotNull(repository.getPage(created.firstPage.id))
+            assertEquals(1, page.mathBlocks.size)
+            assertEquals(emptyList(), page.inkStrokes)
+            assertEquals(1, page.hiddenInkStrokes.size)
+            assertEquals(setOf(stroke.id), page.mathBlocks.single().sourceIds)
+        }
+    }
+
     @Test
     fun `math blocks can be added updated and deleted`() = runTest {
         inMemoryDatabase().use { testDb ->

@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.20.0-beta5] - 2026-12-16
+
+### Added
+
+- Derived formula deletion is undoable: undo restores the math block and hides
+  the revealed source ink again.
+- Formula editor shows **Reveal source** for derived formulas and an explicit
+  **Delete with source** action.
+- Math blocks are included in undoable mixed lasso deletion.
+
+### Fixed
+
+- Deleting math blocks from a mixed lasso selection now participates in
+  composite undo/redo.
+
 ## [0.20.0-beta4] - 2026-12-16
 
 ### Added

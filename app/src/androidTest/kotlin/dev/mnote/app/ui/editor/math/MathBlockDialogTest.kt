@@ -60,6 +60,26 @@ class MathBlockDialogTest {
     }
 
     @Test
+    fun deleteWithSourceActionIsExposedForDerivedFormulas() {
+        var deletedWithSource = false
+        composeTestRule.setContent {
+            MathBlockDialog(
+                initialLatex = "x^2",
+                editing = true,
+                initialMode = MathEditorMode.VISUAL,
+                recognitionService = FakeRecognitionService,
+                onConfirm = {},
+                onDelete = {},
+                onDismiss = {},
+                onDeleteWithSource = { deletedWithSource = true }
+            )
+        }
+
+        composeTestRule.onNodeWithTag("math-delete-with-source").performClick()
+        composeTestRule.runOnIdle { assert(deletedWithSource) }
+    }
+
+    @Test
     fun paletteInsertionReachesTheHiddenMathInput() {
         composeTestRule.setContent {
             MathBlockDialog(

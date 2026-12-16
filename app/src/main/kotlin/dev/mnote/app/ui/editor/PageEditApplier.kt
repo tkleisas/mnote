@@ -53,6 +53,32 @@ internal class PageEditApplier(private val repository: NotebookRepository) {
                 if (undo) edit.before else edit.after
             )
 
+            is PageEdit.FormulaRemoved -> if (undo) {
+                repository.restoreDerivedMathBlock(
+                    pageId,
+                    edit.block,
+                    edit.sources,
+                    insertSources = false
+                )
+            } else {
+                repository.deleteMathBlock(pageId, edit.block.id)
+            }
+
+            is PageEdit.FormulaDeletedWithSource -> if (undo) {
+                repository.restoreDerivedMathBlock(
+                    pageId,
+                    edit.block,
+                    edit.sources,
+                    insertSources = true
+                )
+            } else {
+                repository.deleteDerivedMathWithSource(
+                    pageId,
+                    edit.block.id,
+                    edit.sources.map { it.id }.toSet()
+                )
+            }
+
             is PageEdit.PlotAdded -> if (undo) {
                 repository.deletePlotBlock(pageId, edit.plot.id)
             } else {
@@ -147,6 +173,50 @@ internal class PageEditApplier(private val repository: NotebookRepository) {
                 images = page.images.map { if (it.id == target.id) target else it }
                     .sortedBy { it.z }
             )
+        }
+
+        is PageEdit.FormulaRemoved -> {
+            val sourceIds = edit.sources.map { it.id }.toSet()
+            if (undo) {
+                page.copy(
+                    inkStrokes = page.inkStrokes.filterNot { it.id in sourceIds },
+                    mathBlocks = (page.mathBlocks + edit.block)
+                        .distinctBy { it.id }
+                        .sortedBy { it.z },
+                    hiddenInkStrokes = (page.hiddenInkStrokes + edit.sources)
+                        .distinctBy { it.id }
+                        .sortedBy { it.z }
+                )
+            } else {
+                page.copy(
+                    inkStrokes = (page.inkStrokes + edit.sources)
+                        .distinctBy { it.id }
+                        .sortedBy { it.z },
+                    mathBlocks = page.mathBlocks.filterNot { it.id == edit.block.id },
+                    hiddenInkStrokes = page.hiddenInkStrokes.filterNot { it.id in sourceIds }
+                )
+            }
+        }
+
+        is PageEdit.FormulaDeletedWithSource -> {
+            val sourceIds = edit.sources.map { it.id }.toSet()
+            if (undo) {
+                page.copy(
+                    inkStrokes = page.inkStrokes.filterNot { it.id in sourceIds },
+                    mathBlocks = (page.mathBlocks + edit.block)
+                        .distinctBy { it.id }
+                        .sortedBy { it.z },
+                    hiddenInkStrokes = (page.hiddenInkStrokes + edit.sources)
+                        .distinctBy { it.id }
+                        .sortedBy { it.z }
+                )
+            } else {
+                page.copy(
+                    inkStrokes = page.inkStrokes.filterNot { it.id in sourceIds },
+                    mathBlocks = page.mathBlocks.filterNot { it.id == edit.block.id },
+                    hiddenInkStrokes = page.hiddenInkStrokes.filterNot { it.id in sourceIds }
+                )
+            }
         }
 
         is PageEdit.PlotAdded -> if (undo) {
@@ -303,7 +373,9 @@ internal class PageEditApplier(private val repository: NotebookRepository) {
             is PageEdit.PlotRemoved,
             is PageEdit.PlotUpdated,
             is PageEdit.ZOrderChanged,
-            is PageEdit.GroupsChanged -> shapes
+            is PageEdit.GroupsChanged,
+            is PageEdit.FormulaRemoved,
+            is PageEdit.FormulaDeletedWithSource -> shapes
         }
 
     private fun applyEditToStrokes(strokes: List<InkStroke>, edit: StrokeEdit, undo: Boolean): List<InkStroke> {

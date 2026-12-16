@@ -34,6 +34,10 @@ internal sealed interface PageEdit {
 
     data class FormulaApproval(val removedStrokes: List<InkStroke>, val mathBlock: MathBlock) : PageEdit
 
+    data class FormulaRemoved(val block: MathBlock, val sources: List<InkStroke>) : PageEdit
+
+    data class FormulaDeletedWithSource(val block: MathBlock, val sources: List<InkStroke>) : PageEdit
+
     data class FormulaTransformed(
         val before: MathBlock,
         val after: MathBlock,

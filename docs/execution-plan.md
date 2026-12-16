@@ -37,15 +37,15 @@ Each phase is complete only when its acceptance checks and tests pass.
 - [ ] Mixed-selection resize and uniform group scaling.
 - [ ] Extract common move/resize/rotate frame/handle code and hit-testing.
 - [ ] Atomic repository transaction for mixed-kind transforms.
-- [ ] Undoable deletion of derived formulas in mixed selections
+- [x] Undoable deletion of derived formulas in mixed selections
       (reveal/re-hide source).
 - [ ] Page-object envelope with common bounds, transform, visibility, lock,
       opacity, provenance.
 
 ## Phase 3 — non-destructive formula actions
 
-- [ ] Reveal-source and re-recognize context actions for derived formulas.
-- [ ] Explicit delete-with-source action.
+- [x] Reveal-source action and explicit delete-with-source action for derived formulas.
+- [ ] Re-recognize context action.
 - [ ] Finish formula-assist tuning and edit-before-approve flow.
 
 ## Phase 4 — math kernel and symbolic operations
