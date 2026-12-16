@@ -12,7 +12,7 @@ usable without a companion app, run off the UI thread, and be optional.
 
 | Candidate | Licence | Android fit | Strengths | Main gaps |
 |---|---|---|---|---|
-| **Symja** | GPL-3.0; `parser`, `external`, `core` modules LGPL | Pure Java, Android library, Java 11+ | Solve, calculus, simplify, matrices, arbitrary precision, plotting APIs, expression AST | Large dependency; LaTeX input needs a bridge; verify APK size and startup |
+| **Symja** | LGPL-3.0 (`core`, `parser`, `external` modules) | Pure Java, Android library, Java 11+ | Solve, calculus, simplify, matrices, arbitrary precision, plotting APIs, expression AST | Large dependency; LaTeX input needs a bridge; APK delta measured at +6.10 MiB |
 | **Giac / Xcas** | GPL-3.0 | C++; Android/iOS ports exist, used on calculators | Very broad CAS, solve/calculus/geometry/plotting, mature | NDK build/size; no simple Maven Android artifact; integration and process isolation |
 | **Qalculate / libqalculate** | GPL-2.0-or-later upstream; verify Android port metadata | C++ with an Android Maven port (`com.jherkenhoff:libqalculate`) | Arbitrary precision, units, equations, integrals, practical calculator features | Less general symbolic manipulation; plotting depends on gnuplot; licence of port must be confirmed |
 | **SymEngine** | MIT / BSD-3-Clause | C++ with possible Android native builds | Fast symbolic core, arbitrary precision, differentiation/expansion | Not a complete CAS; limited solve/plot; needs a parser and high-level algorithms |

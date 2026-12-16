@@ -539,9 +539,12 @@ Plots are first-class page objects for 2D and 3D, not flattened images. See
 
 ### 1.0.0 — stable release
 
-Field testing, migration checks, documentation, licence/notices, release signing,
-and the final device matrix. Production signing material lives in `~/.mnote/`;
-signed release builds are verified with `scripts/verify-release-apk.sh`.
+Automated device matrix, migration tests, licence/notices and release
+readiness are recorded in [docs/release-readiness.md](docs/release-readiness.md).
+Production signing material lives in `~/.mnote/`; signed release builds are
+verified with `scripts/verify-release-apk.sh`. Remaining before stable 1.0:
+opt-in real-handwriting tuning, live PC/browser presentation field session,
+manual stylus/long-duration field testing, and OEM/min-API device expansion.
 
 A usable MVP lands after `0.5.0`; `1.0.0` is the stability and interoperability
 milestone.

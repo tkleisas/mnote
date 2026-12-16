@@ -55,6 +55,7 @@ immersive system bars.
 - ONNX Runtime (MIT) with an optional Pix2Text-MFR int8 model (MIT) for
   on-device image-to-LaTeX
 - Ktor embedded server and a bundled TypeScript browser viewer for presentations
+- Optional on-device Symja symbolic kernel behind default-off settings/consent
 - English (default) and Greek localisation
 - Kotlin 2.4.21, AGP 9.3.1, Compose 1.12.1; `minSdk 26`, `compileSdk 37`,
   targeting Android 16 / API 36
@@ -85,6 +86,9 @@ committed.
 - [Architecture](docs/architecture.md)
 - [Engineering baselines](docs/engineering-baselines.md)
 - [Testing strategy](docs/testing.md)
+- [Release readiness](docs/release-readiness.md)
+- [Releases and signing](docs/releasing.md)
+- [Third-party notices](THIRD_PARTY_NOTICES.md)
 - [Localisation](docs/localization.md)
 - [Architecture decision records](docs/adr)
 

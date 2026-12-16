@@ -83,5 +83,10 @@ Each phase is complete only when its acceptance checks and tests pass.
 - [x] Production signing key in `~/.mnote/` and verified signed release build.
 - [x] R8 minification/resource shrinking, 16 KB zip/ELF alignment, and signed
       APK/AAB release verification for Play Store publishing.
-- [ ] Field testing, migration checks, documentation, licence/notices, and
-      device matrix for 1.0.0.
+- [x] Automated device matrix and smoke checks (physical Android 16 tablet
+      and Android 10 API 29 emulator: 114/114 device tests each), schema
+      migration tests v1/v2/v3 -> v4, third-party notices/Symja licence audit,
+      and release-readiness documentation (`docs/release-readiness.md`).
+- [ ] Manual 1.0 field sign-off: real-handwriting sample tuning (blocked on
+      opt-in samples on the tablet), live PC/browser presentation field session,
+      manual stylus/long-duration field session, OEM/min-API device expansion.

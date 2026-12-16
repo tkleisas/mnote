@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- Schema migration tests from every released schema version (v1/v2/v3 → v4).
+- Release readiness record with dual-device matrix, migration verification,
+  field-smoke evidence, and remaining manual 1.0 gates.
+- Third-party notices update for Symja and its transitive runtime libraries.
+
 ## [0.20.0-beta13] - 2026-12-16
 
 ### Added

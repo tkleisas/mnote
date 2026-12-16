@@ -10,9 +10,9 @@ blocks and stale/recompute handling are implemented.
   request/result types, capabilities, explicit error kinds, a serialized job
   coordinator, a deterministic mock kernel, a shared LaTeX AST parser/renderer,
   a shared 46-case evaluation corpus, and a 2D/3D plot sampler.
-- `core:kernel-symja` is an evaluation-only JVM module. It is intentionally not
-  a dependency of `:app` while the runtime and licence/size trade-offs are
-  evaluated.
+- `core:kernel-symja` is included by `:app` as the optional on-device runtime,
+  guarded by default-off settings and explicit consent; it is constructed
+  lazily and never runs when the kernel is disabled.
 
 ## Contract
 
@@ -51,13 +51,11 @@ Observed strengths:
 Observed risks:
 
 - The dependency tree is large (Symja core plus Hipparchus, Guava, Commons,
-  graphing, and related modules). APK size and startup must be measured before
-  shipping.
-- Symja's TeX parser is permissive; incomplete input can produce placeholder
-  expressions instead of a parser error. The adapter currently rejects
-  `Null` placeholders and must expand this validation with a labelled corpus.
-- Result quality and LaTeX round-trip need broader coverage before choosing
-  Symja over Giac.
+  graphing, and related modules); the measured R8 APK delta is +6.10 MiB.
+- Symja's TeX parser is permissive; the shared AST parser now validates input
+  and labels malformed/unsupported cases in the 46-case corpus.
+- Result quality and LaTeX round-trip are covered by the shared corpus;
+  licence/notices are documented in `THIRD_PARTY_NOTICES.md`.
 - Steps are not exposed by this adapter yet. Plotting now uses the shared
   `KernelPlotSampler` to produce `KernelPlot2D`/`KernelPlot3D` sampled data for
   our own renderer instead of Symja's Java2D output; this is covered by the
