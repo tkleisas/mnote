@@ -490,8 +490,11 @@ In progress. See [ADR 0018](docs/adr/0018-math-kernel-boundary.md),
 - [x] Symja evaluation module with LaTeX input/output and operation corpus.
 - [x] Shared 46-case LaTeX/operation corpus in `core:kernel`, including
   2D/3D plot sampling and malformed/unsupported syntax cases.
-- [ ] Measure Symja APK size, cold-start latency, and memory on tablet.
-- [ ] Decide whether to ship Symja or fall back to Giac/Qalculate.
+- [x] Measure Symja APK size, cold-start latency, and memory on tablet
+  (`docs/math-kernel-benchmark.md`: +6.10 MiB APK, 1.23 s cold total, 9.6 ms
+  warm median, ~28 MB PSS).
+- [x] Decide whether to ship Symja or fall back to Giac/Qalculate: ship Symja
+  as an optional local kernel; retain Giac fallback and Qalculate secondary.
 - [x] Expression/AST round-trip layer with explicit unsupported-syntax errors.
 - [ ] Kernel settings, consent, and diagnostics; app remains fully offline-capable.
 

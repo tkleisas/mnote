@@ -94,6 +94,7 @@ android {
         }
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
+            pickFirsts += listOf("graphml.xsd", "xlink.xsd", "viz.xsd", "gexf.xsd")
         }
     }
 }
@@ -145,6 +146,8 @@ dependencies {
     testImplementation(libs.junit4)
     testImplementation(libs.kotlinx.coroutines.test)
 
+    androidTestImplementation(project(":core:kernel"))
+    androidTestImplementation(project(":core:kernel-symja"))
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
     androidTestImplementation(libs.androidx.test.ext.junit)

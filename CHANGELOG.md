@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Tablet benchmark and selection decision for Symja (`docs/math-kernel-benchmark.md`):
+  +6.10 MiB APK delta, 1.23 s cold total, 9.6 ms warm median, ~28 MB PSS,
+  and 46/46 corpus cases; Symja selected as the optional on-device kernel with
+  Giac retained as fallback.
+
 - Shared LaTeX expression/AST layer in `core:kernel` with round-trip rendering
   and explicit invalid-input/unsupported-syntax errors.
 - Shared 46-case labelled evaluation corpus including 2D/3D plot sampling,

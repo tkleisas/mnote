@@ -90,11 +90,14 @@ Before selecting a kernel, run the same corpus through each candidate:
 
 ## Recommendation
 
-Build the `MathKernel` contract and a local mock first. Then spike **Symja** as
-the default on-device adapter. Keep **Giac** as the high-power fallback if Symja
-does not meet the algebra/plotting bar, and keep **Qalculate** as a possible
-numeric/units companion. Do not make any kernel mandatory for notebook editing,
-export, or presentation.
+The contract, local mock, shared 46-case corpus/AST layer, and tablet benchmark
+are complete. **Symja is selected as the first optional on-device kernel**:
+on the Lenovo TB361FU it added 6.10 MiB (+9.39%) to the R8 release APK, took
+1.23 s for cold construct + first result, had 9.6 ms median warm latency, and
+passed all 46 corpus cases (`docs/math-kernel-benchmark.md`). Ship it only
+behind opt-in settings/consent, with **Giac** retained as the high-power
+fallback and **Qalculate** as a possible numeric/units companion. Do not make
+any kernel mandatory for notebook editing, export, or presentation.
 
 This keeps the app offline-first and avoids committing the page model to a
 particular CAS runtime.

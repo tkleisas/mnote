@@ -1,6 +1,8 @@
 # Math kernel contract and Symja spike
 
-Status: foundation implemented; no runtime is shipped in the app yet.
+Status: foundation implemented; Symja selected as the first optional on-device
+kernel after tablet measurement (`docs/math-kernel-benchmark.md`); no runtime is
+shipped in the app yet.
 
 ## Modules
 
@@ -61,12 +63,18 @@ Observed risks:
   our own renderer instead of Symja's Java2D output; this is covered by the
   shared 2D/3D plot-sampling corpus cases.
 
+## Tablet measurement and selection
+
+On the Lenovo TB361FU (Android 16 / API 36), an R8 release probe with Symja added
+6.10 MiB (+9.39%) to the production APK and 14.52 MiB to the AAB. The evaluator
+took 1.23 s for construction plus first result, 9.6 ms median warm latency
+across 65 repeated samples, and ~28 MB additional PSS; all 46 corpus cases
+passed. Symja is selected as the first optional on-device kernel, while keeping
+Giac as fallback. See [math-kernel-benchmark.md](math-kernel-benchmark.md).
+
 ## Next evaluation steps
 
-1. Measure cold start, first-result latency, memory, and final APK delta on the
-   tablet with Symja included.
-2. Decide whether to ship the core modules or isolate the kernel behind an
-   optional feature module.
-3. Add editor-facing kernel settings/consent/diagnostics and derived-result
-   actions before any kernel is exposed to notebook users.
-4. Keep Giac as the fallback if Symja misses the algebra or plotting bar.
+1. Add editor-facing kernel settings/consent/diagnostics and derived-result
+   actions before any kernel is included as an app dependency.
+2. Complete the licence/notices audit for the exact Symja transitive modules.
+3. Keep Giac as the fallback if Symja misses the algebra or plotting bar.

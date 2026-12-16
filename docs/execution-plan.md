@@ -64,8 +64,12 @@ Each phase is complete only when its acceptance checks and tests pass.
       2D/3D plot sampling and explicit malformed/unsupported cases.
 - [x] Expression/AST round-trip layer in `core:kernel` with explicit
       unsupported-syntax errors, shared sampler, and Symja/mock corpus coverage.
-- [ ] Measure Symja APK size, cold start, latency, and memory on the tablet.
-- [ ] Decide whether to ship Symja or move to Giac/Qalculate.
+- [x] Measure Symja APK size, cold start, latency, and memory on the tablet
+      (`docs/math-kernel-benchmark.md`: +6.10 MiB APK, 1.23 s cold total,
+      9.6 ms warm median, ~28 MB PSS, 46-case corpus run).
+- [x] Decide whether to ship Symja or move to Giac/Qalculate: select Symja as
+      the optional on-device kernel; retain Giac as fallback and Qalculate as a
+      secondary numeric/units option.
 - [ ] Kernel settings, consent, diagnostics, and offline behavior.
 - [ ] Symbolic operations and derived result blocks with revision/stale rules.
 
