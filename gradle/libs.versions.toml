@@ -3,7 +3,7 @@
 # reason in an ADR; do not let a dependency's AAR metadata silently raise the
 # required compileSdk.
 [versions]
-agp = "9.3.1"
+agp = "9.5.3"
 kotlin = "2.4.21"
 composeBom = "2026.09.00"
 coreKtx = "1.15.0"
